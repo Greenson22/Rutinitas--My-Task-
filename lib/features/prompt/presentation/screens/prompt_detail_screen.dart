@@ -1,6 +1,7 @@
 // lib/features/prompt/presentation/screens/prompt_detail_screen.dart
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../core/services/assistive_ball_service.dart';
 import 'package:flutter/services.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/adaptive_banner_ad.dart'; // <--- IMPORT WIDGET ADMOB BARU DARI CORE[cite: 2]
@@ -33,6 +34,15 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
     // karena fungsi riwayat versi di PromptController mengandalkan list internal '_promptGroups'.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
+        AssistiveBallService.instance.setCurrentPage(
+          PinnedPageItem(
+            id: 'prompt_detail_${widget.promptGroup.id}',
+            title: widget.promptGroup.title,
+            subtitle: 'Prompt Detail',
+            routeType: 'prompt_detail',
+            payload: widget.promptGroup.id,
+          ),
+        );
         _controller.loadAllPrompts(context);
       }
     });

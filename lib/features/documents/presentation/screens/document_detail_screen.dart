@@ -1,6 +1,7 @@
 // lib/features/documents/presentation/screens/document_detail_screen.dart
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../core/services/assistive_ball_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:open_file/open_file.dart';
 import 'package:rutinitasku/features/multimedia/services/multimedia_opener_service.dart'; // MENGGUNAKAN open_file biasa untuk mengatasi konflik duplikasi class
@@ -56,6 +57,27 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     _documentsController = DocumentsController();
     _fileService = DocumentFileService(baseDir: widget.baseDir);
     _loadPhysicalFiles();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final folderName = _currentFolderId != null
+          ? _currentGroup.folders
+              .where((f) => f.id == _currentFolderId)
+              .map((f) => f.name)
+              .firstOrNull
+          : null;
+      final displayTitle = folderName != null
+          ? '${widget.group.groupName} / $folderName'
+          : widget.group.groupName;
+      AssistiveBallService.instance.setCurrentPage(
+        PinnedPageItem(
+          id: 'doc_detail_${widget.group.id}_${_currentFolderId ?? 'root'}',
+          title: displayTitle,
+          subtitle: 'My Documents Detail',
+          routeType: 'document_detail',
+          payload: '${widget.group.id}|${_currentFolderId ?? ''}',
+        ),
+      );
+    });
   }
 
   @override

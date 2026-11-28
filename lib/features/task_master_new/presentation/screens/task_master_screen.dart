@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/assistive_ball_service.dart';
 
 import '../../../../core/presentation/widgets/adaptive_banner_ad.dart';
 import '../../../../core/presentation/widgets/drawer_menu.dart';
@@ -74,6 +75,18 @@ class _TaskMasterNewScreenState extends State<TaskMasterNewScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AssistiveBallService.instance.setCurrentPage(
+        const PinnedPageItem(
+          id: 'main_task_master',
+          title: 'Task Master',
+          subtitle: 'Halaman Utama',
+          routeType: 'main_page',
+          payload: 'Task Master',
+        ),
+      );
+    });
     final journalGateway =
         widget.journalGateway ??
         (widget.repository == null

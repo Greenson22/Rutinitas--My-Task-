@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../core/services/assistive_ball_service.dart';
 import 'package:rutinitasku/features/data_center/presentation/backup/backup_tab.dart';
 import 'package:rutinitasku/features/data_center/presentation/local_sharing/local_sharing_tab.dart';
 import 'package:rutinitasku/core/presentation/widgets/adaptive_banner_ad.dart'; // <--- IMPORT WIDGET ADMOB BARU DARI CORE[cite: 2, 4]
@@ -37,6 +38,18 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AssistiveBallService.instance.setCurrentPage(
+        const PinnedPageItem(
+          id: 'main_data_center',
+          title: 'Data Center',
+          subtitle: 'Halaman Utama',
+          routeType: 'main_page',
+          payload: 'Data Center',
+        ),
+      );
+    });
     _loadBaseDirectory();
     _loadLastRestoreInfo();
   }
