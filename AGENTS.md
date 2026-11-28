@@ -12,16 +12,19 @@ Dokumen ini menjadi referensi utama bagi AI agent saat membaca, menambah, atau m
   - `multimedia/` — Penampil internal gambar, pemutar audio, dan penampil PDF (`MultimediaOpenerService`).
   - `notes/` — Manajemen catatan teks/tabel dan sub-folder (`MyNotes`).
 
-## 2. Aturan Pemindahan (Move)
+## 2. Aturan Pemindahan (Move) & Dialog Konfirmasi
 
 - **WAJIB** menggunakan `MoveTargetPickerDialog` (`lib/core/presentation/widgets/move_target_picker_dialog.dart`) untuk dialog pemilihan tujuan pemindahan (item, seksi, grup, atau folder) agar tampilan seragam di seluruh aplikasi:
   - `MoveTargetPickerDialog.showSingleLevel(...)` — Untuk daftar tujuan 1 tingkat (contoh: Pindah ke Seksi).
   - `MoveTargetPickerDialog.showGrouped(...)` — Untuk daftar tujuan 2 tingkat Seksi → Item (contoh: Pindah ke Grup Lain).
+- **WAJIB** menggunakan `ConfirmDialog` (`lib/core/presentation/widgets/confirm_dialog.dart`) untuk dialog konfirmasi aksi (seperti hapus item, hapus folder, dll.) agar konsisten menggunakan template `BasePopupDialog`:
+  - `ConfirmDialog.show(...)` — Mengembalikan `Future<bool>`.
 
 ## 3. Daftar Widget Core (`lib/core/presentation/widgets/`)
 
 | File | Keterangan |
 | :--- | :--- |
+| `confirm_dialog.dart` | Dialog konfirmasi standar yang reusable berbasis `BasePopupDialog`. |
 | `move_target_picker_dialog.dart` | Dialog pemilih tujuan pemindahan yang reusable (mendukung mode 1 tingkat & 2 tingkat). |
 | `base_popup_dialog.dart` | Kerangka dasar popup dialog dengan header berwarna dan sudut membulat standar. |
 | `base_detail_list_screen.dart` | Kerangka layar daftar detail (search, multi-select, sort, FAB tambah, dan `headerWidget`). |

@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rutinitasku/core/utils/atomic_write_helper.dart';
@@ -561,28 +562,16 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
     List<DailySubject> subjectsList,
     DailySubject subject,
   ) async {
-    final bool confirm =
-        await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Hapus Item Checklist?'),
-            content: Text(
-              'Apakah Anda yakin ingin menghapus "${subject.subjectName}" beserta seluruh sub-materinya?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                child: const Text('Hapus'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final bool confirm = await ConfirmDialog.show(
+      context: context,
+      title: 'Hapus Item Checklist?',
+      message:
+          'Apakah Anda yakin ingin menghapus "${subject.subjectName}" beserta seluruh sub-materinya?',
+      confirmText: 'Hapus',
+      cancelText: 'Batal',
+      themeColor: Colors.redAccent,
+      icon: Icons.delete_outline_rounded,
+    );
 
     if (confirm) {
       setState(() {
