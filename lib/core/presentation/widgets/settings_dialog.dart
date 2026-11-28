@@ -2,6 +2,7 @@
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../services/assistive_ball_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rutinitasku/core/config/task_master_rollout.dart';
@@ -572,6 +573,44 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   ),
             const SizedBox(height: 12),
             const Divider(),
+            ListenableBuilder(
+              listenable: AssistiveBallService.instance,
+              builder: (context, _) {
+                final enabled = AssistiveBallService.instance.isEnabled;
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: enabled
+                          ? Colors.teal.withValues(alpha: 0.12)
+                          : Colors.grey.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.bolt_rounded,
+                      color: enabled ? Colors.teal : Colors.grey,
+                      size: 20,
+                    ),
+                  ),
+                  title: const Text(
+                    'Bola Bantuan (Teleport Cepat)',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  subtitle: const Text(
+                    'Tampilkan bola mengambang untuk berpindah halaman secara instan.',
+                    style: TextStyle(fontSize: 11, color: Colors.black54),
+                  ),
+                  trailing: Switch(
+                    key: const Key('switch_assistive_ball'),
+                    value: enabled,
+                    activeThumbColor: Colors.teal,
+                    onChanged: (val) =>
+                        AssistiveBallService.instance.setEnabled(val),
+                  ),
+                );
+              },
+            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Container(
@@ -600,6 +639,44 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 activeThumbColor: Colors.teal,
                 onChanged: _handleEncryptionToggle,
               ),
+            ),
+            ListenableBuilder(
+              listenable: AssistiveBallService.instance,
+              builder: (context, _) {
+                final enabled = AssistiveBallService.instance.isEnabled;
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: enabled
+                          ? Colors.teal.withValues(alpha: 0.12)
+                          : Colors.grey.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.bolt_rounded,
+                      color: enabled ? Colors.teal : Colors.grey,
+                      size: 20,
+                    ),
+                  ),
+                  title: const Text(
+                    'Bola Bantuan (Teleport Cepat)',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  subtitle: const Text(
+                    'Tampilkan bola mengambang untuk berpindah halaman secara instan.',
+                    style: TextStyle(fontSize: 11, color: Colors.black54),
+                  ),
+                  trailing: Switch(
+                    key: const Key('switch_assistive_ball'),
+                    value: enabled,
+                    activeThumbColor: Colors.teal,
+                    onChanged: (val) =>
+                        AssistiveBallService.instance.setEnabled(val),
+                  ),
+                );
+              },
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,

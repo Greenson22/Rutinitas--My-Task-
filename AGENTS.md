@@ -22,6 +22,8 @@ Dokumen ini menjadi referensi utama bagi AI agent saat membaca, menambah, atau m
 - **WAJIB** menggunakan `DocumentTargetPickerDialog` (`lib/core/presentation/widgets/document_target_picker_dialog.dart`) untuk memilih Group, Folder, atau Berkas dari **My Documents**:
   - `DocumentTargetPickerDialog.show(context)` — Mengembalikan `Future<DocumentFileSelection?>`.
 - **WAJIB** menggunakan `AppPopupMenuButton` / `AppPopupMenuHelper` (`lib/core/presentation/widgets/app_popup_menu.dart`) untuk menu opsi popup (`PopupMenuButton` / `PopupMenuEntry`) agar tampilan ikon, divider, dan tipografi menu seragam di seluruh fitur.
+- **WAJIB** menggunakan `RawJsonEditorDialog` (`lib/core/presentation/widgets/raw_json_editor_dialog.dart`) untuk dialog pengeditan Raw JSON lintas fitur agar pewarnaan sintaks, validasi JSON langsung, dan format otomatis seragam:
+  - `RawJsonEditorDialog.show(context, initialJson: ...)` — Mengembalikan `Future<String?>`.
 
 ## 3. Daftar Widget Core (`lib/core/presentation/widgets/`)
 
@@ -32,6 +34,7 @@ Dokumen ini menjadi referensi utama bagi AI agent saat membaca, menambah, atau m
 | `confirm_dialog.dart` | Dialog konfirmasi standar yang reusable berbasis `BasePopupDialog`. |
 | `move_target_picker_dialog.dart` | Dialog pemilih tujuan pemindahan yang reusable (mendukung mode 1 tingkat & 2 tingkat). |
 | `base_popup_dialog.dart` | Kerangka dasar popup dialog dengan header berwarna dan sudut membulat standar. |
+| `raw_json_editor_dialog.dart` | Dialog editor Raw JSON reusable dengan syntax highlighting berwarna, validasi langsung, dan format otomatis. |
 | `base_detail_list_screen.dart` | Kerangka layar daftar detail (search, multi-select, sort, FAB tambah, dan `headerWidget`). |
 | `base_detail_app_bar.dart` | AppBar standar untuk halaman detail fitur. |
 | `grouped_section_layout.dart` | Layout untuk menampilkan daftar grup yang dikelompokkan berdasarkan seksi. |

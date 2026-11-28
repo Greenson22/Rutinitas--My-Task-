@@ -5,8 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart'; // 1. Tambahkan import AdMob
+import 'core/presentation/widgets/assistive_ball_overlay.dart';
 import 'core/presentation/widgets/task_master_entry.dart';
+import 'core/services/assistive_ball_service.dart';
 import 'features/task_master/presentation/widgets/password_gate.dart';
+
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   // 2. Ubah fungsi main menjadi async
@@ -27,6 +31,8 @@ class TaskMasterApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
+      navigatorObservers: [AssistiveBallNavigatorObserver()],
       debugShowCheckedModeBanner: true,
       // Nama ini yang tampil di daftar aplikasi terakhir (recents) Android.
       title: appFlavor == 'frendy' ? 'MyTasksFrendy' : 'My Tasks',
@@ -40,7 +46,10 @@ class TaskMasterApp extends StatelessWidget {
         // PERBAIKAN: Langsung teruskan appNavigator ke PasswordGate.
         // Jangan dibungkus dengan Navigator lokal di sini agar tombol Back Android
         // dapat menutup dialog di dalam aplikasi dengan normal.
-        Widget secureApp = PasswordGate(child: appNavigator);
+        Widget secureApp = AssistiveBallOverlay(
+          navigatorKey: appNavigatorKey,
+          child: PasswordGate(child: appNavigator),
+        );
 
         // Evaluasi platform untuk Window Control (Desktop)
         final platform = Theme.of(context).platform;
