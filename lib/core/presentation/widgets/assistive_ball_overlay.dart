@@ -5,6 +5,10 @@ import '../../services/assistive_ball_service.dart';
 import '../../services/storage_service.dart';
 import '../../../features/checklist/data/models/daily_model.dart';
 import '../../../features/checklist/presentation/checklist_detail_screen/checklist_detail_screen.dart';
+import '../../../features/documents/data/models/document_model.dart';
+import '../../../features/documents/presentation/screens/document_detail_screen.dart';
+import '../../../features/prompt/data/models/prompt_model.dart';
+import '../../../features/prompt/presentation/screens/prompt_detail_screen.dart';
 import 'task_master_entry.dart';
 import '../../../features/checklist/presentation/checklist_screen/checklist_screen.dart';
 import '../../../features/notes/presentation/screens/note_screen.dart';
@@ -141,6 +145,55 @@ class _AssistiveBallOverlayState extends State<AssistiveBallOverlay> {
               baseDir: baseDir,
               allAvailableGroups: groups,
             );
+          }
+        } catch (_) {}
+      } else if (item.routeType == 'document_detail') {
+        try {
+          final parts = item.payload.split('|');
+          final groupId = parts.isNotEmpty ? parts[0] : '';
+          final folderId = parts.length > 1 && parts[1].isNotEmpty ? parts[1] : null;
+          final storage = StorageService();
+          final baseDir = await storage.getBaseDirSetting();
+          final files = await storage.getAllDocumentGroups(baseDir);
+          DocumentGroup? targetGroup;
+          for (final file in files) {
+            final content = await file.readAsString();
+            if (content.isEmpty) continue;
+            final decoded = jsonDecode(content) as Map<String, dynamic>;
+            final group = DocumentGroup.fromJson(decoded);
+            if (group.id == groupId) {
+              targetGroup = group;
+              break;
+            }
+          }
+          if (targetGroup != null) {
+            final found = targetGroup;
+            builder = (_) => DocumentDetailScreen(
+              group: found,
+              baseDir: baseDir,
+              initialFolderId: folderId,
+            );
+          }
+        } catch (_) {}
+      } else if (item.routeType == 'prompt_detail') {
+        try {
+          final storage = StorageService();
+          final baseDir = await storage.getBaseDirSetting();
+          final files = await storage.getAllPromptGroups(baseDir);
+          PromptGroup? targetGroup;
+          for (final file in files) {
+            final content = await file.readAsString();
+            if (content.isEmpty) continue;
+            final decoded = jsonDecode(content) as Map<String, dynamic>;
+            final group = PromptGroup.fromJson(decoded);
+            if (group.id == item.payload || group.title == item.title) {
+              targetGroup = group;
+              break;
+            }
+          }
+          if (targetGroup != null) {
+            final found = targetGroup;
+            builder = (_) => PromptDetailScreen(promptGroup: found);
           }
         } catch (_) {}
       } else if (item.id == '/' || item.payload == '/' || item.title == 'Task Master') {
