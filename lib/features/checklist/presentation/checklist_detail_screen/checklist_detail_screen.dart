@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // TAAMBAHAN: Diperlukan untuk interaksi Clipboard (Salin/Tempel JSON)[cite: 5]
-import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import '../../data/models/daily_model.dart';
 import '../../utils/checklist_calculation_helper.dart';
 import 'controllers/checklist_detail_controller.dart';
@@ -101,212 +101,23 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
       return;
     }
 
-    final List<String> sections = validTargetGroups
-        .map(
-          (g) => g.sectionCategory.trim().isEmpty
-              ? 'Umum'
-              : g.sectionCategory.trim(),
-        )
-        .toSet()
-        .toList();
-
-    String? selectedSection;
-
-    showDialog(
+    MoveTargetPickerDialog.showGrouped(
       context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final groupsInSection = selectedSection == null
-              ? <dynamic>[]
-              : validTargetGroups
-                  .where(
-                    (g) =>
-                        (g.sectionCategory.trim().isEmpty
-                            ? 'Umum'
-                            : g.sectionCategory.trim()) ==
-                        selectedSection,
-                  )
-                  .toList();
-
-          return BasePopupDialog(
-            title: Text(
-              'Pindahkan "${subject.subjectName}"',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-            ),
-            themeColor: Colors.indigo,
-            titleColor: Colors.white,
-            content: Padding(
-              padding: const EdgeInsets.all(14.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (selectedSection != null) ...[
-                    InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => setDialogState(() => selectedSection = null),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 4,
-                          horizontal: 2,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              size: 14,
-                              color: Colors.indigo,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Seksi: $selectedSection',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                                color: Colors.indigo,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ] else ...[
-                    const Text(
-                      'Pilih Seksi:',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  Flexible(
-                    child: selectedSection == null
-                        ? ListView.separated(
-                            shrinkWrap: true,
-                            itemCount: sections.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 6),
-                            itemBuilder: (_, idx) {
-                              final sec = sections[idx];
-                              final count = validTargetGroups
-                                  .where(
-                                    (g) =>
-                                        (g.sectionCategory.trim().isEmpty
-                                            ? 'Umum'
-                                            : g.sectionCategory.trim()) ==
-                                        sec,
-                                  )
-                                  .length;
-                              return Card(
-                                elevation: 0,
-                                margin: EdgeInsets.zero,
-                                color: Colors.grey.shade50,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  side: BorderSide(color: Colors.grey.shade200),
-                                ),
-                                child: ListTile(
-                                  dense: true,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  leading: const Icon(
-                                    Icons.folder_copy_rounded,
-                                    color: Colors.indigo,
-                                    size: 20,
-                                  ),
-                                  title: Text(
-                                    sec,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    '$count Grup',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.grey.shade600,
-                                    ),
-                                  ),
-                                  trailing: const Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: Colors.indigo,
-                                  ),
-                                  onTap: () => setDialogState(
-                                    () => selectedSection = sec,
-                                  ),
-                                ),
-                              );
-                            },
-                          )
-                        : ListView.separated(
-                            shrinkWrap: true,
-                            itemCount: groupsInSection.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 6),
-                            itemBuilder: (_, idx) {
-                              final targetGroupObj = groupsInSection[idx];
-                              return Card(
-                                elevation: 0,
-                                margin: EdgeInsets.zero,
-                                color: Colors.grey.shade50,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  side: BorderSide(color: Colors.grey.shade200),
-                                ),
-                                child: ListTile(
-                                  dense: true,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  leading: Text(
-                                    targetGroupObj.icon.isEmpty
-                                        ? '📁'
-                                        : targetGroupObj.icon,
-                                    style: const TextStyle(fontSize: 18),
-                                  ),
-                                  title: Text(
-                                    targetGroupObj.groupName,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  trailing: const Icon(
-                                    Icons.drive_file_move_rounded,
-                                    color: Colors.indigo,
-                                    size: 20,
-                                  ),
-                                  onTap: () {
-                                    Navigator.pop(dialogCtx);
-                                    moveChecklistToAnotherGroup(
-                                      currentSectionItems:
-                                          originalSection.items,
-                                      subject: subject,
-                                      targetGroup: targetGroupObj,
-                                    );
-                                  },
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+      title: 'Pindahkan "${subject.subjectName}"',
+      themeColor: Colors.indigo,
+      items: validTargetGroups,
+      sectionOf: (g) => g.sectionCategory.trim().isEmpty
+          ? 'Umum'
+          : g.sectionCategory.trim(),
+      itemTitle: (g) => g.groupName,
+      itemIconEmoji: (g) => g.icon.isEmpty ? '📁' : g.icon,
+      onSelect: (targetGroupObj) {
+        moveChecklistToAnotherGroup(
+          currentSectionItems: originalSection.items,
+          subject: subject,
+          targetGroup: targetGroupObj,
+        );
+      },
     );
   }
 
@@ -1610,99 +1421,22 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                     .where((sec) => !sec.items.contains(subject))
                     .toList();
                 if (targetSections.isEmpty) return;
-                showDialog(
+                MoveTargetPickerDialog.showSingleLevel(
                   context: context,
-                  builder: (dialogCtx) => BasePopupDialog(
-                    title: Text(
-                      'Pindah "${subject.subjectName}" ke Seksi',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    themeColor: Colors.teal,
-                    titleColor: Colors.white,
-                    content: Padding(
-                      padding: const EdgeInsets.all(14.0),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Pilih Seksi Tujuan:',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Flexible(
-                            child: ListView.separated(
-                              shrinkWrap: true,
-                              itemCount: targetSections.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(height: 6),
-                              itemBuilder: (_, idx) {
-                                final sec = targetSections[idx];
-                                return Card(
-                                  elevation: 0,
-                                  margin: EdgeInsets.zero,
-                                  color: Colors.grey.shade50,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    side: BorderSide(
-                                      color: Colors.grey.shade200,
-                                    ),
-                                  ),
-                                  child: ListTile(
-                                    dense: true,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    leading: const Icon(
-                                      Icons.folder_outlined,
-                                      color: Colors.teal,
-                                      size: 20,
-                                    ),
-                                    title: Text(
-                                      sec.sectionName,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      '${sec.items.length} Item',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey.shade600,
-                                      ),
-                                    ),
-                                    trailing: const Icon(
-                                      Icons.drive_file_move_rounded,
-                                      color: Colors.teal,
-                                      size: 20,
-                                    ),
-                                    onTap: () {
-                                      Navigator.pop(dialogCtx);
-                                      setState(() {
-                                        originalSection.items.remove(subject);
-                                        sec.items.add(subject);
-                                      });
-                                      saveGroupData();
-                                    },
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  title: 'Pindah "${subject.subjectName}" ke Seksi',
+                  subtitleLabel: 'Pilih Seksi Tujuan:',
+                  themeColor: Colors.teal,
+                  items: targetSections,
+                  itemTitle: (sec) => sec.sectionName,
+                  itemSubtitle: (sec) => '${sec.items.length} Item',
+                  itemIcon: Icons.folder_outlined,
+                  onSelect: (sec) {
+                    setState(() {
+                      originalSection.items.remove(subject);
+                      sec.items.add(subject);
+                    });
+                    saveGroupData();
+                  },
                 );
               }
             },
