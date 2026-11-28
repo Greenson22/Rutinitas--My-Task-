@@ -1455,9 +1455,20 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 );
               },
-              additionalAction: PopupMenuButton<String>(
-                icon: const Icon(Icons.sort_rounded, color: Colors.white),
-                tooltip: 'Urutkan Dokumen',
+              additionalAction: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(
+                      Icons.create_new_folder_outlined,
+                      color: Colors.white,
+                    ),
+                    tooltip: 'Folder Baru',
+                    onPressed: _showCreateFolderDialog,
+                  ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.sort_rounded, color: Colors.white),
+                    tooltip: 'Urutkan Dokumen',
                 onSelected: _handleSort,
                 itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
                   const PopupMenuItem<String>(
@@ -1542,6 +1553,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                         ),
                       ],
                     ),
+                  ),
+                    ],
                   ),
                 ],
               ),
