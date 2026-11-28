@@ -1170,6 +1170,15 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
   }
 
   void showMoveSelectedItemsDialogView(List<SubSubjectItem> allFlattened) {
+    List<ChecklistSection>? currentSections;
+    if (widget.allAvailableGroups != null) {
+      for (final group in widget.allAvailableGroups!) {
+        if (group.allList.any((sec) => sec.items.contains(widget.subject))) {
+          currentSections = group.allList;
+          break;
+        }
+      }
+    }
     showDialog(
       context: context,
       builder: (context) => MoveSelectedItemsDialog(
@@ -1177,6 +1186,7 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
         selectedItems: selectedItems,
         currentSubject: widget.subject,
         allAvailableSubjects: widget.allAvailableSubjects,
+        sections: currentSections,
         onMoveToTarget: ({targetParent}) {
           moveSelectedItemsToTarget(targetParent: targetParent);
         },

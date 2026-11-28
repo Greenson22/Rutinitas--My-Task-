@@ -7,6 +7,7 @@ class MoveSelectedItemsDialog extends StatefulWidget {
   final List<SubSubjectItem> selectedItems;
   final DailySubject currentSubject;
   final List<DailySubject> allAvailableSubjects;
+  final List<ChecklistSection>? sections;
   final Function({SubSubjectItem? targetParent}) onMoveToTarget;
   final Function(DailySubject targetSubject) onMoveToOtherSubject;
 
@@ -16,6 +17,7 @@ class MoveSelectedItemsDialog extends StatefulWidget {
     required this.selectedItems,
     required this.currentSubject,
     required this.allAvailableSubjects,
+    this.sections,
     required this.onMoveToTarget,
     required this.onMoveToOtherSubject,
   });
@@ -27,6 +29,7 @@ class MoveSelectedItemsDialog extends StatefulWidget {
 
 class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
   bool _isInternalMenuExpanded = false;
+  ChecklistSection? _selectedSection;
 
   @override
   Widget build(BuildContext context) {
@@ -162,7 +165,81 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
                 ),
               ),
               const SizedBox(height: 8),
-              if (otherSubjects.isEmpty)
+              if (widget.sections != null && widget.sections!.isNotEmpty) ...[
+                if (_selectedSection != null) ...[
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => setState(() => _selectedSection = null),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 4,
+                        horizontal: 2,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 14,
+                            color: Colors.teal,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Seksi: ${_selectedSection!.sectionName}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: Colors.teal,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final subj
+                      in _selectedSection!.items
+                          .where((s) => s != widget.currentSubject)
+                          .toList()) ...[
+                    _buildOptionCard(
+                      leading: Text(
+                        subj.icon.isEmpty ? '📁' : subj.icon,
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      title: subj.subjectName,
+                      trailing: const Icon(
+                        Icons.drive_file_move_rounded,
+                        color: Colors.teal,
+                        size: 20,
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        widget.onMoveToOtherSubject(subj);
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                ] else ...[
+                  for (final sec in widget.sections!.where(
+                    (s) => s.items.any((item) => item != widget.currentSubject),
+                  )) ...[
+                    _buildOptionCard(
+                      leading: const Icon(
+                        Icons.folder_copy_rounded,
+                        color: Colors.teal,
+                        size: 20,
+                      ),
+                      title: sec.sectionName,
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        color: Colors.teal,
+                      ),
+                      onTap: () => setState(() => _selectedSection = sec),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                ],
+              ] else if (otherSubjects.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Text(
