@@ -904,7 +904,7 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
             const SizedBox(height: 8),
-            if (_localDocRelativePath != null && _localDocRelativePath!.isNotEmpty)
+            if (_localDocGroupId != null && _localDocRelativePath != null)
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
@@ -952,8 +952,7 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
                     }
                   },
                 ),
-                if (_localDocRelativePath != null &&
-                    _localDocRelativePath!.isNotEmpty)
+                if (_localDocGroupId != null && _localDocRelativePath != null)
                   TextButton.icon(
                     icon: const Icon(Icons.link_off, size: 18, color: Colors.red),
                     label: const Text(
