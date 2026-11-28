@@ -109,7 +109,22 @@ class _AssistiveBallOverlayState extends State<AssistiveBallOverlay> {
   }
 
   void _teleportToPinned(PinnedPageItem item) {
-    final builder = AssistiveBallService.instance.getRouteBuilder(item);
+    WidgetBuilder? builder = AssistiveBallService.instance.getRouteBuilder(item);
+
+    // Fallback persisten setelah aplikasi dibuka ulang
+    if (builder == null) {
+      if (item.id == '/' || item.payload == '/' || item.title == 'Task Master') {
+        builder = (_) => const TaskMasterEntry();
+      } else {
+        for (final mainPage in _mainPages) {
+          if (mainPage.title == item.title || mainPage.title == item.subtitle) {
+            builder = mainPage.builder;
+            break;
+          }
+        }
+      }
+    }
+
     if (builder == null) {
       ScaffoldMessenger.maybeOf(widget.navigatorKey.currentContext ?? context)
           ?.showSnackBar(
@@ -462,9 +477,6 @@ class _AssistiveBallOverlayState extends State<AssistiveBallOverlay> {
                                       ? Colors.teal
                                       : Colors.blueGrey,
                                 ),
-                                tooltip: _isEditPinnedMode
-                                    ? 'Selesai atur'
-                                    : 'Atur & urutkan',
                                 onPressed: () => setState(
                                   () => _isEditPinnedMode = !_isEditPinnedMode,
                                 ),
