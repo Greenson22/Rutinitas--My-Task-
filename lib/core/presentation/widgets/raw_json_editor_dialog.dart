@@ -269,16 +269,18 @@ class _RawJsonEditorDialogState extends State<RawJsonEditorDialog> {
     });
 
     if (offsets.isNotEmpty) {
-      _jumpToMatch(_currentMatchIndex);
+      _jumpToMatch(_currentMatchIndex, requestEditorFocus: false);
     }
   }
 
-  void _jumpToMatch(int index) {
+  void _jumpToMatch(int index, {bool requestEditorFocus = true}) {
     if (index < 0 || index >= _matchOffsets.length) return;
     final offset = _matchOffsets[index];
     final queryLen = _searchController.text.length;
 
-    _editorFocusNode.requestFocus();
+    if (requestEditorFocus) {
+      _editorFocusNode.requestFocus();
+    }
     _controller.selection = TextSelection(
       baseOffset: offset,
       extentOffset: offset + queryLen,
