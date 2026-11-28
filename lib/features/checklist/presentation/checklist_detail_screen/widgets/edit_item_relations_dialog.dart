@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import '../../../data/models/daily_model.dart';
-import 'document_file_picker_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/document_target_picker_dialog.dart';
 
 class EditItemRelationsDialog extends StatefulWidget {
   final SubSubjectItem item;
@@ -940,9 +940,8 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
                     _localDocRelativePath == null ? 'Pilih Berkas' : 'Ganti Berkas',
                   ),
                   onPressed: () async {
-                    final selected = await showDialog<DocumentFileSelection>(
-                      context: context,
-                      builder: (_) => const DocumentFilePickerDialog(),
+                    final selected = await DocumentTargetPickerDialog.show(
+                      context,
                     );
                     if (selected != null && mounted) {
                       setState(() {

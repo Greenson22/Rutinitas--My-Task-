@@ -19,11 +19,14 @@ Dokumen ini menjadi referensi utama bagi AI agent saat membaca, menambah, atau m
   - `MoveTargetPickerDialog.showGrouped(...)` — Untuk daftar tujuan 2 tingkat Seksi → Item (contoh: Pindah ke Grup Lain).
 - **WAJIB** menggunakan `ConfirmDialog` (`lib/core/presentation/widgets/confirm_dialog.dart`) untuk dialog konfirmasi aksi (seperti hapus item, hapus folder, dll.) agar konsisten menggunakan template `BasePopupDialog`:
   - `ConfirmDialog.show(...)` — Mengembalikan `Future<bool>`.
+- **WAJIB** menggunakan `DocumentTargetPickerDialog` (`lib/core/presentation/widgets/document_target_picker_dialog.dart`) untuk memilih Group, Folder, atau Berkas dari **My Documents**:
+  - `DocumentTargetPickerDialog.show(context)` — Mengembalikan `Future<DocumentFileSelection?>`.
 
 ## 3. Daftar Widget Core (`lib/core/presentation/widgets/`)
 
 | File | Keterangan |
 | :--- | :--- |
+| `document_target_picker_dialog.dart` | Dialog penjelajah hierarkis Group → Folder → Berkas My Documents yang reusable. |
 | `confirm_dialog.dart` | Dialog konfirmasi standar yang reusable berbasis `BasePopupDialog`. |
 | `move_target_picker_dialog.dart` | Dialog pemilih tujuan pemindahan yang reusable (mendukung mode 1 tingkat & 2 tingkat). |
 | `base_popup_dialog.dart` | Kerangka dasar popup dialog dengan header berwarna dan sudut membulat standar. |
