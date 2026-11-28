@@ -39,6 +39,7 @@ class DailyChecklistDialog extends StatefulWidget {
 }
 
 class _DailyChecklistDialogState extends ChecklistDialogController {
+  bool _showFinishedItems = false;
   // =========================================================================
   // IMPLEMENTASI SEMUA VIEW & DIALOG (UI ONLY)
   // =========================================================================
@@ -1655,42 +1656,69 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                                 widget.subject.subMateri.any(
                                   (i) => i.progress == 'selesai',
                                 ))
-                              const Padding(
-                                padding: EdgeInsets.symmetric(
-                                  vertical: 12.0,
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8.0,
                                   horizontal: 16.0,
                                 ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Divider(
-                                        thickness: 1.5,
-                                        color: Colors.green,
-                                      ),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => setState(
+                                    () => _showFinishedItems =
+                                        !_showFinishedItems,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 4.0,
                                     ),
-                                    Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 10.0,
-                                      ),
-                                      child: Text(
-                                        'List Telah Selesai',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.green,
+                                    child: Row(
+                                      children: [
+                                        const Expanded(
+                                          child: Divider(
+                                            thickness: 1.5,
+                                            color: Colors.green,
+                                          ),
                                         ),
-                                      ),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10.0,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                'List Telah Selesai (${widget.subject.subMateri.where((i) => i.progress == 'selesai').length})',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.green,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Icon(
+                                                _showFinishedItems
+                                                    ? Icons
+                                                          .keyboard_arrow_down_rounded
+                                                    : Icons
+                                                          .keyboard_arrow_right_rounded,
+                                                size: 18,
+                                                color: Colors.green,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const Expanded(
+                                          child: Divider(
+                                            thickness: 1.5,
+                                            color: Colors.green,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    Expanded(
-                                      child: Divider(
-                                        thickness: 1.5,
-                                        color: Colors.green,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                            if (!hideFinishedItems)
+                            if (!hideFinishedItems && _showFinishedItems)
                               ...List.generate(
                                 widget.subject.subMateri.length,
                                 (index) {
