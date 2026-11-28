@@ -31,6 +31,20 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
   bool _isInternalMenuExpanded = false;
   ChecklistSection? _selectedSection;
 
+  int _getItemDepth(SubSubjectItem target) {
+    int findDepth(List<SubSubjectItem> list, int currentDepth) {
+      for (final item in list) {
+        if (item == target) return currentDepth;
+        final found = findDepth(item.subMateri, currentDepth + 1);
+        if (found != -1) return found;
+      }
+      return -1;
+    }
+
+    final d = findDepth(widget.currentSubject.subMateri, 0);
+    return d < 0 ? 0 : d;
+  }
+
   @override
   Widget build(BuildContext context) {
     final List<SubSubjectItem> validTargets = widget.allFlattened.where((item) {
@@ -132,22 +146,29 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
                           ),
                           for (final target in validTargets) ...[
                             const SizedBox(height: 6),
-                            _buildOptionCard(
-                              leading: const Icon(
-                                Icons.subdirectory_arrow_right_rounded,
-                                color: Colors.indigo,
-                                size: 20,
+                            Padding(
+                              padding: EdgeInsets.only(
+                                left: _getItemDepth(target) * 16.0,
                               ),
-                              title: target.subjectName,
-                              trailing: const Icon(
-                                Icons.drive_file_move_rounded,
-                                color: Colors.indigo,
-                                size: 20,
+                              child: _buildOptionCard(
+                                leading: Icon(
+                                  Icons.subdirectory_arrow_right_rounded,
+                                  color: _getItemDepth(target) > 0
+                                      ? Colors.indigo.shade300
+                                      : Colors.indigo,
+                                  size: 20,
+                                ),
+                                title: target.subjectName,
+                                trailing: const Icon(
+                                  Icons.drive_file_move_rounded,
+                                  color: Colors.indigo,
+                                  size: 20,
+                                ),
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  widget.onMoveToTarget(targetParent: target);
+                                },
                               ),
-                              onTap: () {
-                                Navigator.pop(context);
-                                widget.onMoveToTarget(targetParent: target);
-                              },
                             ),
                           ],
                         ],
