@@ -228,7 +228,27 @@ class _DocumentFilePickerDialogState extends State<DocumentFilePickerDialog> {
         return ListTile(
           leading: Text(g.icon, style: const TextStyle(fontSize: 22)),
           title: Text(g.groupName),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                icon: const Icon(
+                  Icons.check_circle_outline_rounded,
+                  color: Colors.teal,
+                  size: 20,
+                ),
+                tooltip: 'Pilih Group Ini',
+                onPressed: () {
+                  Navigator.pop<DocumentFileSelection>(context, (
+                    groupId: g.id,
+                    relativePath: '',
+                    fileName: '${g.icon.isEmpty ? '📁' : g.icon} ${g.groupName}',
+                  ));
+                },
+              ),
+              const Icon(Icons.chevron_right),
+            ],
+          ),
           onTap: () => _openGroup(g),
         );
       },

@@ -339,8 +339,7 @@ class SubSubjectItem {
   bool get hasLinkedDocument =>
       linkedDocumentGroupId != null &&
       linkedDocumentGroupId!.isNotEmpty &&
-      linkedDocumentRelativePath != null &&
-      linkedDocumentRelativePath!.isNotEmpty;
+      linkedDocumentRelativePath != null;
 
   // Melacak status expand/collapse UI item list secara runtime harian
   bool isExpanded;
