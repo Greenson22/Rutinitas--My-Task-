@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import '../../../data/models/daily_model.dart';
 
 class MoveSelectedItemsDialog extends StatefulWidget {
@@ -29,7 +30,7 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    List<SubSubjectItem> validTargets = widget.allFlattened.where((item) {
+    final List<SubSubjectItem> validTargets = widget.allFlattened.where((item) {
       if (widget.selectedItems.contains(item)) return false;
       return !widget.selectedItems.any((selected) {
         bool isDescendant(SubSubjectItem parent, SubSubjectItem target) {
@@ -44,17 +45,32 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
       });
     }).toList();
 
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('Pindahkan Item Terpilih ke...'),
-      content: SizedBox(
-        width: double.maxFinite,
+    final otherSubjects = widget.allAvailableSubjects
+        .where((s) => s != widget.currentSubject)
+        .toList();
+
+    return BasePopupDialog(
+      title: const Text(
+        'Pindahkan Item Terpilih ke...',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+          fontSize: 16,
+        ),
+      ),
+      themeColor: Colors.indigo,
+      titleColor: Colors.white,
+      content: Padding(
+        padding: const EdgeInsets.all(14.0),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               InkWell(
+                borderRadius: BorderRadius.circular(10),
                 onTap: () {
                   setState(() {
                     _isInternalMenuExpanded = !_isInternalMenuExpanded;
@@ -62,7 +78,7 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    vertical: 12.0,
+                    vertical: 8.0,
                     horizontal: 4.0,
                   ),
                   child: Row(
@@ -88,84 +104,125 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
               ),
               AnimatedSize(
                 duration: const Duration(milliseconds: 200),
-                curve: Curves.easeInOut,
-                child: _isInternalMenuExpanded
-                    ? Column(
+                child: !_isInternalMenuExpanded
+                    ? const SizedBox.shrink()
+                    : Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          ListTile(
+                          const SizedBox(height: 6),
+                          _buildOptionCard(
                             leading: const Icon(
-                              Icons.label_important,
+                              Icons.vertical_align_top_rounded,
                               color: Colors.indigo,
+                              size: 20,
                             ),
-                            title: const Text(
-                              'Daftar Utama (Root List)',
-                              style: TextStyle(fontSize: 14),
+                            title: 'Jadikan Item Utama (Root)',
+                            trailing: const Icon(
+                              Icons.drive_file_move_rounded,
+                              color: Colors.indigo,
+                              size: 20,
                             ),
                             onTap: () {
                               Navigator.pop(context);
                               widget.onMoveToTarget(targetParent: null);
                             },
                           ),
-                          ...validTargets.map(
-                            (target) => ListTile(
+                          for (final target in validTargets) ...[
+                            const SizedBox(height: 6),
+                            _buildOptionCard(
                               leading: const Icon(
-                                Icons.subdirectory_arrow_right,
-                                color: Colors.teal,
+                                Icons.subdirectory_arrow_right_rounded,
+                                color: Colors.indigo,
                                 size: 20,
                               ),
-                              title: Text(
-                                target.subjectName,
-                                style: const TextStyle(fontSize: 14),
+                              title: target.subjectName,
+                              trailing: const Icon(
+                                Icons.drive_file_move_rounded,
+                                color: Colors.indigo,
+                                size: 20,
                               ),
                               onTap: () {
                                 Navigator.pop(context);
                                 widget.onMoveToTarget(targetParent: target);
                               },
                             ),
-                          ),
+                          ],
                         ],
-                      )
-                    : const SizedBox(width: double.infinity, height: 0),
+                      ),
               ),
-              const Divider(height: 24),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8.0),
-                child: Text(
-                  'Pindahkan ke Kotak List Lain:',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.teal,
-                    fontSize: 13,
-                  ),
+              const SizedBox(height: 12),
+              const Divider(height: 1),
+              const SizedBox(height: 12),
+              const Text(
+                'Pindahkan ke Kotak List Lain:',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.teal,
+                  fontSize: 13,
                 ),
               ),
-              ...widget.allAvailableSubjects
-                  .where((sub) => sub != widget.currentSubject)
-                  .map(
-                    (targetSubject) => ListTile(
-                      leading: Text(
-                        targetSubject.icon,
-                        style: const TextStyle(fontSize: 18),
-                      ),
-                      title: Text(
-                        targetSubject.subjectName,
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                      trailing: const Icon(
-                        Icons.arrow_forward_ios,
-                        size: 14,
-                        color: Colors.grey,
-                      ),
-                      onTap: () {
-                        Navigator.pop(context);
-                        widget.onMoveToOtherSubject(targetSubject);
-                      },
-                    ),
+              const SizedBox(height: 8),
+              if (otherSubjects.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Tidak ada kotak list lain yang tersedia.',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
                   ),
+                )
+              else
+                for (int i = 0; i < otherSubjects.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 6),
+                  _buildOptionCard(
+                    leading: Text(
+                      otherSubjects[i].icon.isEmpty
+                          ? '📁'
+                          : otherSubjects[i].icon,
+                      style: const TextStyle(fontSize: 18),
+                    ),
+                    title: otherSubjects[i].subjectName,
+                    trailing: const Icon(
+                      Icons.drive_file_move_rounded,
+                      color: Colors.teal,
+                      size: 20,
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onMoveToOtherSubject(otherSubjects[i]);
+                    },
+                  ),
+                ],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildOptionCard({
+    required Widget leading,
+    required String title,
+    required Widget trailing,
+    required VoidCallback onTap,
+  }) {
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: Colors.grey.shade50,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Colors.grey.shade200),
+      ),
+      child: ListTile(
+        dense: true,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        leading: leading,
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        trailing: trailing,
+        onTap: onTap,
       ),
     );
   }
