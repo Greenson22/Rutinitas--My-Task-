@@ -1169,17 +1169,6 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                 ),
               ],
               AppPopupMenuItemData<String>(
-                value: 'TOGGLE_DAILY_TRACKER',
-                label: subject.isDailyTrackerEnabled
-                    ? 'Nonaktifkan DailyTracker'
-                    : 'Aktifkan DailyTracker',
-                icon: subject.isDailyTrackerEnabled
-                    ? Icons.event_busy_rounded
-                    : Icons.event_available_rounded,
-                color: Colors.teal,
-                showDividerBefore: true,
-              ),
-              AppPopupMenuItemData<String>(
                 value: 'TOGGLE_VISIBILITY',
                 label: subject.isHidden ? 'Tampilkan Item' : 'Sembunyikan Item',
                 icon: subject.isHidden
