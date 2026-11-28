@@ -152,6 +152,75 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
     }
   }
 
+  Future<void> copyChecklistToAnotherGroup({
+    required DailySubject subject,
+    required ChecklistGroup targetGroup,
+  }) async {
+    final bool confirm = await ConfirmDialog.show(
+      context: context,
+      title: 'Konfirmasi Salin Grup',
+      message:
+          'Salin item "${subject.subjectName}" ke grup "${targetGroup.groupName}"?',
+      confirmText: 'Ya, Salin',
+    );
+
+    if (!confirm) return;
+
+    try {
+      String targetSectionName = defaultSectionName;
+      if (targetGroup.allList.isNotEmpty) {
+        targetSectionName = targetGroup.allList.first.sectionName;
+      } else {
+        targetGroup.allList.add(
+          ChecklistSection(sectionName: targetSectionName, items: []),
+        );
+      }
+
+      final clonedSubject = DailySubject.fromJson(
+        jsonDecode(jsonEncode(subject.toJson())) as Map<String, dynamic>,
+      );
+      clonedSubject.section = targetSectionName;
+      targetGroup.allList.first.items.add(clonedSubject);
+
+      String targetJsonString = const JsonEncoder.withIndent(
+        '  ',
+      ).convert(targetGroup.toJson());
+
+      if (targetGroup.isEncrypted) {
+        final String? password = await storageService.getEncryptionPassword();
+        if (password != null && password.isNotEmpty) {
+          targetJsonString = CryptoHelper.encrypt(targetJsonString, password);
+        }
+      }
+
+      final File targetJsonFile = await storageService.getSpecificGroupFile(
+        widget.baseDir,
+        targetGroup.id,
+      );
+      await targetJsonFile.writeAsString(targetJsonString);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '"${subject.subjectName}" berhasil disalin ke "${targetGroup.groupName}"',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyalin item: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> moveChecklistToAnotherGroup({
     required List<DailySubject> currentSectionItems,
     required DailySubject subject,

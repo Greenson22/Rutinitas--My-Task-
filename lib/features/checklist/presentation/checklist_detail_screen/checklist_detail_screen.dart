@@ -98,6 +98,7 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
   void _showTargetGroupSelectionDialog({
     required ChecklistSection originalSection,
     required DailySubject subject,
+    bool isCopy = false,
   }) {
     // Saring grup yang valid (bukan grup aktif saat ini, dan bukan berkas korup)[cite: 5]
     final List<ChecklistGroup> validTargetGroups = _loadedAllGroups
@@ -117,7 +118,9 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
 
     MoveTargetPickerDialog.showGrouped(
       context: context,
-      title: 'Pindahkan "${subject.subjectName}"',
+      title: isCopy
+          ? 'Salin "${subject.subjectName}"'
+          : 'Pindahkan "${subject.subjectName}"',
       themeColor: Colors.indigo,
       items: validTargetGroups,
       sectionOf: (g) => g.sectionCategory.trim().isEmpty
@@ -126,11 +129,18 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
       itemTitle: (g) => g.groupName,
       itemIconEmoji: (g) => g.icon.isEmpty ? '📁' : g.icon,
       onSelect: (targetGroupObj) {
-        moveChecklistToAnotherGroup(
-          currentSectionItems: originalSection.items,
-          subject: subject,
-          targetGroup: targetGroupObj,
-        );
+        if (isCopy) {
+          copyChecklistToAnotherGroup(
+            subject: subject,
+            targetGroup: targetGroupObj,
+          );
+        } else {
+          moveChecklistToAnotherGroup(
+            currentSectionItems: originalSection.items,
+            subject: subject,
+            targetGroup: targetGroupObj,
+          );
+        }
       },
     );
   }
@@ -1173,6 +1183,23 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                     ],
                   ),
                 ),
+                const PopupMenuItem<String>(
+                  value: 'COPY_TO_EXTERNAL_GROUP_DIALOG',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.copy_all_rounded,
+                        size: 18,
+                        color: Colors.teal,
+                      ),
+                      SizedBox(width: 10),
+                      Text(
+                        'Salin ke Grup Lain',
+                        style: TextStyle(fontSize: 13, color: Colors.teal),
+                      ),
+                    ],
+                  ),
+                ),
               ],
               const PopupMenuDivider(),
               PopupMenuItem<String>(
@@ -1282,6 +1309,12 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                 _showTargetGroupSelectionDialog(
                   originalSection: originalSection,
                   subject: subject,
+                );
+              } else if (value == 'COPY_TO_EXTERNAL_GROUP_DIALOG') {
+                _showTargetGroupSelectionDialog(
+                  originalSection: originalSection,
+                  subject: subject,
+                  isCopy: true,
                 );
               } else if (value == 'TOGGLE_VISIBILITY') {
                 toggleSubjectVisibility(subject);
