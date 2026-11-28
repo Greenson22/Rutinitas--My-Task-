@@ -30,27 +30,37 @@ class AppPopupMenuHelper {
         entries.add(const PopupMenuDivider(height: 1));
       }
       final effectiveColor =
-          item.color ?? (item.isDestructive ? Colors.redAccent : null);
+          item.color ??
+          (item.isDestructive ? Colors.redAccent : Colors.blueGrey[700]!);
       entries.add(
         PopupMenuItem<T>(
           value: item.value,
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: Row(
             children: [
-              Icon(
-                item.icon,
-                size: 18,
-                color: effectiveColor ?? Colors.blueGrey[700],
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: effectiveColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                alignment: Alignment.center,
+                child: Icon(item.icon, size: 17, color: effectiveColor),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   item.label,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: item.isDestructive
                         ? FontWeight.w600
-                        : FontWeight.normal,
-                    color: effectiveColor,
+                        : FontWeight.w500,
+                    color: item.isDestructive
+                        ? Colors.redAccent
+                        : (item.color ?? Colors.black87),
                   ),
                 ),
               ),
@@ -87,8 +97,14 @@ class AppPopupMenuButton<T> extends StatelessWidget {
     return PopupMenuButton<T>(
       icon: Icon(icon, color: iconColor ?? Colors.grey[600], size: iconSize),
       tooltip: tooltip,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      elevation: 4,
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey.shade200),
+      ),
+      elevation: 8,
+      shadowColor: Colors.black26,
       onSelected: onSelected,
       itemBuilder: (_) => AppPopupMenuHelper.buildEntries(items),
     );
