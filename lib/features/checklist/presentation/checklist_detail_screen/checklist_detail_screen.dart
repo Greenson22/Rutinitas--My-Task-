@@ -1194,6 +1194,13 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                 color: Colors.deepOrange,
                 showDividerBefore: true,
               ),
+              const AppPopupMenuItemData<String>(
+                value: 'DELETE_ACTION',
+                label: 'Hapus',
+                icon: Icons.delete_outline_rounded,
+                isDestructive: true,
+                showDividerBefore: true,
+              ),
             ]),
             onPopupSelected: (value) {
               final originalSection = currentGroup.allList.firstWhere(
