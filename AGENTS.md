@@ -21,11 +21,13 @@ Dokumen ini menjadi referensi utama bagi AI agent saat membaca, menambah, atau m
   - `ConfirmDialog.show(...)` — Mengembalikan `Future<bool>`.
 - **WAJIB** menggunakan `DocumentTargetPickerDialog` (`lib/core/presentation/widgets/document_target_picker_dialog.dart`) untuk memilih Group, Folder, atau Berkas dari **My Documents**:
   - `DocumentTargetPickerDialog.show(context)` — Mengembalikan `Future<DocumentFileSelection?>`.
+- **WAJIB** menggunakan `AppPopupMenuButton` / `AppPopupMenuHelper` (`lib/core/presentation/widgets/app_popup_menu.dart`) untuk menu opsi popup (`PopupMenuButton` / `PopupMenuEntry`) agar tampilan ikon, divider, dan tipografi menu seragam di seluruh fitur.
 
 ## 3. Daftar Widget Core (`lib/core/presentation/widgets/`)
 
 | File | Keterangan |
 | :--- | :--- |
+| `app_popup_menu.dart` | Template tombol dan daftar item menu popup (`PopupMenuButton` / `PopupMenuEntry`) yang reusable. |
 | `document_target_picker_dialog.dart` | Dialog penjelajah hierarkis Group → Folder → Berkas My Documents yang reusable. |
 | `confirm_dialog.dart` | Dialog konfirmasi standar yang reusable berbasis `BasePopupDialog`. |
 | `move_target_picker_dialog.dart` | Dialog pemilih tujuan pemindahan yang reusable (mendukung mode 1 tingkat & 2 tingkat). |
