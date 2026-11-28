@@ -1,5 +1,6 @@
 // lib/features/documents/presentation/screens/document_screen.dart
 import 'package:flutter/material.dart';
+import '../../../../core/services/assistive_ball_service.dart';
 import 'package:rutinitasku/core/presentation/widgets/drawer_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/grouped_section_layout.dart';
 import 'package:rutinitasku/core/presentation/widgets/interactive_grid_card.dart';
@@ -29,6 +30,18 @@ class _MyDocumentsScreenState extends State<MyDocumentsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AssistiveBallService.instance.setCurrentPage(
+        const PinnedPageItem(
+          id: 'main_my_documents',
+          title: 'My Documents',
+          subtitle: 'Halaman Utama',
+          routeType: 'main_page',
+          payload: 'My Documents',
+        ),
+      );
+    });
     _controller = DocumentsController();
     _controller.addListener(_onControllerNotify);
   }

@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../core/services/assistive_ball_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rutinitasku/core/presentation/widgets/drawer_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/universal_empty_state.dart';
@@ -51,6 +52,18 @@ class _NotesScreenState extends State<NotesScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AssistiveBallService.instance.setCurrentPage(
+        const PinnedPageItem(
+          id: 'main_my_notes',
+          title: 'My Notes',
+          subtitle: 'Halaman Utama',
+          routeType: 'main_page',
+          payload: 'My Notes',
+        ),
+      );
+    });
     _loadNotesData();
   }
 

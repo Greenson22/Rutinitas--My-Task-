@@ -3,6 +3,7 @@
 import 'dart:convert'; // DIperlukan untuk melakukan jsonDecode & jsonEncode
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../core/services/assistive_ball_service.dart';
 import 'package:flutter/services.dart';
 import 'package:rutinitasku/core/presentation/widgets/drawer_menu.dart';
 import 'package:rutinitasku/core/services/storage_service.dart'; // DIperlukan untuk akses konfigurasi penyimpanan berkas
@@ -29,6 +30,18 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AssistiveBallService.instance.setCurrentPage(
+        const PinnedPageItem(
+          id: 'main_jurnal_aktivitas',
+          title: 'Jurnal Aktivitas',
+          subtitle: 'Halaman Utama',
+          routeType: 'main_page',
+          payload: 'Jurnal Aktivitas',
+        ),
+      );
+    });
     // OPTIMASI: Membungkus pemicu pemuatan data ke dalam post frame callback dan
     // memberikan jeda Future mikro (150ms). Langkah ini memisahkan beban CPU
     // antara rendering animasi perpindahan halaman dengan proses komputasi dekripsi biner storage harian.

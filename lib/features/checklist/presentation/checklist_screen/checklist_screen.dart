@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../core/services/assistive_ball_service.dart';
 
 import '../../../../core/presentation/widgets/drawer_menu.dart';
 import '../../../../core/presentation/widgets/grouped_section_layout.dart';
@@ -29,6 +30,18 @@ class _DailyScreenState extends State<DailyScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AssistiveBallService.instance.setCurrentPage(
+        const PinnedPageItem(
+          id: 'main_my_checklist',
+          title: 'My Checklist',
+          subtitle: 'Halaman Utama',
+          routeType: 'main_page',
+          payload: 'My Checklist',
+        ),
+      );
+    });
     _controller = DailyController();
     _controller.addListener(_onControllerNotify);
     _controller.loadGroupsData();

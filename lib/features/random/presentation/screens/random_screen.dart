@@ -3,6 +3,7 @@ import 'dart:async'; // Ditambahkan untuk fitur Timer[cite: 17]
 import 'dart:io'; // Ditambahkan untuk mengecek platform
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../../../core/services/assistive_ball_service.dart';
 import 'package:flutter/services.dart'; // Dibutuhkan untuk mengakses Clipboard[cite: 17]
 import 'package:flutter/foundation.dart'; // Ditambahkan untuk mendeteksi kDebugMode
 import 'package:google_mobile_ads/google_mobile_ads.dart'; // Ditambahkan untuk SDK AdMob
@@ -79,6 +80,18 @@ class _RandomScreenState extends State<RandomScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AssistiveBallService.instance.setCurrentPage(
+        const PinnedPageItem(
+          id: 'main_random',
+          title: 'Random',
+          subtitle: 'Halaman Utama',
+          routeType: 'main_page',
+          payload: 'Random',
+        ),
+      );
+    });
     // Panggil fungsi pemuatan iklan banner
     _loadBannerAd();
   }

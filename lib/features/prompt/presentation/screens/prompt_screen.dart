@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../core/services/assistive_ball_service.dart';
 import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:rutinitasku/core/presentation/widgets/adaptive_banner_ad.dart'; // <--- IMPORT WIDGET ADMOB BARU DARI CORE[cite: 2]
 import '../../../../core/presentation/widgets/drawer_menu.dart';
@@ -33,6 +34,18 @@ class _PromptScreenState extends State<PromptScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AssistiveBallService.instance.setCurrentPage(
+        const PinnedPageItem(
+          id: 'main_prompt',
+          title: 'Prompt',
+          subtitle: 'Halaman Utama',
+          routeType: 'main_page',
+          payload: 'Prompt',
+        ),
+      );
+    });
     _controller = PromptController();
     _checkEncryptionStatus();
 
