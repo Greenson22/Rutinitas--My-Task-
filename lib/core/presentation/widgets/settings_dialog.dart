@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rutinitasku/core/config/task_master_rollout.dart';
 import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:rutinitasku/features/multimedia/services/multimedia_opener_service.dart';
+import 'package:rutinitasku/features/myserver/presentation/screens/my_server_screen.dart';
 
 class SettingsDialog extends StatefulWidget {
   final String currentBaseDir;
@@ -926,6 +927,54 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 activeThumbColor: Colors.deepPurple,
                 onChanged: _handleShowAdNoticeToggle,
               ),
+            ),
+            const Divider(height: 24),
+
+            // ==================== MYSERVER ====================
+            Row(
+              children: [
+                Icon(Icons.dns_rounded, color: Colors.teal[700], size: 18),
+                const SizedBox(width: 6),
+                Text(
+                  'Jaringan & Akses',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.teal[900],
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.teal.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.dns_rounded, color: Colors.teal, size: 20),
+              ),
+              title: const Text(
+                'MyServer',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              subtitle: const Text(
+                'Akses MyDocuments dari browser atau aplikasi lain via jaringan lokal.',
+                style: TextStyle(fontSize: 11, color: Colors.black54),
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const MyServerScreen(),
+                    settings: const RouteSettings(name: 'MyServer'),
+                  ),
+                );
+              },
             ),
             const Divider(height: 24),
             const Text(
