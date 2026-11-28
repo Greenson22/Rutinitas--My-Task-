@@ -113,68 +113,33 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
   Widget? _buildSubFoldersHeader() {
     if (_controller.childFolders.isEmpty) return null;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Sub-Folder (${_controller.childFolders.length})',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: Colors.indigo[700],
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 8),
+            child: Text(
+              'Sub-Folder (${_controller.childFolders.length})',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: Colors.indigo[700],
+              ),
             ),
           ),
-          const SizedBox(height: 8),
           ..._controller.childFolders.map((folder) {
             final displayIcon = folder.icon.isNotEmpty ? folder.icon : '📁';
             return Card(
-              margin: const EdgeInsets.only(bottom: 8),
+              elevation: 0,
+              color: Colors.white,
+              margin: const EdgeInsets.only(bottom: 12),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: Colors.grey.shade100, width: 1),
               ),
-              child: ListTile(
-                leading: Text(
-                  displayIcon,
-                  style: const TextStyle(fontSize: 24),
-                ),
-                title: Text(
-                  folder.groupName,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  '${folder.notes.length} catatan',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                ),
-                trailing: PopupMenuButton<String>(
-                  onSelected: (val) async {
-                    if (val == 'edit') {
-                      _showSubFolderDialog(existingFolder: folder);
-                    } else if (val == 'move') {
-                      _showMoveSubFolderDialog(folder);
-                    } else if (val == 'delete') {
-                      final confirm = await _controller.showConfirmDialog(
-                        title: 'Hapus Sub-Folder',
-                        content:
-                            'Yakin ingin menghapus folder "${folder.groupName}" beserta seluruh isi di dalamnya?',
-                      );
-                      if (confirm) {
-                        await _controller.deleteSubFolder(folder);
-                      }
-                    }
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit Folder')),
-                    PopupMenuItem(value: 'move', child: Text('Pindah Folder')),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text(
-                        'Hapus Folder',
-                        style: TextStyle(color: Colors.red),
-                      ),
-                    ),
-                  ],
-                ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
                 onTap: () async {
                   await Navigator.push(
                     context,
@@ -184,6 +149,90 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
                   );
                   _controller.loadChildFolders();
                 },
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFE8EAF6),
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          displayIcon,
+                          style: const TextStyle(fontSize: 22),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              folder.groupName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 15,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${folder.notes.length} catatan',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuButton<String>(
+                        icon: Icon(
+                          Icons.more_vert,
+                          color: Colors.grey[600],
+                          size: 20,
+                        ),
+                        onSelected: (val) async {
+                          if (val == 'edit') {
+                            _showSubFolderDialog(existingFolder: folder);
+                          } else if (val == 'move') {
+                            _showMoveSubFolderDialog(folder);
+                          } else if (val == 'delete') {
+                            final confirm = await _controller.showConfirmDialog(
+                              title: 'Hapus Sub-Folder',
+                              content:
+                                  'Yakin ingin menghapus folder "${folder.groupName}" beserta seluruh isi di dalamnya?',
+                            );
+                            if (confirm) {
+                              await _controller.deleteSubFolder(folder);
+                            }
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Edit Folder'),
+                          ),
+                          PopupMenuItem(
+                            value: 'move',
+                            child: Text('Pindah Folder'),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text(
+                              'Hapus Folder',
+                              style: TextStyle(color: Colors.red),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
             );
           }),

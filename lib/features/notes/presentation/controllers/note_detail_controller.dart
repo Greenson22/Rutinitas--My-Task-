@@ -489,10 +489,6 @@ class NoteDetailController {
 
     final selectedIds = selectedItems.map((e) => e.id).toSet();
     targetGroup.notes.addAll(selectedItems);
-    currentGroup.notes.removeWhere((note) => selectedIds.contains(note.id));
-
-    onStateChanged();
-    await saveCurrentGroup();
 
     try {
       final baseDir = await _storageService.getBaseDirSetting();
@@ -512,10 +508,17 @@ class NoteDetailController {
         targetFile: targetFile,
         content: jsonString,
       );
+
+      currentGroup.notes.removeWhere((note) => selectedIds.contains(note.id));
+      await saveCurrentGroup();
+      await loadChildFolders();
+      onStateChanged();
     } catch (e) {
+      targetGroup.notes.removeWhere((note) => selectedIds.contains(note.id));
       debugPrint(
         "Gagal mengamankan penyimpanan grup target saat memindahkan notes: $e",
       );
+      rethrow;
     }
   }
 
