@@ -1,8 +1,11 @@
 // lib/features/daily/presentation/widgets/checklist_detail/checklist_dialog/checklist_tree_view.dart
 
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:rutinitasku/features/documents/data/services/document_file_service.dart';
+import 'package:rutinitasku/features/documents/presentation/controllers/documents_controller.dart';
+import 'package:rutinitasku/features/documents/presentation/screens/document_detail_screen.dart';
 import 'package:rutinitasku/features/multimedia/services/multimedia_opener_service.dart';
 import '../../../data/models/daily_model.dart';
 
@@ -546,7 +549,36 @@ class ChecklistTreeView extends StatelessWidget {
                             item.linkedDocumentGroupId!,
                             item.linkedDocumentRelativePath!,
                           );
-                      if (await file.exists()) {
+                      final dir = Directory(file.path);
+                      if (await dir.exists()) {
+                        final docController = DocumentsController();
+                        await docController.loadGroupsData();
+                        final targetGroup = docController.allGroupRaw
+                            .where((g) => g.id == item.linkedDocumentGroupId)
+                            .firstOrNull;
+                        if (targetGroup != null && context.mounted) {
+                          final targetFolder = targetGroup.folders
+                              .where(
+                                (f) =>
+                                    docController.folderRelativePath(
+                                      targetGroup,
+                                      f.id,
+                                    ) ==
+                                    item.linkedDocumentRelativePath,
+                              )
+                              .firstOrNull;
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => DocumentDetailScreen(
+                                group: targetGroup,
+                                baseDir: baseDir,
+                                initialFolderId: targetFolder?.id,
+                              ),
+                            ),
+                          );
+                        }
+                      } else if (await file.exists()) {
                         if (context.mounted) {
                           await MultimediaOpenerService.openFile(context, file);
                         }

@@ -257,7 +257,31 @@ class _DocumentFilePickerDialogState extends State<DocumentFilePickerDialog> {
           ListTile(
             leading: Text(folder.icon, style: const TextStyle(fontSize: 22)),
             title: Text(folder.name),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(
+                    Icons.check_circle_outline_rounded,
+                    color: Colors.teal,
+                    size: 20,
+                  ),
+                  tooltip: 'Pilih Folder Ini',
+                  onPressed: () {
+                    final relPath = _documentsController.folderRelativePath(
+                      _selectedGroup!,
+                      folder.id,
+                    );
+                    Navigator.pop<DocumentFileSelection>(context, (
+                      groupId: _selectedGroup!.id,
+                      relativePath: relPath,
+                      fileName: '📁 ${folder.name}',
+                    ));
+                  },
+                ),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
             onTap: () => _openFolder(folder.id),
           ),
         for (final file in files)
