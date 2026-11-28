@@ -45,6 +45,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   // Settings Pembukaan File Multimedia (Internal Dialog vs External App)
   bool _openImageInternal = true;
   bool _openAudioInternal = true;
+  bool _openPdfInternal = true;
 
   final StorageService _storageService = StorageService();
 
@@ -89,6 +90,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
           prefs.getBool(MultimediaOpenerService.prefOpenImageInternal) ?? true;
       _openAudioInternal =
           prefs.getBool(MultimediaOpenerService.prefOpenAudioInternal) ?? true;
+      _openPdfInternal =
+          prefs.getBool(MultimediaOpenerService.prefOpenPdfInternal) ?? true;
     });
   }
 
@@ -900,6 +903,31 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     val,
                   );
                   if (mounted) setState(() => _openAudioInternal = val);
+                },
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Buka PDF dengan Dialog Internal',
+                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+              ),
+              subtitle: Text(
+                _openPdfInternal
+                    ? 'Internal: PDF ditampilkan langsung di dialog penampil.'
+                    : 'Eksternal: PDF dibuka dengan aplikasi luar.',
+                style: const TextStyle(fontSize: 11, color: Colors.black54),
+              ),
+              trailing: Switch(
+                value: _openPdfInternal,
+                activeThumbColor: Colors.teal,
+                onChanged: (val) async {
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool(
+                    MultimediaOpenerService.prefOpenPdfInternal,
+                    val,
+                  );
+                  if (mounted) setState(() => _openPdfInternal = val);
                 },
               ),
             ),
