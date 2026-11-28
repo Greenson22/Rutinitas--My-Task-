@@ -73,9 +73,11 @@ class AssistiveBallService extends ChangeNotifier {
       final id = (routeName != null && routeName.isNotEmpty)
           ? routeName
           : 'route_${route.hashCode}';
-      final title = (routeName != null && routeName.isNotEmpty)
-          ? routeName
-          : 'Halaman Aktif';
+      final title = (routeName == '/')
+          ? 'Task Master'
+          : (routeName != null && routeName.isNotEmpty)
+              ? routeName
+              : 'Halaman Aplikasi';
       _sessionRouteBuilders[id] = route.builder;
       setCurrentPage(
         PinnedPageItem(

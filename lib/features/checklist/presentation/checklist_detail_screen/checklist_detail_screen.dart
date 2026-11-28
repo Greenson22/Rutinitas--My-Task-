@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../core/services/assistive_ball_service.dart';
 import '../../../../core/presentation/widgets/raw_json_editor_dialog.dart';
 import 'package:flutter/services.dart'; // TAAMBAHAN: Diperlukan untuk interaksi Clipboard (Salin/Tempel JSON)[cite: 5]
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
@@ -45,6 +46,18 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AssistiveBallService.instance.setCurrentPage(
+        PinnedPageItem(
+          id: 'checklist_detail_${widget.group.id}',
+          title: widget.group.groupName,
+          subtitle: 'Checklist Detail',
+          routeType: 'checklist_detail',
+          payload: widget.group.id,
+        ),
+      );
+    });
     if (widget.allAvailableGroups != null) {
       _loadedAllGroups = widget.allAvailableGroups!;
     } else {

@@ -1,6 +1,10 @@
 // lib/core/presentation/widgets/assistive_ball_overlay.dart
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../services/assistive_ball_service.dart';
+import '../../services/storage_service.dart';
+import '../../../features/checklist/data/models/daily_model.dart';
+import '../../../features/checklist/presentation/checklist_detail_screen/checklist_detail_screen.dart';
 import 'task_master_entry.dart';
 import '../../../features/checklist/presentation/checklist_screen/checklist_screen.dart';
 import '../../../features/notes/presentation/screens/note_screen.dart';
@@ -108,12 +112,38 @@ class _AssistiveBallOverlayState extends State<AssistiveBallOverlay> {
     );
   }
 
-  void _teleportToPinned(PinnedPageItem item) {
+  Future<void> _teleportToPinned(PinnedPageItem item) async {
     WidgetBuilder? builder = AssistiveBallService.instance.getRouteBuilder(item);
 
     // Fallback persisten setelah aplikasi dibuka ulang
     if (builder == null) {
-      if (item.id == '/' || item.payload == '/' || item.title == 'Task Master') {
+      if (item.routeType == 'checklist_detail') {
+        try {
+          final storage = StorageService();
+          final baseDir = await storage.getBaseDirSetting();
+          final files = await storage.getAllChecklistGroups(baseDir);
+          final groups = <ChecklistGroup>[];
+          ChecklistGroup? targetGroup;
+          for (final file in files) {
+            final content = await file.readAsString();
+            if (content.isEmpty) continue;
+            final decoded = jsonDecode(content) as Map<String, dynamic>;
+            final group = ChecklistGroup.fromJson(decoded);
+            groups.add(group);
+            if (group.id == item.payload || group.groupName == item.title) {
+              targetGroup = group;
+            }
+          }
+          if (targetGroup != null) {
+            final found = targetGroup;
+            builder = (_) => ChecklistDetailScreen(
+              group: found,
+              baseDir: baseDir,
+              allAvailableGroups: groups,
+            );
+          }
+        } catch (_) {}
+      } else if (item.id == '/' || item.payload == '/' || item.title == 'Task Master') {
         builder = (_) => const TaskMasterEntry();
       } else {
         for (final mainPage in _mainPages) {
