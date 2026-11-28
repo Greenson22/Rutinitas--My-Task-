@@ -677,7 +677,7 @@ class _MyDocumentsScreenState extends State<MyDocumentsScreen> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    '$totalDocsCount File',
+                    '${group.folders.length} Folder • $totalDocsCount File',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,

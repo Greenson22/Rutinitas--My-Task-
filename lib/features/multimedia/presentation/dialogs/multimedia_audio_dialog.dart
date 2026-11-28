@@ -84,78 +84,181 @@ class _MultimediaAudioDialogState extends State<MultimediaAudioDialog> {
         .clamp(0, _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1)
         .toDouble();
 
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Row(
-        children: [
-          const Icon(Icons.audiotrack_rounded, color: Colors.teal),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              fileName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-      content: Column(
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Slider(
-            value: currentMs,
-            max: maxMs,
-            activeColor: Colors.teal,
-            onChanged: (val) async {
-              await _player.seek(Duration(milliseconds: val.round()));
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 20, 12, 18),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Colors.teal.shade600, Colors.teal.shade400],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  _formatDuration(_position),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    isPlaying
+                        ? Icons.graphic_eq_rounded
+                        : Icons.audiotrack_rounded,
+                    color: Colors.white,
+                    size: 26,
+                  ),
                 ),
-                Text(
-                  _formatDuration(_duration),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        fileName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        isPlaying ? 'Sedang diputar' : 'Pemutar Audio',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.85),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          IconButton.filled(
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.teal,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.all(14),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 4,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 7,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 14,
+                    ),
+                  ),
+                  child: Slider(
+                    value: currentMs,
+                    max: maxMs,
+                    activeColor: Colors.teal,
+                    inactiveColor: Colors.teal.withOpacity(0.2),
+                    onChanged: (val) async {
+                      await _player.seek(Duration(milliseconds: val.round()));
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _formatDuration(_position),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey[700],
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        _formatDuration(_duration),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey[700],
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.replay_10_rounded),
+                      iconSize: 28,
+                      color: Colors.blueGrey[700],
+                      tooltip: 'Mundur 10 detik',
+                      onPressed: () async {
+                        final target = _position - const Duration(seconds: 10);
+                        await _player.seek(
+                          target < Duration.zero ? Duration.zero : target,
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 16),
+                    IconButton.filled(
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.teal,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.all(16),
+                        elevation: 2,
+                      ),
+                      iconSize: 34,
+                      icon: Icon(
+                        isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                      ),
+                      onPressed: () async {
+                        if (isPlaying) {
+                          await _player.pause();
+                        } else if (_playerState == PlayerState.paused) {
+                          await _player.resume();
+                        } else {
+                          await _playFromFile();
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 16),
+                    IconButton(
+                      icon: const Icon(Icons.forward_10_rounded),
+                      iconSize: 28,
+                      color: Colors.blueGrey[700],
+                      tooltip: 'Maju 10 detik',
+                      onPressed: () async {
+                        final target = _position + const Duration(seconds: 10);
+                        await _player.seek(
+                          target > _duration ? _duration : target,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ],
             ),
-            iconSize: 32,
-            icon: Icon(
-              isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-            ),
-            onPressed: () async {
-              if (isPlaying) {
-                await _player.pause();
-              } else if (_playerState == PlayerState.paused) {
-                await _player.resume();
-              } else {
-                await _playFromFile();
-              }
-            },
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Tutup'),
-        ),
-      ],
     );
   }
 }
