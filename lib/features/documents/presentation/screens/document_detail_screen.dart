@@ -842,9 +842,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       success = false;
     }
 
+    await _loadPhysicalFiles();
+    if (!mounted) return;
     if (success) {
-      await _loadPhysicalFiles();
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -854,7 +854,6 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         ),
       );
     } else {
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Gagal memindahkan beberapa berkas.'),
@@ -1036,43 +1035,93 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       children: [
         for (final folder in _childFolders)
           Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: ListTile(
-              leading: Text(folder.icon, style: const TextStyle(fontSize: 24)),
-              title: Text(
-                folder.name,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                _folderSummaryText(folder.id),
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-              trailing: PopupMenuButton<String>(
-                onSelected: (action) {
-                  if (action == 'rename') {
-                    _showRenameFolderDialog(folder);
-                  } else if (action == 'move') {
-                    _showMoveFolderDialog(folder);
-                  } else if (action == 'share_zip') {
-                    _shareFolderAsZip(folder);
-                  } else if (action == 'delete') {
-                    _confirmDeleteFolder(folder);
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'rename', child: Text('Ubah Nama')),
-                  PopupMenuItem(value: 'move', child: Text('Pindahkan')),
-                  PopupMenuItem(
-                    value: 'share_zip',
-                    child: Text('Bagikan (ZIP)'),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Hapus', style: TextStyle(color: Colors.red)),
-                  ),
-                ],
-              ),
+            elevation: 0,
+            color: Colors.white,
+            margin: const EdgeInsets.only(bottom: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: Colors.grey.shade100, width: 1),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
               onTap: () => _openFolder(folder),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE8EAF6),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        folder.icon.isNotEmpty ? folder.icon : '📁',
+                        style: const TextStyle(fontSize: 22),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            folder.name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _folderSummaryText(folder.id),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      icon: Icon(
+                        Icons.more_vert,
+                        color: Colors.grey[600],
+                        size: 20,
+                      ),
+                      onSelected: (action) {
+                        if (action == 'rename') {
+                          _showRenameFolderDialog(folder);
+                        } else if (action == 'move') {
+                          _showMoveFolderDialog(folder);
+                        } else if (action == 'share_zip') {
+                          _shareFolderAsZip(folder);
+                        } else if (action == 'delete') {
+                          _confirmDeleteFolder(folder);
+                        }
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'rename', child: Text('Ubah Nama')),
+                        PopupMenuItem(value: 'move', child: Text('Pindahkan')),
+                        PopupMenuItem(
+                          value: 'share_zip',
+                          child: Text('Bagikan (ZIP)'),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            'Hapus',
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
       ],
