@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import '../../../../core/presentation/widgets/raw_json_editor_dialog.dart';
 import 'package:flutter/services.dart'; // TAAMBAHAN: Diperlukan untuk interaksi Clipboard (Salin/Tempel JSON)[cite: 5]
@@ -1137,26 +1138,15 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
               });
               saveGroupData();
             },
-            popupMenuItems: [
+            popupMenuItems: AppPopupMenuHelper.buildEntries<String>([
               if (currentGroup.allList
                   .where((sec) => !sec.items.contains(subject))
                   .isNotEmpty)
-                const PopupMenuItem<String>(
+                const AppPopupMenuItemData<String>(
                   value: 'CHOOSE_INTERNAL_SECTION_DIALOG',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.drive_file_move_outlined,
-                        size: 18,
-                        color: Colors.teal,
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        'Pindah ke Seksi',
-                        style: TextStyle(fontSize: 13),
-                      ),
-                    ],
-                  ),
+                  label: 'Pindah ke Seksi',
+                  icon: Icons.drive_file_move_outlined,
+                  color: Colors.teal,
                 ),
               if (_loadedAllGroups
                   .where(
@@ -1165,129 +1155,46 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                         !g.id.startsWith("CORRUPTED_"),
                   )
                   .isNotEmpty) ...[
-                const PopupMenuDivider(),
-                const PopupMenuItem<String>(
+                const AppPopupMenuItemData<String>(
                   value: 'CHOOSE_EXTERNAL_GROUP_DIALOG',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.folder_shared_outlined,
-                        size: 18,
-                        color: Colors.indigo,
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        'Pindahkan ke Grup Lain',
-                        style: TextStyle(fontSize: 13, color: Colors.indigo),
-                      ),
-                    ],
-                  ),
+                  label: 'Pindahkan ke Grup Lain',
+                  icon: Icons.folder_shared_outlined,
+                  color: Colors.indigo,
                 ),
-                const PopupMenuItem<String>(
+                const AppPopupMenuItemData<String>(
                   value: 'COPY_TO_EXTERNAL_GROUP_DIALOG',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.copy_all_rounded,
-                        size: 18,
-                        color: Colors.teal,
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        'Salin ke Grup Lain',
-                        style: TextStyle(fontSize: 13, color: Colors.teal),
-                      ),
-                    ],
-                  ),
+                  label: 'Salin ke Grup Lain',
+                  icon: Icons.copy_all_rounded,
+                  color: Colors.teal,
                 ),
               ],
-              const PopupMenuDivider(),
-              PopupMenuItem<String>(
+              AppPopupMenuItemData<String>(
                 value: 'TOGGLE_DAILY_TRACKER',
-                child: Row(
-                  children: [
-                    Icon(
-                      subject.isDailyTrackerEnabled
-                          ? Icons.event_busy_rounded
-                          : Icons.event_available_rounded,
-                      size: 18,
-                      color: Colors.teal,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        subject.isDailyTrackerEnabled
-                            ? 'Nonaktifkan DailyTracker'
-                            : 'Aktifkan DailyTracker',
-                        style: const TextStyle(fontSize: 13),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
+                label: subject.isDailyTrackerEnabled
+                    ? 'Nonaktifkan DailyTracker'
+                    : 'Aktifkan DailyTracker',
+                icon: subject.isDailyTrackerEnabled
+                    ? Icons.event_busy_rounded
+                    : Icons.event_available_rounded,
+                color: Colors.teal,
+                showDividerBefore: true,
               ),
-              const PopupMenuDivider(),
-              PopupMenuItem<String>(
+              AppPopupMenuItemData<String>(
                 value: 'TOGGLE_VISIBILITY',
-                child: Row(
-                  children: [
-                    Icon(
-                      subject.isHidden
-                          ? Icons.visibility
-                          : Icons.visibility_off,
-                      size: 18,
-                      color: Colors.blueGrey[700],
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      subject.isHidden ? 'Tampilkan Item' : 'Sembunyikan Item',
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ],
-                ),
+                label: subject.isHidden ? 'Tampilkan Item' : 'Sembunyikan Item',
+                icon: subject.isHidden
+                    ? Icons.visibility
+                    : Icons.visibility_off,
+                showDividerBefore: true,
               ),
-
-              // === SELESAI INTEGRASI MENU POPUP: AKSI EDIT RAW JSON CARD ===[cite: 5]
-              const PopupMenuDivider(),
-              const PopupMenuItem<String>(
+              const AppPopupMenuItemData<String>(
                 value: 'EDIT_RAW_JSON',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.data_object_rounded,
-                      size: 18,
-                      color: Colors.deepOrange,
-                    ),
-                    SizedBox(width: 10),
-                    Text(
-                      'Edit Raw JSON',
-                      style: TextStyle(fontSize: 13, color: Colors.deepOrange),
-                    ),
-                  ],
-                ),
+                label: 'Edit Raw JSON',
+                icon: Icons.data_object_rounded,
+                color: Colors.deepOrange,
+                showDividerBefore: true,
               ),
-
-              if (currentGroup.allList.length > 1 ||
-                  _loadedAllGroups.length > 1)
-                const PopupMenuDivider(),
-              const PopupMenuItem<String>(
-                value: 'DELETE_ACTION',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.delete_outline,
-                      size: 18,
-                      color: Colors.redAccent,
-                    ),
-                    SizedBox(width: 10),
-                    Text(
-                      'Hapus Item',
-                      style: TextStyle(fontSize: 13, color: Colors.redAccent),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ]),
             onPopupSelected: (value) {
               final originalSection = currentGroup.allList.firstWhere(
                 (sec) => sec.items.contains(subject),
