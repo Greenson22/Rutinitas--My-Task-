@@ -9,6 +9,8 @@ import '../../../features/documents/data/models/document_model.dart';
 import '../../../features/documents/presentation/screens/document_detail_screen.dart';
 import '../../../features/prompt/data/models/prompt_model.dart';
 import '../../../features/prompt/presentation/screens/prompt_detail_screen.dart';
+import '../../../features/notes/models/note_model.dart';
+import '../../../features/notes/presentation/screens/note_detail_screen.dart';
 import 'task_master_entry.dart';
 import '../../../features/checklist/presentation/checklist_screen/checklist_screen.dart';
 import '../../../features/notes/presentation/screens/note_screen.dart';
@@ -194,6 +196,27 @@ class _AssistiveBallOverlayState extends State<AssistiveBallOverlay> {
           if (targetGroup != null) {
             final found = targetGroup;
             builder = (_) => PromptDetailScreen(promptGroup: found);
+          }
+        } catch (_) {}
+      } else if (item.routeType == 'note_detail') {
+        try {
+          final storage = StorageService();
+          final baseDir = await storage.getBaseDirSetting();
+          final files = await storage.getAllNoteGroups(baseDir);
+          NoteGroup? targetGroup;
+          for (final file in files) {
+            final content = await file.readAsString();
+            if (content.isEmpty) continue;
+            final decoded = jsonDecode(content) as Map<String, dynamic>;
+            final group = NoteGroup.fromJson(decoded);
+            if (group.id == item.payload || group.groupName == item.title) {
+              targetGroup = group;
+              break;
+            }
+          }
+          if (targetGroup != null) {
+            final found = targetGroup;
+            builder = (_) => NoteDetailScreen(noteGroup: found);
           }
         } catch (_) {}
       } else if (item.id == '/' || item.payload == '/' || item.title == 'Task Master') {

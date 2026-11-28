@@ -1,6 +1,7 @@
 // lib/features/notes/presentation/screens/note_detail_screen.dart
 
 import 'package:flutter/material.dart';
+import '../../../../core/services/assistive_ball_service.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/adaptive_banner_ad.dart'; // <--- IMPORT WIDGET ADMOB BARU DARI CORE
 import '../../models/note_model.dart';
@@ -35,6 +36,18 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
       },
     );
     _loadFolders();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AssistiveBallService.instance.setCurrentPage(
+        PinnedPageItem(
+          id: 'note_detail_${widget.noteGroup.id}',
+          title: widget.noteGroup.groupName,
+          subtitle: 'My Notes Detail',
+          routeType: 'note_detail',
+          payload: widget.noteGroup.id,
+        ),
+      );
+    });
   }
 
   Future<void> _loadFolders() async {
