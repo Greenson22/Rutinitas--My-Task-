@@ -393,12 +393,22 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
     );
   }
 
+  final Map<SubSubjectItem, int> _sessionFilledProgressValues = {};
+
   void showUpdateProgressValueDialogView(SubSubjectItem item) {
     showDialog(
       context: context,
       builder: (context) => UpdateProgressValueDialog(
         item: item,
         onConfirm: (targetItem, value, isCountdown) {
+          if (!isCountdown &&
+              targetItem.itemType == 'progress' &&
+              value > 0) {
+            setState(() {
+              _sessionFilledProgressValues[targetItem] =
+                  (_sessionFilledProgressValues[targetItem] ?? 0) + value;
+            });
+          }
           updateProgressValueData(targetItem, value, isCountdown);
         },
       ),
@@ -777,6 +787,7 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
             onDeleteItem: (_) {},
             onToggleItemType: handleToggleItemTypeView,
             onUpdateProgressValue: showUpdateProgressValueDialogView,
+            sessionFilledProgressValues: _sessionFilledProgressValues,
             onToggleDisable: (target) {
               setState(() => target.isDisabled = !target.isDisabled);
               widget.onDataChanged();
@@ -1646,6 +1657,8 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                                 onToggleItemType: handleToggleItemTypeView,
                                 onUpdateProgressValue:
                                     showUpdateProgressValueDialogView,
+                                sessionFilledProgressValues:
+                                    _sessionFilledProgressValues,
                                 onToggleDisable: handleToggleDisableItem,
                                 onToggleExpansion: toggleItemExpansion,
                                 resolveExternalAccumulationText:
@@ -1760,6 +1773,8 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                                     onToggleItemType: handleToggleItemTypeView,
                                     onUpdateProgressValue:
                                         showUpdateProgressValueDialogView,
+                                    sessionFilledProgressValues:
+                                        _sessionFilledProgressValues,
                                     onToggleDisable: handleToggleDisableItem,
                                     onToggleExpansion: toggleItemExpansion,
                                     resolveExternalAccumulationText:

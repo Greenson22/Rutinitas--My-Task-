@@ -29,6 +29,7 @@ class ChecklistTreeView extends StatelessWidget {
   // Callback untuk kustomisasi Progress angka harian (Menerima parameter string tipe)
   final Function(SubSubjectItem, String)? onToggleItemType;
   final Function(SubSubjectItem)? onUpdateProgressValue;
+  final Map<SubSubjectItem, int>? sessionFilledProgressValues;
 
   // Callback untuk penangan aktivasi/nonaktivasi manual list
   final Function(SubSubjectItem)? onToggleDisable;
@@ -64,6 +65,7 @@ class ChecklistTreeView extends StatelessWidget {
     required this.onDeleteItem,
     this.onToggleItemType,
     this.onUpdateProgressValue,
+    this.sessionFilledProgressValues,
     this.monitorSourceLabel,
     this.onToggleDisable,
     this.onToggleExpansion,
@@ -482,6 +484,30 @@ class ChecklistTreeView extends StatelessWidget {
                               ),
                             ),
                           ),
+                          if (item.itemType == 'progress' &&
+                              (sessionFilledProgressValues?[item] ?? 0) > 0)
+                            Container(
+                              margin: const EdgeInsets.only(right: 6.0),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.green.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: Colors.green.withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: Text(
+                                '+${StringHelper.formatRibuan(sessionFilledProgressValues![item]!)}',
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.green,
+                                ),
+                              ),
+                            ),
                           if ((item.itemType == 'progress' ||
                                   item.itemType == 'countdown') &&
                               item.subMateri.isEmpty &&
@@ -783,6 +809,7 @@ class ChecklistTreeView extends StatelessWidget {
                 onDeleteItem: onDeleteItem,
                 onToggleItemType: onToggleItemType,
                 onUpdateProgressValue: onUpdateProgressValue,
+                sessionFilledProgressValues: sessionFilledProgressValues,
                 onToggleDisable: onToggleDisable,
                 onToggleExpansion: onToggleExpansion,
                 resolveExternalAccumulationText:
