@@ -788,6 +788,7 @@ class _DailyScreenState extends State<DailyScreen> {
 
           return InteractiveSectionHeader(
             sectionName: sectionKey,
+            itemCount: allItems[sectionKey]?.length ?? 0,
             themeColor: Colors.indigo[900]!,
             isEditMode: isLayoutEditMode ? true : _controller.isSectionEditMode,
             isUpperCase: false,

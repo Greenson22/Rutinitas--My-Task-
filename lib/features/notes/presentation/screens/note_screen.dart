@@ -1264,6 +1264,7 @@ class _NotesScreenState extends State<NotesScreen> {
           }
           return InteractiveSectionHeader(
             sectionName: sectionName,
+            itemCount: allRenderedItems[sectionName]?.length ?? 0,
             themeColor: _themeColor,
             isEditMode: isLayoutEditMode ? true : _isSectionEditMode,
             isCollapsed: _collapsedSections.contains(sectionName),

@@ -932,6 +932,7 @@ class _PromptScreenState extends State<PromptScreen> {
 
                   return InteractiveSectionHeader(
                     sectionName: sectionName,
+                    itemCount: sectionsMap[sectionName]?.length ?? 0,
                     themeColor: Colors.indigo[900]!,
                     isEditMode: isLayoutEditMode
                         ? true

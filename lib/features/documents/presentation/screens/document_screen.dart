@@ -526,6 +526,7 @@ class _MyDocumentsScreenState extends State<MyDocumentsScreen> {
           // =========================================================================
           return InteractiveSectionHeader(
             sectionName: sectionKey,
+            itemCount: allItems[sectionKey]?.length ?? 0,
             themeColor: _themeColor,
             isEditMode: isLayoutEditMode ? true : _controller.isSectionEditMode,
             isCollapsed: _controller.isSectionCollapsed(sectionKey),

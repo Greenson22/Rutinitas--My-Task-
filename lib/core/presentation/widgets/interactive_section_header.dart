@@ -19,6 +19,7 @@ class InteractiveSectionHeader extends StatelessWidget {
   final bool? isHidden;
   final VoidCallback? onToggleCollapse;
   final bool? isCollapsed;
+  final int? itemCount;
 
   const InteractiveSectionHeader({
     super.key,
@@ -38,6 +39,7 @@ class InteractiveSectionHeader extends StatelessWidget {
     this.isHidden,
     this.onToggleCollapse,
     this.isCollapsed,
+    this.itemCount,
   });
 
   @override
@@ -87,6 +89,29 @@ class InteractiveSectionHeader extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (itemCount != null) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: themeColor.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$itemCount',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: isHidden == true
+                              ? themeColor.withValues(alpha: 0.5)
+                              : themeColor,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (isHidden == true) ...[
                     const SizedBox(width: 8),
                     Container(
