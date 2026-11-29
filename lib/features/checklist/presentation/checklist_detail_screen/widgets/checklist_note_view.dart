@@ -37,6 +37,7 @@ class ChecklistNoteView extends StatelessWidget {
               ? '*Catatan kosong.*'
               : noteController.text,
           selectable: true,
+          softLineBreak: true,
           builders: {'pre': MarkdownCodeBlockBuilder()},
           styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
             p: const TextStyle(
