@@ -500,7 +500,7 @@ class ChecklistTreeView extends StatelessWidget {
                                 ),
                               ),
                               child: Text(
-                                '+${StringHelper.formatRibuan(sessionFilledProgressValues![item]!)}',
+                                '+${sessionFilledProgressValues![item]}',
                                 style: const TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.bold,
