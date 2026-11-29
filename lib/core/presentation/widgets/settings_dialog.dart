@@ -526,557 +526,559 @@ class _SettingsDialogState extends State<SettingsDialog> {
     });
   }
 
+  Widget _buildSectionHeader(IconData icon, String title, Color color) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8, top: 4),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 17),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: color,
+                fontSize: 12.5,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCard(List<Widget> children) {
+    final spaced = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      spaced.add(children[i]);
+      if (i < children.length - 1) {
+        spaced.add(
+          const Divider(
+            height: 1,
+            thickness: 1,
+            indent: 14,
+            endIndent: 14,
+            color: Color(0xFFF0F2F6),
+          ),
+        );
+      }
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE6EAF2)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: spaced,
+      ),
+    );
+  }
+
+  Widget _buildSwitchTile({
+    Key? switchKey,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+    IconData? icon,
+    Color activeColor = Colors.teal,
+  }) {
+    final isDisabled = onChanged == null;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      dense: true,
+      leading: icon == null
+          ? null
+          : Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: (value && !isDisabled ? activeColor : Colors.grey)
+                    .withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                color: value && !isDisabled ? activeColor : Colors.grey[600],
+                size: 19,
+              ),
+            ),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: 13,
+          color: isDisabled ? Colors.black38 : Colors.black87,
+        ),
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(
+          subtitle,
+          style: TextStyle(
+            fontSize: 11,
+            color: isDisabled ? Colors.black26 : Colors.black54,
+            height: 1.3,
+          ),
+        ),
+      ),
+      trailing: Switch(
+        key: switchKey,
+        value: value,
+        activeThumbColor: activeColor,
+        onChanged: onChanged,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('Pengaturan Folder Data'),
-      content: SingleChildScrollView(
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 460,
+          maxHeight: MediaQuery.of(context).size.height * 0.85,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Direktori Utama Saat Ini:',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-            ),
-            const SizedBox(height: 6),
+            // ==================== HEADER ====================
             Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey.shade300),
+              padding: const EdgeInsets.fromLTRB(18, 14, 10, 14),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  bottom: BorderSide(color: Color(0xFFE8ECF4)),
+                ),
               ),
-              child: Text(
-                _tempSelection,
-                style: const TextStyle(
-                  color: Colors.blueGrey,
-                  fontSize: 12,
-                  fontFamily: 'monospace',
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.indigo.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.settings_rounded,
+                      color: Colors.indigo,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pengaturan',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        Text(
+                          'Penyimpanan, tampilan & fitur aplikasi',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    color: Colors.grey[600],
+                    tooltip: 'Tutup',
+                  ),
+                ],
+              ),
+            ),
+
+            // ==================== BODY ====================
+            Flexible(
+              child: Container(
+                color: const Color(0xFFF6F7FB),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 1. Penyimpanan & Keamanan
+                      _buildSectionHeader(
+                        Icons.folder_special_rounded,
+                        'Penyimpanan & Keamanan',
+                        Colors.indigo[700]!,
+                      ),
+                      _buildCard([
+                        Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Direktori Utama Saat Ini',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12.5,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF4F6FA),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: const Color(0xFFE0E5F0),
+                                  ),
+                                ),
+                                child: Text(
+                                  _tempSelection,
+                                  style: const TextStyle(
+                                    color: Colors.blueGrey,
+                                    fontSize: 11.5,
+                                    fontFamily: 'monospace',
+                                  ),
+                                ),
+                              ),
+                              if (!Platform.isAndroid) ...[
+                                const SizedBox(height: 10),
+                                ElevatedButton.icon(
+                                  onPressed: _pickDirectory,
+                                  icon: const Icon(Icons.folder_open, size: 18),
+                                  label: const Text('Pilih Folder Kustom'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.indigo,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        _buildSwitchTile(
+                          icon: _isEncryptionEnabled
+                              ? Icons.lock_rounded
+                              : Icons.lock_open_rounded,
+                          title: 'Enkripsi Berkas (.json)',
+                          subtitle:
+                              'Gunakan AES-256 untuk mengamankan data berkas pilihan.',
+                          value: _isEncryptionEnabled,
+                          onChanged: _handleEncryptionToggle,
+                        ),
+                        _buildSwitchTile(
+                          icon: Icons.memory_rounded,
+                          title: 'Ingat Kata Sandi',
+                          subtitle:
+                              'Jangan tanyakan sandi lagi saat aplikasi dibuka ulang.',
+                          value: _rememberPassword,
+                          activeColor: Colors.amber[800]!,
+                          onChanged: _isEncryptionEnabled
+                              ? _handleRememberPasswordToggle
+                              : null,
+                        ),
+                      ]),
+                      const SizedBox(height: 16),
+
+                      // 2. Navigasi & Jaringan (Bola Bantuan hanya 1)
+                      _buildSectionHeader(
+                        Icons.explore_rounded,
+                        'Navigasi & Jaringan',
+                        Colors.teal[700]!,
+                      ),
+                      _buildCard([
+                        ListenableBuilder(
+                          listenable: AssistiveBallService.instance,
+                          builder: (context, _) {
+                            final enabled =
+                                AssistiveBallService.instance.isEnabled;
+                            return _buildSwitchTile(
+                              switchKey: const Key('switch_assistive_ball'),
+                              icon: Icons.bolt_rounded,
+                              title: 'Bola Bantuan (Teleport Cepat)',
+                              subtitle:
+                                  'Tampilkan bola mengambang untuk berpindah halaman secara instan.',
+                              value: enabled,
+                              onChanged: (val) =>
+                                  AssistiveBallService.instance.setEnabled(val),
+                            );
+                          },
+                        ),
+                        ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 4,
+                          ),
+                          dense: true,
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.teal.withValues(alpha: 0.12),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.dns_rounded,
+                              color: Colors.teal,
+                              size: 19,
+                            ),
+                          ),
+                          title: const Text(
+                            'MyServer',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                          subtitle: const Text(
+                            'Akses MyDocuments dari browser atau aplikasi lain via jaringan lokal.',
+                            style: TextStyle(fontSize: 11, color: Colors.black54),
+                          ),
+                          trailing: const Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 14,
+                            color: Colors.grey,
+                          ),
+                          onTap: () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const MyServerScreen(),
+                                settings: const RouteSettings(name: 'MyServer'),
+                              ),
+                            );
+                          },
+                        ),
+                      ]),
+                      const SizedBox(height: 16),
+
+                      // 3. Tampilan Checklist
+                      _buildSectionHeader(
+                        Icons.checklist_rounded,
+                        'Tampilan Checklist',
+                        Colors.teal[700]!,
+                      ),
+                      _buildCard([
+                        _buildSwitchTile(
+                          title: 'Tutup seksi secara default',
+                          subtitle:
+                              'Seksi dimulai dalam kondisi terlipat saat halaman detail checklist dibuka.',
+                          value: _sectionDefaultCollapsed,
+                          onChanged: _handleSectionDefaultCollapsedToggle,
+                        ),
+                        _buildSwitchTile(
+                          title: 'Ingat status lipatan seksi',
+                          subtitle:
+                              'Simpan status terbuka/terlipat masing-masing seksi antar sesi.',
+                          value: _sectionRememberCollapseState,
+                          onChanged: _handleSectionRememberCollapseStateToggle,
+                        ),
+                        _buildSwitchTile(
+                          title: 'Checklist Groups: Tutup seksi secara default',
+                          subtitle:
+                              'Seksi dimulai dalam kondisi terlipat saat layar Checklist Groups dibuka (bukan Checklist Detail).',
+                          value: _checklistGroupsDefaultCollapsed,
+                          onChanged:
+                              _handleChecklistGroupsDefaultCollapsedToggle,
+                        ),
+                      ]),
+                      const SizedBox(height: 16),
+
+                      // 4. Tampilan Sections
+                      _buildSectionHeader(
+                        Icons.view_agenda_outlined,
+                        'Tampilan Sections (Notes, Prompt, Dokumen)',
+                        Colors.teal[700]!,
+                      ),
+                      _buildCard([
+                        _buildSwitchTile(
+                          title: 'Tutup seksi secara default',
+                          subtitle:
+                              'Seksi dimulai dalam kondisi terlipat saat halaman utama Notes, Prompt, atau Dokumen dibuka.',
+                          value: _sectionsDefaultCollapsed,
+                          onChanged: _handleSectionsDefaultCollapsedToggle,
+                        ),
+                        _buildSwitchTile(
+                          title: 'Ingat status lipatan seksi',
+                          subtitle:
+                              'Simpan status terbuka/terlipat masing-masing seksi antar sesi.',
+                          value: _sectionsRememberCollapseState,
+                          onChanged: _handleSectionsRememberCollapseStateToggle,
+                        ),
+                      ]),
+                      const SizedBox(height: 16),
+
+                      // 5. Pembukaan File Multimedia
+                      _buildSectionHeader(
+                        Icons.perm_media_rounded,
+                        'Pembukaan File Multimedia',
+                        Colors.indigo[700]!,
+                      ),
+                      _buildCard([
+                        _buildSwitchTile(
+                          title: 'Buka Gambar dengan Dialog Internal',
+                          subtitle: _openImageInternal
+                              ? 'Internal: Gambar langsung tampil di dialog cepat.'
+                              : 'Eksternal: Gambar dibuka dengan aplikasi luar.',
+                          value: _openImageInternal,
+                          onChanged: (val) async {
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.setBool(
+                              MultimediaOpenerService.prefOpenImageInternal,
+                              val,
+                            );
+                            if (mounted) {
+                              setState(() => _openImageInternal = val);
+                            }
+                          },
+                        ),
+                        _buildSwitchTile(
+                          title: 'Buka Audio dengan Dialog Internal',
+                          subtitle: _openAudioInternal
+                              ? 'Internal: Audio diputar langsung di dialog pemutar.'
+                              : 'Eksternal: Audio dibuka dengan aplikasi luar.',
+                          value: _openAudioInternal,
+                          onChanged: (val) async {
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.setBool(
+                              MultimediaOpenerService.prefOpenAudioInternal,
+                              val,
+                            );
+                            if (mounted) {
+                              setState(() => _openAudioInternal = val);
+                            }
+                          },
+                        ),
+                        _buildSwitchTile(
+                          title: 'Buka PDF dengan Dialog Internal',
+                          subtitle: _openPdfInternal
+                              ? 'Internal: PDF ditampilkan langsung di dialog penampil.'
+                              : 'Eksternal: PDF dibuka dengan aplikasi luar.',
+                          value: _openPdfInternal,
+                          onChanged: (val) async {
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.setBool(
+                              MultimediaOpenerService.prefOpenPdfInternal,
+                              val,
+                            );
+                            if (mounted) setState(() => _openPdfInternal = val);
+                          },
+                        ),
+                      ]),
+                      const SizedBox(height: 16),
+
+                      // 6. Fitur Eksperimental
+                      _buildSectionHeader(
+                        Icons.science_outlined,
+                        'Fitur Eksperimental',
+                        Colors.deepPurple[700]!,
+                      ),
+                      _buildCard([
+                        _buildSwitchTile(
+                          title: 'Tampilkan Random Generator',
+                          subtitle:
+                              'Aktifkan menu pembuatan angka/kategori acak di laci navigasi.',
+                          value: _enableRandomGenerator,
+                          activeColor: Colors.deepPurple,
+                          onChanged: _handleRandomGeneratorToggle,
+                        ),
+                        _buildSwitchTile(
+                          title: 'Ad Banner Showcase',
+                          subtitle:
+                              'Tampilkan semua slot banner iklan sekaligus dalam satu layar.',
+                          value: _enableAdBannerShowcase,
+                          activeColor: Colors.deepPurple,
+                          onChanged: _handleAdBannerShowcaseToggle,
+                        ),
+                        _buildSwitchTile(
+                          title: 'Task Master New',
+                          subtitle:
+                              'Gunakan modul Task Master baru yang sedang diuji. '
+                              'Perubahan berlaku setelah aplikasi dimulai ulang.',
+                          value: _useNewTaskMaster,
+                          activeColor: Colors.deepPurple,
+                          onChanged: _handleTaskMasterNewToggle,
+                        ),
+                        _buildSwitchTile(
+                          title: 'Tampilkan Info Iklan Saat Buka Aplikasi',
+                          subtitle:
+                              'Menampilkan pesan dukungan iklan setiap kali aplikasi baru dibuka.',
+                          value: _showAdNoticeOnStartup,
+                          activeColor: Colors.deepPurple,
+                          onChanged: _handleShowAdNoticeToggle,
+                        ),
+                      ]),
+                    ],
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            Platform.isAndroid
-                ? const SizedBox.shrink()
-                : ElevatedButton.icon(
-                    onPressed: _pickDirectory,
-                    icon: const Icon(Icons.folder_open, size: 20),
-                    label: const Text('Pilih Folder Kustom'),
+
+            // ==================== FOOTER ACTIONS ====================
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  top: BorderSide(color: Color(0xFFE8ECF4)),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.grey[700],
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 10,
+                      ),
+                    ),
+                    child: const Text('Batal'),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () {
+                      widget.onSave(_tempSelection);
+                      Navigator.pop(context);
+                    },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.indigo,
                       foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 10,
+                      ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
+                    child: const Text('Simpan'),
                   ),
-            const SizedBox(height: 12),
-            const Divider(),
-            ListenableBuilder(
-              listenable: AssistiveBallService.instance,
-              builder: (context, _) {
-                final enabled = AssistiveBallService.instance.isEnabled;
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: enabled
-                          ? Colors.teal.withValues(alpha: 0.12)
-                          : Colors.grey.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.bolt_rounded,
-                      color: enabled ? Colors.teal : Colors.grey,
-                      size: 20,
-                    ),
-                  ),
-                  title: const Text(
-                    'Bola Bantuan (Teleport Cepat)',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  subtitle: const Text(
-                    'Tampilkan bola mengambang untuk berpindah halaman secara instan.',
-                    style: TextStyle(fontSize: 11, color: Colors.black54),
-                  ),
-                  trailing: Switch(
-                    key: const Key('switch_assistive_ball'),
-                    value: enabled,
-                    activeThumbColor: Colors.teal,
-                    onChanged: (val) =>
-                        AssistiveBallService.instance.setEnabled(val),
-                  ),
-                );
-              },
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: _isEncryptionEnabled
-                      ? Colors.teal.withValues(alpha: 0.1)
-                      : Colors.grey.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  _isEncryptionEnabled ? Icons.lock : Icons.lock_open,
-                  color: _isEncryptionEnabled ? Colors.teal : Colors.grey[600],
-                ),
-              ),
-              title: const Text(
-                'Enkripsi Berkas (.json)',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Gunakan AES-256 untuk mengamankan data berkas pilihan.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _isEncryptionEnabled,
-                activeThumbColor: Colors.teal,
-                onChanged: _handleEncryptionToggle,
-              ),
-            ),
-            ListenableBuilder(
-              listenable: AssistiveBallService.instance,
-              builder: (context, _) {
-                final enabled = AssistiveBallService.instance.isEnabled;
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: enabled
-                          ? Colors.teal.withValues(alpha: 0.12)
-                          : Colors.grey.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.bolt_rounded,
-                      color: enabled ? Colors.teal : Colors.grey,
-                      size: 20,
-                    ),
-                  ),
-                  title: const Text(
-                    'Bola Bantuan (Teleport Cepat)',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  subtitle: const Text(
-                    'Tampilkan bola mengambang untuk berpindah halaman secara instan.',
-                    style: TextStyle(fontSize: 11, color: Colors.black54),
-                  ),
-                  trailing: Switch(
-                    key: const Key('switch_assistive_ball'),
-                    value: enabled,
-                    activeThumbColor: Colors.teal,
-                    onChanged: (val) =>
-                        AssistiveBallService.instance.setEnabled(val),
-                  ),
-                );
-              },
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: _isEncryptionEnabled
-                      ? Colors.amber.withValues(alpha: 0.1)
-                      : Colors.grey.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.memory,
-                  color: _isEncryptionEnabled
-                      ? Colors.amber[800]
-                      : Colors.grey[600],
-                ),
-              ),
-              title: const Text(
-                'Ingat Kata Sandi',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Jangan tanyakan sandi lagi saat aplikasi dibuka ulang.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _rememberPassword,
-                activeThumbColor: Colors.amber[800],
-                onChanged: _isEncryptionEnabled
-                    ? _handleRememberPasswordToggle
-                    : null,
-              ),
-            ),
-            const Divider(),
-            const SizedBox(height: 10),
-
-            // ==================== TAMPILAN CHECKLIST ====================
-            Row(
-              children: [
-                Icon(
-                  Icons.checklist_rounded,
-                  color: Colors.teal[700],
-                  size: 18,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'Tampilan Checklist',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.teal[900],
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Tutup seksi secara default',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Seksi dimulai dalam kondisi terlipat saat halaman detail checklist dibuka.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _sectionDefaultCollapsed,
-                activeThumbColor: Colors.teal,
-                onChanged: _handleSectionDefaultCollapsedToggle,
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Ingat status lipatan seksi',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Simpan status terbuka/terlipat masing-masing seksi antar sesi.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _sectionRememberCollapseState,
-                activeThumbColor: Colors.teal,
-                onChanged: _handleSectionRememberCollapseStateToggle,
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Checklist Groups: Tutup seksi secara default',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Seksi dimulai dalam kondisi terlipat saat layar Checklist Groups dibuka (bukan Checklist Detail).',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _checklistGroupsDefaultCollapsed,
-                activeThumbColor: Colors.teal,
-                onChanged: _handleChecklistGroupsDefaultCollapsedToggle,
-              ),
-            ),
-            const Divider(),
-            const SizedBox(height: 10),
-
-            // ==================== TAMPILAN SECTIONS ====================
-            Row(
-              children: [
-                Icon(
-                  Icons.view_agenda_outlined,
-                  color: Colors.teal[700],
-                  size: 18,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Tampilan Sections (Notes, Prompt, Dokumen)',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.teal[900],
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Tutup seksi secara default',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Seksi dimulai dalam kondisi terlipat saat halaman utama Notes, Prompt, atau Dokumen dibuka.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _sectionsDefaultCollapsed,
-                activeThumbColor: Colors.teal,
-                onChanged: _handleSectionsDefaultCollapsedToggle,
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Ingat status lipatan seksi',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Simpan status terbuka/terlipat masing-masing seksi antar sesi.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _sectionsRememberCollapseState,
-                activeThumbColor: Colors.teal,
-                onChanged: _handleSectionsRememberCollapseStateToggle,
-              ),
-            ),
-            const Divider(),
-            const SizedBox(height: 10),
-
-            // ==================== FITUR EKSPERIMENTAL ====================
-            Row(
-              children: [
-                Icon(
-                  Icons.science_outlined,
-                  color: Colors.deepPurple[700],
-                  size: 18,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'Fitur Eksperimental',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.deepPurple[900],
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Tampilkan Random Generator',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Aktifkan menu pembuatan angka/kategori acak di laci navigasi.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _enableRandomGenerator,
-                activeThumbColor: Colors.deepPurple,
-                onChanged: _handleRandomGeneratorToggle,
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Ad Banner Showcase',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Tampilkan semua slot banner iklan sekaligus dalam satu layar.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _enableAdBannerShowcase,
-                activeThumbColor: Colors.deepPurple,
-                onChanged: _handleAdBannerShowcaseToggle,
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Task Master New',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Gunakan modul Task Master baru yang sedang diuji. '
-                'Perubahan berlaku setelah aplikasi dimulai ulang.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _useNewTaskMaster,
-                activeThumbColor: Colors.deepPurple,
-                onChanged: _handleTaskMasterNewToggle,
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Tampilkan Info Iklan Saat Buka Aplikasi',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Menampilkan pesan dukungan iklan setiap kali aplikasi baru dibuka.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _showAdNoticeOnStartup,
-                activeThumbColor: Colors.deepPurple,
-                onChanged: _handleShowAdNoticeToggle,
-              ),
-            ),
-            const Divider(height: 24),
-
-            // ==================== MYSERVER ====================
-            Row(
-              children: [
-                Icon(Icons.dns_rounded, color: Colors.teal[700], size: 18),
-                const SizedBox(width: 6),
-                Text(
-                  'Jaringan & Akses',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.teal[900],
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.teal.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.dns_rounded, color: Colors.teal, size: 20),
-              ),
-              title: const Text(
-                'MyServer',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-              ),
-              subtitle: const Text(
-                'Akses MyDocuments dari browser atau aplikasi lain via jaringan lokal.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const MyServerScreen(),
-                    settings: const RouteSettings(name: 'MyServer'),
-                  ),
-                );
-              },
-            ),
-            const Divider(height: 24),
-            const Text(
-              'Pembukaan File Multimedia',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-            ),
-            const SizedBox(height: 4),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Buka Gambar dengan Dialog Internal',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: Text(
-                _openImageInternal
-                    ? 'Internal: Gambar langsung tampil di dialog cepat.'
-                    : 'Eksternal: Gambar dibuka dengan aplikasi luar.',
-                style: const TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _openImageInternal,
-                activeThumbColor: Colors.teal,
-                onChanged: (val) async {
-                  final prefs = await SharedPreferences.getInstance();
-                  await prefs.setBool(
-                    MultimediaOpenerService.prefOpenImageInternal,
-                    val,
-                  );
-                  if (mounted) setState(() => _openImageInternal = val);
-                },
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Buka Audio dengan Dialog Internal',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: Text(
-                _openAudioInternal
-                    ? 'Internal: Audio diputar langsung di dialog pemutar.'
-                    : 'Eksternal: Audio dibuka dengan aplikasi luar.',
-                style: const TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _openAudioInternal,
-                activeThumbColor: Colors.teal,
-                onChanged: (val) async {
-                  final prefs = await SharedPreferences.getInstance();
-                  await prefs.setBool(
-                    MultimediaOpenerService.prefOpenAudioInternal,
-                    val,
-                  );
-                  if (mounted) setState(() => _openAudioInternal = val);
-                },
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Buka PDF dengan Dialog Internal',
-                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              ),
-              subtitle: Text(
-                _openPdfInternal
-                    ? 'Internal: PDF ditampilkan langsung di dialog penampil.'
-                    : 'Eksternal: PDF dibuka dengan aplikasi luar.',
-                style: const TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              trailing: Switch(
-                value: _openPdfInternal,
-                activeThumbColor: Colors.teal,
-                onChanged: (val) async {
-                  final prefs = await SharedPreferences.getInstance();
-                  await prefs.setBool(
-                    MultimediaOpenerService.prefOpenPdfInternal,
-                    val,
-                  );
-                  if (mounted) setState(() => _openPdfInternal = val);
-                },
+                ],
               ),
             ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            widget.onSave(_tempSelection);
-            Navigator.pop(context);
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.indigo,
-            foregroundColor: Colors.white,
-          ),
-          child: const Text('Simpan'),
-        ),
-      ],
     );
   }
 }
