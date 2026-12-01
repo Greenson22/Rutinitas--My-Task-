@@ -250,6 +250,7 @@ class MyServerService extends ChangeNotifier {
     final rootFolders = group.folders.where((f) => f.parentId == null).toList();
     final allSections = group.allList;
     final rootItems = allSections.expand((s) => s.items).where((i) => !i.isHidden).toList();
+    final files = await _listPhysicalFiles(groupId);
 
     return _jsonResponse({
       'id': group.id,
@@ -257,6 +258,10 @@ class MyServerService extends ChangeNotifier {
       'icon': group.icon,
       'section': group.sectionCategory,
       'folders': rootFolders.map((f) => {'id': f.id, 'name': f.name, 'icon': f.icon}).toList(),
+      'files': files.map((f) {
+        final name = f.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        return {'name': name, 'path': name};
+      }).toList(),
       'items': rootItems.map((i) => {'id': i.id, 'title': i.title, 'lastModified': i.lastModified}).toList(),
     }, corsHeaders);
   }
@@ -270,11 +275,18 @@ class MyServerService extends ChangeNotifier {
 
     final subFolders = group.folders.where((f) => f.parentId == folderId).toList();
     final items = group.allList.expand((s) => s.items).where((i) => !i.isHidden).toList();
+    final relPath = _folderRelativePath(group, folderId);
+    final files = await _listPhysicalFiles(groupId, relativePath: relPath);
 
     return _jsonResponse({
       'folderId': folderId,
       'folderName': folder.name,
       'subFolders': subFolders.map((f) => {'id': f.id, 'name': f.name, 'icon': f.icon}).toList(),
+      'files': files.map((f) {
+        final name = f.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        final fullRel = relPath.isEmpty ? name : '$relPath/$name';
+        return {'name': name, 'path': fullRel};
+      }).toList(),
       'items': items.map((i) => {'id': i.id, 'title': i.title, 'lastModified': i.lastModified}).toList(),
     }, corsHeaders);
   }
