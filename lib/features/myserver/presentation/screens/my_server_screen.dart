@@ -178,7 +178,105 @@ class _MyServerScreenState extends State<MyServerScreen> {
 
             // --- Peringatan Keamanan ---
             _buildWarningCard(),
+            const SizedBox(height: 16),
+
+            // --- Daftar Endpoint ---
+            _buildEndpointsCard(),
             const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEndpointsCard() {
+    const endpoints = [
+      ('GET /', 'Halaman beranda Web UI (daftar grup dokumen)'),
+      ('GET /browse/:id', 'Web UI daftar folder root & dokumen dalam grup'),
+      ('GET /browse/:id/folder/:fid', 'Web UI sub-folder & dokumen dalam folder'),
+      ('GET /browse/:id/item/:iid', 'Web UI konten penuh dokumen'),
+      ('GET /api/groups', 'REST API daftar semua grup dokumen (JSON)'),
+      ('GET /api/groups/:id', 'REST API detail grup, folder root & daftar item'),
+      ('GET /api/groups/:id/folders/:fid', 'REST API sub-folder & item dalam folder'),
+      ('GET /api/groups/:id/items/:iid', 'REST API konten teks penuh dokumen'),
+    ];
+
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.api_rounded, color: Colors.teal.shade700, size: 20),
+                const SizedBox(width: 8),
+                const Text(
+                  'Daftar Endpoint',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Salin Daftar Endpoint',
+                  icon: Icon(Icons.copy_rounded, size: 18, color: Colors.teal.shade700),
+                  onPressed: () {
+                    final buffer = StringBuffer()
+                      ..writeln('Daftar Endpoint MyServer')
+                      ..writeln('Auth: ?password=<PASSWORD> atau header Authorization: Bearer <PASSWORD>')
+                      ..writeln();
+                    for (final ep in endpoints) {
+                      buffer.writeln('${ep.$1} — ${ep.$2}');
+                    }
+                    Clipboard.setData(ClipboardData(text: buffer.toString().trim()));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Daftar endpoint disalin ke clipboard.'),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Semua endpoint memerlukan ?password=<PASSWORD> atau header Authorization: Bearer <PASSWORD>.',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 12),
+            ...endpoints.map(
+              (ep) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.teal.shade50,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        ep.$1,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.teal.shade800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      ep.$2,
+                      style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

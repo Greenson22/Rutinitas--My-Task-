@@ -3,11 +3,13 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:mime/mime.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import '../../../../core/services/storage_service.dart';
 import '../../../../features/documents/data/models/document_model.dart';
+import '../../../../features/documents/data/services/document_file_service.dart';
 import '../../models/my_server_config.dart';
 
 class MyServerService extends ChangeNotifier {
@@ -179,6 +181,13 @@ class MyServerService extends ChangeNotifier {
       return _handleGetFolder(folderMatch.group(1)!, folderMatch.group(2)!, corsHeaders);
     }
 
+    // /browse/:id/file?path=... — unduh/buka berkas fisik
+    final browseFileMatch = RegExp(r'^browse/([^/]+)/file$').firstMatch(path);
+    if (browseFileMatch != null) {
+      final relPath = request.url.queryParameters['path'] ?? '';
+      return _handleServeFile(browseFileMatch.group(1)!, relPath, corsHeaders);
+    }
+
     // /api/groups/:id/browse — HTML browser
     final browseGroupMatch = RegExp(r'^browse/([^/]+)$').firstMatch(path);
     if (browseGroupMatch != null) {
@@ -305,10 +314,17 @@ class MyServerService extends ChangeNotifier {
 
     final rootFolders = group.folders.where((f) => f.parentId == null).toList();
     final allItems = group.allList.expand((s) => s.items).where((i) => !i.isHidden).toList();
+    final files = await _listPhysicalFiles(groupId);
 
     final folderLinks = rootFolders.map((f) =>
       '<li>📁 <a href="/browse/$groupId/folder/${f.id}?password=$pw">${_esc(f.name)}</a></li>'
     ).join('\n');
+
+    final fileLinks = files.map((f) {
+      final name = f.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      final encodedPath = Uri.encodeQueryComponent(name);
+      return '<li>📄 <a href="/browse/$groupId/file?path=$encodedPath&password=$pw">${_esc(name)}</a></li>';
+    }).join('\n');
 
     final itemLinks = allItems.map((i) =>
       '<li>📄 <a href="/browse/$groupId/item/${i.id}?password=$pw">${_esc(i.title)}</a>'
@@ -319,9 +335,10 @@ class MyServerService extends ChangeNotifier {
       title: '${group.icon} ${group.groupName}',
       breadcrumb: '<a href="/?password=$pw">🏠 Beranda</a> › ${_esc(group.groupName)}',
       body: '''
-        ${rootFolders.isNotEmpty ? '<h3>📁 Folder</h3><ul class="list">$folderLinks</ul>' : ''}
+        ${rootFolders.isNotEmpty ? '<ul class="list">$folderLinks</ul>' : ''}
+        ${files.isNotEmpty ? '<ul class="list">$fileLinks</ul>' : ''}
         ${allItems.isNotEmpty ? '<h3>📄 Dokumen</h3><ul class="list">$itemLinks</ul>' : ''}
-        ${rootFolders.isEmpty && allItems.isEmpty ? '<p class="empty">Grup ini masih kosong.</p>' : ''}
+        ${rootFolders.isEmpty && files.isEmpty && allItems.isEmpty ? '<p class="empty">Grup ini masih kosong.</p>' : ''}
       ''',
     );
     return _htmlResponse(html, corsHeaders);
@@ -336,10 +353,19 @@ class MyServerService extends ChangeNotifier {
 
     final subFolders = group.folders.where((f) => f.parentId == folderId).toList();
     final items = group.allList.expand((s) => s.items).where((i) => !i.isHidden).toList();
+    final relPath = _folderRelativePath(group, folderId);
+    final files = await _listPhysicalFiles(groupId, relativePath: relPath);
 
     final folderLinks = subFolders.map((f) =>
       '<li>📁 <a href="/browse/$groupId/folder/${f.id}?password=$pw">${_esc(f.name)}</a></li>'
     ).join('\n');
+
+    final fileLinks = files.map((f) {
+      final name = f.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      final fullRel = relPath.isEmpty ? name : '$relPath/$name';
+      final encodedPath = Uri.encodeQueryComponent(fullRel);
+      return '<li>📄 <a href="/browse/$groupId/file?path=$encodedPath&password=$pw">${_esc(name)}</a></li>';
+    }).join('\n');
 
     final itemLinks = items.map((i) =>
       '<li>📄 <a href="/browse/$groupId/item/${i.id}?password=$pw">${_esc(i.title)}</a>'
@@ -351,8 +377,9 @@ class MyServerService extends ChangeNotifier {
       breadcrumb: '<a href="/?password=$pw">🏠</a> › <a href="/browse/$groupId?password=$pw">${_esc(group.groupName)}</a> › ${_esc(folder.name)}',
       body: '''
         ${subFolders.isNotEmpty ? '<h3>📁 Sub-Folder</h3><ul class="list">$folderLinks</ul>' : ''}
+        ${files.isNotEmpty ? '<h3>📎 Berkas</h3><ul class="list">$fileLinks</ul>' : ''}
         ${items.isNotEmpty ? '<h3>📄 Dokumen</h3><ul class="list">$itemLinks</ul>' : ''}
-        ${subFolders.isEmpty && items.isEmpty ? '<p class="empty">Folder ini masih kosong.</p>' : ''}
+        ${subFolders.isEmpty && files.isEmpty && items.isEmpty ? '<p class="empty">Folder ini masih kosong.</p>' : ''}
       ''',
     );
     return _htmlResponse(html, corsHeaders);
@@ -531,6 +558,85 @@ class MyServerService extends ChangeNotifier {
         .replaceAll('<', '&lt;')
         .replaceAll('>', '&gt;')
         .replaceAll('"', '&quot;');
+  }
+
+  String _folderRelativePath(DocumentGroup group, String folderId) {
+    final byId = {for (final f in group.folders) f.id: f};
+    final segments = <String>[];
+    String? currentId = folderId;
+    final visited = <String>{};
+    while (currentId != null && currentId.isNotEmpty) {
+      if (!visited.add(currentId)) break;
+      final folder = byId[currentId];
+      if (folder == null) break;
+      segments.add(folder.name);
+      currentId = folder.parentId;
+    }
+    return segments.reversed.join('/');
+  }
+
+  Future<List<File>> _listPhysicalFiles(
+    String groupId, {
+    String relativePath = '',
+  }) async {
+    try {
+      final baseDir = await StorageService().getBaseDirSetting();
+      final fileService = DocumentFileService(baseDir: baseDir);
+      final groupDir = fileService.groupDirectory(groupId);
+      final dir = relativePath.trim().isEmpty
+          ? groupDir
+          : Directory('${groupDir.path}/$relativePath');
+      if (!await dir.exists()) return [];
+      final result = await fileService.listDirectory(
+        groupId,
+        relativePath: relativePath,
+      );
+      return result.files;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<Response> _handleServeFile(
+    String groupId,
+    String relativePath,
+    Map<String, String> corsHeaders,
+  ) async {
+    final segments = relativePath.replaceAll('\\', '/').split('/');
+    if (relativePath.isEmpty || segments.any((s) => s == '..')) {
+      return _errorResponse('Path berkas tidak valid.', 400, corsHeaders);
+    }
+
+    try {
+      final baseDir = await StorageService().getBaseDirSetting();
+      final fileService = DocumentFileService(baseDir: baseDir);
+      final groupDir = fileService.groupDirectory(groupId);
+      final targetFile = File('${groupDir.path}/$relativePath');
+
+      final resolvedGroup = groupDir.resolveSymbolicLinksSync();
+      if (!await targetFile.exists()) {
+        return _errorResponse('Berkas tidak ditemukan.', 404, corsHeaders);
+      }
+      final resolvedTarget = targetFile.resolveSymbolicLinksSync();
+      if (!resolvedTarget.startsWith(resolvedGroup)) {
+        return _errorResponse('Akses berkas ditolak.', 403, corsHeaders);
+      }
+
+      final bytes = await targetFile.readAsBytes();
+      final mimeType = lookupMimeType(targetFile.path) ?? 'application/octet-stream';
+      final fileName = targetFile.uri.pathSegments.where((s) => s.isNotEmpty).last;
+
+      return Response.ok(
+        bytes,
+        headers: {
+          ...corsHeaders,
+          'Content-Type': mimeType,
+          'Content-Disposition': 'inline; filename="$fileName"',
+        },
+      );
+    } catch (e) {
+      return _errorResponse('Gagal membaca berkas: $e', 500, corsHeaders);
+    }
   }
 
   Future<String> _getLocalIpAddress() async {
