@@ -6,12 +6,12 @@
 
 **Status:** ready-for-agent
 
-- [ ] `GET /api/groups` mengembalikan 200 dengan body `{"groups": [...]}` ketika ada grup
-- [ ] `GET /api/groups` mengembalikan 200 dengan `{"groups": []}` ketika tidak ada grup (bukan error)
-- [ ] Setiap objek grup dalam array berisi field: `id`, `name`, `icon`, `section`
-- [ ] Grup dengan `isHidden: true` tidak muncul dalam daftar `groups`
-- [ ] `GET /api/groups/:id` yang ada mengembalikan 200 dengan field `id`, `name`, `icon`, `section`, `folders`, `items`
-- [ ] Field `folders` hanya berisi folder dengan `parentId == null` (folder root)
-- [ ] Field `items` berisi semua item dari semua seksi dalam grup; item dengan `isHidden: true` tidak termasuk
-- [ ] `GET /api/groups/:id` yang tidak ada mengembalikan 404 dengan body JSON `{"error": "..."}`
-- [ ] File JSON grup yang gagal di-parse (misalnya terenkripsi) di-skip senyap — tidak menyebabkan 500 pada endpoint `GET /api/groups`
+- [x] `GET /api/groups` mengembalikan 200 dengan body `{"groups": [...]}` ketika ada grup
+- [x] `GET /api/groups` mengembalikan 200 dengan `{"groups": []}` ketika tidak ada grup (bukan error)
+- [x] Setiap objek grup dalam array berisi field: `id`, `name`, `icon`, `section`
+- [x] Grup dengan `isHidden: true` tidak muncul dalam daftar `groups`
+- [x] `GET /api/groups/:id` yang ada mengembalikan 200 dengan field `id`, `name`, `icon`, `section`, `folders`, `items`
+- [x] Field `folders` hanya berisi folder dengan `parentId == null` (folder root)
+- [x] Field `items` berisi semua item dari semua seksi dalam grup; item dengan `isHidden: true` tidak termasuk
+- [x] `GET /api/groups/:id` yang tidak ada mengembalikan 404 dengan body JSON `{"error": "..."}`
+- [x] File JSON grup yang gagal di-parse (misalnya terenkripsi) di-skip senyap — tidak menyebabkan 500 pada endpoint `GET /api/groups`
