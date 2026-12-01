@@ -1,3 +1,4 @@
+
 // lib/main.dart
 import 'dart:io'; // DITAMBAHKAN untuk melakukan pengecekan Platform.isAndroid
 import 'package:flutter/foundation.dart'; // DITAMBAHKAN untuk mendeteksi kIsWeb

@@ -3,6 +3,8 @@
 import 'dart:convert'; // TAMBAHAN: Diperlukan untuk parsing JSON encoder & decoder
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
+import 'package:rutinitasku/core/presentation/widgets/raw_json_editor_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/markdown_note_view.dart';
 import 'package:rutinitasku/core/widgets/markdown_code_block_builder.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -268,7 +270,7 @@ class _NoteEditDialogState extends State<NoteEditDialog>
   // =========================================================================
   // FITUR UTAMA BARU: Dialog Editor Raw JSON Item Catatan (NoteModel)
   // =========================================================================
-  void _showEditRawJsonDialog() {
+  Future<void> _showEditRawJsonDialog() async {
     if (_editableNote == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -281,230 +283,107 @@ class _NoteEditDialogState extends State<NoteEditDialog>
       return;
     }
 
-    final TextEditingController jsonController = TextEditingController();
-
+    String initialJson;
     try {
       final map = _editableNote!.toJson();
-      jsonController.text = const JsonEncoder.withIndent('  ').convert(map);
+      initialJson = const JsonEncoder.withIndent('  ').convert(map);
     } catch (e) {
-      jsonController.text = "{}";
+      initialJson = '{}';
     }
 
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: const Row(
-            children: [
-              Icon(Icons.data_object_rounded, color: Colors.deepOrange),
-              SizedBox(width: 8),
-              Text(
-                'Edit Raw JSON Catatan',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: MediaQuery.of(context).size.height * 0.62,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Peringatan: Perubahan struktur properti JSON wajib valid. Mengubah format secara sembarangan dapat merusak data.',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.redAccent,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(
-                            Icons.copy_all,
-                            color: Colors.indigo,
-                            size: 20,
-                          ),
-                          tooltip: 'Salin JSON',
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: () async {
-                            await Clipboard.setData(
-                              ClipboardData(text: jsonController.text),
-                            );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'JSON berhasil disalin ke clipboard!',
-                                  ),
-                                  duration: Duration(seconds: 1),
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                        const SizedBox(width: 14),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.paste,
-                            color: Colors.teal,
-                            size: 20,
-                          ),
-                          tooltip: 'Tempel JSON',
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: () async {
-                            final clipboardData = await Clipboard.getData(
-                              Clipboard.kTextPlain,
-                            );
-                            if (clipboardData != null &&
-                                clipboardData.text != null) {
-                              jsonController.text = clipboardData.text!;
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: TextField(
-                    controller: jsonController,
-                    maxLines: null,
-                    expands: true,
-                    textAlignVertical: TextAlignVertical.top,
-                    style: const TextStyle(
-                      fontFamily: 'Courier',
-                      fontSize: 13,
-                      height: 1.3,
-                    ),
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      fillColor: Color(0xFFF8F9FA),
-                      filled: true,
-                      hintText:
-                          'Tempel atau ketik modifikasi struktur objek JSON catatan disini...',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal', style: TextStyle(color: Colors.grey)),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  final String rawInput = jsonController.text.trim();
-                  if (rawInput.isEmpty)
-                    throw Exception("Konten JSON tidak boleh kosong.");
-                  final decodedJson = jsonDecode(rawInput);
-                  if (decodedJson is! Map<String, dynamic>) {
-                    throw const FormatException(
-                      'Format root JSON utama wajib berupa Objek Map kriting {...}',
-                    );
-                  }
-
-                  final parsedNote = NoteModel.fromJson(decodedJson);
-
-                  // Mengunci ID agar tidak berubah secara tidak sengaja untuk mencegah putusnya relasi data
-                  parsedNote.id = _editableNote!.id;
-
-                  setState(() {
-                    _editableNote = parsedNote;
-                    _titleController.text = parsedNote.title;
-                    _originalTitle = parsedNote.title;
-                    _currentType = parsedNote.type;
-                    _isMarkdownEnabled = parsedNote.isMarkdownEnabled;
-                    _backContentController.text = parsedNote.backContent;
-                    _currentFieldKeys = List.from(parsedNote.fieldKeys);
-                    _currentFieldTypes = Map.from(parsedNote.fieldTypes);
-
-                    if (parsedNote.type == 'text' &&
-                        parsedNote.notePages != null &&
-                        parsedNote.notePages!.isNotEmpty) {
-                      _notePages = List.from(parsedNote.notePages!);
-                      _currentNotePage = parsedNote.currentNotePage ?? 0;
-                      if (_currentNotePage >= _notePages.length)
-                        _currentNotePage = 0;
-                      _contentController.text = _notePages[_currentNotePage];
-                    } else {
-                      _contentController.text = parsedNote.content;
-                    }
-
-                    // Re-inisialisasi controller visual untuk formulir dan baris tabel
-                    _formControllers.clear();
-                    _initializeFormControllers();
-                    _tableRows.clear();
-                    _initializeTableRows();
-
-                    _hasChanges = false;
-                    _isViewMode = true;
-                  });
-
-                  // Update referensi objek catatan di level list parent group milik controller
-                  final indexInGroup = widget.controller.currentGroup.notes
-                      .indexWhere((n) => n.id == _editableNote!.id);
-                  if (indexInGroup != -1) {
-                    widget.controller.currentGroup.notes[indexInGroup] =
-                        _editableNote!;
-                  }
-
-                  // Komit dan tulis ulang file grup secara persisten ke disk
-                  await widget.controller.saveCurrentGroup();
-
-                  if (context.mounted) {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Sempurna! Perubahan via JSON catatan berhasil diterapkan.',
-                        ),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
-                  }
-                } catch (err) {
-                  debugPrint("Gagal memproses pengeditan JSON Note: $err");
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Gagal menyimpan! Format atau parameter JSON tidak valid.\nDetail: $err',
-                        ),
-                        backgroundColor: Colors.redAccent,
-                        duration: const Duration(seconds: 4),
-                      ),
-                    );
-                  }
-                }
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
-              child: const Text(
-                'Simpan JSON',
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-          ],
-        );
-      },
+    final rawResult = await RawJsonEditorDialog.show(
+      context,
+      initialJson: initialJson,
+      title: 'Edit Raw JSON Catatan',
+      themeColor: Colors.deepOrange,
     );
+    if (rawResult == null || !mounted) return;
+
+    try {
+      final String rawInput = rawResult.trim();
+      if (rawInput.isEmpty) {
+        throw Exception("Konten JSON tidak boleh kosong.");
+      }
+      final decodedJson = jsonDecode(rawInput);
+      if (decodedJson is! Map<String, dynamic>) {
+        throw const FormatException(
+          'Format root JSON utama wajib berupa Objek Map kriting {...}',
+        );
+      }
+
+      final parsedNote = NoteModel.fromJson(decodedJson);
+
+      // Mengunci ID agar tidak berubah secara tidak sengaja untuk mencegah putusnya relasi data
+      parsedNote.id = _editableNote!.id;
+
+      setState(() {
+        _editableNote = parsedNote;
+        _titleController.text = parsedNote.title;
+        _originalTitle = parsedNote.title;
+        _currentType = parsedNote.type;
+        _isMarkdownEnabled = parsedNote.isMarkdownEnabled;
+        _backContentController.text = parsedNote.backContent;
+        _currentFieldKeys = List.from(parsedNote.fieldKeys);
+        _currentFieldTypes = Map.from(parsedNote.fieldTypes);
+
+        if (parsedNote.type == 'text' &&
+            parsedNote.notePages != null &&
+            parsedNote.notePages!.isNotEmpty) {
+          _notePages = List.from(parsedNote.notePages!);
+          _currentNotePage = parsedNote.currentNotePage ?? 0;
+          if (_currentNotePage >= _notePages.length) {
+            _currentNotePage = 0;
+          }
+          _contentController.text = _notePages[_currentNotePage];
+        } else {
+          _contentController.text = parsedNote.content;
+        }
+
+        // Re-inisialisasi controller visual untuk formulir dan baris tabel
+        _formControllers.clear();
+        _initializeFormControllers();
+        _tableRows.clear();
+        _initializeTableRows();
+
+        _hasChanges = false;
+        _isViewMode = true;
+      });
+
+      // Update referensi objek catatan di level list parent group milik controller
+      final indexInGroup = widget.controller.currentGroup.notes.indexWhere(
+        (n) => n.id == _editableNote!.id,
+      );
+      if (indexInGroup != -1) {
+        widget.controller.currentGroup.notes[indexInGroup] = _editableNote!;
+      }
+
+      // Komit dan tulis ulang file grup secara persisten ke disk
+      await widget.controller.saveCurrentGroup();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Sempurna! Perubahan via JSON catatan berhasil diterapkan.',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (err) {
+      debugPrint("Gagal memproses pengeditan JSON Note: $err");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Gagal menyimpan! Format atau parameter JSON tidak valid.\nDetail: $err',
+            ),
+            backgroundColor: Colors.redAccent,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -698,12 +577,10 @@ class _NoteEditDialogState extends State<NoteEditDialog>
                         _editableNote != null &&
                         !_isViewMode &&
                         _isFrontSide)) ...[
-                  PopupMenuButton<String>(
-                    icon: const Icon(
-                      Icons.more_vert,
-                      color: Colors.white,
-                      size: 22,
-                    ),
+                  AppPopupMenuButton<String>(
+                    icon: Icons.more_vert,
+                    iconColor: Colors.white,
+                    iconSize: 22,
                     tooltip: 'Opsi Catatan',
                     onSelected: (String value) async {
                       if (value == 'add_page') {
@@ -738,97 +615,42 @@ class _NoteEditDialogState extends State<NoteEditDialog>
                         if (confirm == true) _deleteCurrentNotePage();
                       }
                     },
-                    itemBuilder: (BuildContext context) => [
+                    items: [
                       if (_currentType == 'text') ...[
-                        PopupMenuItem<String>(
+                        const AppPopupMenuItemData<String>(
                           value: 'add_page',
-                          child: Row(
-                            children: const [
-                              Icon(
-                                Icons.note_add_outlined,
-                                color: Colors.indigo,
-                                size: 18,
-                              ),
-                              SizedBox(width: 10),
-                              Text(
-                                'Tambah Halaman',
-                                style: TextStyle(fontSize: 13),
-                              ),
-                            ],
-                          ),
+                          label: 'Tambah Halaman',
+                          icon: Icons.note_add_outlined,
+                          color: Colors.indigo,
                         ),
-                        const PopupMenuDivider(),
-                        PopupMenuItem<String>(
+                        AppPopupMenuItemData<String>(
                           value: 'toggle_md',
-                          child: Row(
-                            children: [
-                              Icon(
-                                _isMarkdownEnabled
-                                    ? Icons.toggle_on
-                                    : Icons.toggle_off_outlined,
-                                color: _isMarkdownEnabled
-                                    ? Colors.teal
-                                    : Colors.grey,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                _isMarkdownEnabled
-                                    ? 'Markdown: Aktif'
-                                    : 'Markdown: Nonaktif',
-                                style: const TextStyle(fontSize: 13),
-                              ),
-                            ],
-                          ),
+                          label: _isMarkdownEnabled
+                              ? 'Markdown: Aktif'
+                              : 'Markdown: Nonaktif',
+                          icon: _isMarkdownEnabled
+                              ? Icons.toggle_on
+                              : Icons.toggle_off_outlined,
+                          color: _isMarkdownEnabled ? Colors.teal : Colors.grey,
+                          showDividerBefore: true,
                         ),
-                        if (_notePages.length > 1) ...[
-                          const PopupMenuDivider(),
-                          PopupMenuItem<String>(
+                        if (_notePages.length > 1)
+                          const AppPopupMenuItemData<String>(
                             value: 'delete_page',
-                            child: Row(
-                              children: const [
-                                Icon(
-                                  Icons.delete_forever_outlined,
-                                  color: Colors.redAccent,
-                                  size: 18,
-                                ),
-                                SizedBox(width: 10),
-                                Text(
-                                  'Hapus Halaman Ini',
-                                  style: TextStyle(
-                                    color: Colors.redAccent,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
+                            label: 'Hapus Halaman Ini',
+                            icon: Icons.delete_forever_outlined,
+                            isDestructive: true,
+                            showDividerBefore: true,
                           ),
-                        ],
                       ],
-                      if (_editableNote != null) ...[
-                        if (_currentType == 'text') const PopupMenuDivider(),
-                        const PopupMenuItem<String>(
+                      if (_editableNote != null)
+                        AppPopupMenuItemData<String>(
                           value: 'edit_raw_json',
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.data_object_rounded,
-                                color: Colors.deepOrange,
-                                size: 18,
-                              ),
-                              SizedBox(width: 10),
-                              Text(
-                                'Edit Raw JSON Catatan',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.deepOrange,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
+                          label: 'Edit Raw JSON Catatan',
+                          icon: Icons.data_object_rounded,
+                          color: Colors.deepOrange,
+                          showDividerBefore: _currentType == 'text',
                         ),
-                      ],
                     ],
                   ),
                   const SizedBox(width: 4),
