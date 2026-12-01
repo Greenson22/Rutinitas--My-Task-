@@ -6,12 +6,12 @@
 
 **Status:** ready-for-agent
 
-- [ ] Request tanpa `?password` dan tanpa header `Authorization` → respons 401 dengan body `{"error": "..."}` (Content-Type: application/json)
-- [ ] Request dengan `?password=salah` → respons 401
-- [ ] Request dengan `Authorization: Bearer salah` → respons 401
-- [ ] Request dengan `?password=BENAR` → diteruskan ke handler (bukan 401)
-- [ ] Request dengan `Authorization: Bearer BENAR` → diteruskan ke handler (bukan 401)
-- [ ] Request OPTIONS diteruskan tanpa pengecekan password (mendukung CORS preflight)
-- [ ] Semua respons (200, 401, 404) menyertakan header `Access-Control-Allow-Origin: *`
-- [ ] Semua respons menyertakan header `Access-Control-Allow-Methods: GET, OPTIONS`
-- [ ] Query param `?password` diprioritaskan jika keduanya hadir sekaligus
+- [x] Request tanpa `?password` dan tanpa header `Authorization` → respons 401 dengan body `{"error": "..."}` (Content-Type: application/json)
+- [x] Request dengan `?password=salah` → respons 401
+- [x] Request dengan `Authorization: Bearer salah` → respons 401
+- [x] Request dengan `?password=BENAR` → diteruskan ke handler (bukan 401)
+- [x] Request dengan `Authorization: Bearer BENAR` → diteruskan ke handler (bukan 401)
+- [x] Request OPTIONS diteruskan tanpa pengecekan password (mendukung CORS preflight)
+- [x] Semua respons (200, 401, 404) menyertakan header `Access-Control-Allow-Origin: *`
+- [x] Semua respons menyertakan header `Access-Control-Allow-Methods: GET, OPTIONS`
+- [x] Query param `?password` diprioritaskan jika keduanya hadir sekaligus
