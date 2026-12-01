@@ -6,17 +6,17 @@
 
 **Status:** ready-for-agent
 
-- [ ] Dalam state Idle: form port dan password bisa diedit, tombol "Aktifkan Server" berwarna hijau
-- [ ] Dalam state Running: form port dan password tidak bisa diedit (disabled), tombol berubah menjadi "Matikan Server" berwarna merah
-- [ ] Badge status di AppBar menampilkan "Berjalan" (hijau) ketika `isRunning == true` dan "Mati" (abu) ketika `false`
-- [ ] Kartu URL akses (berisi URL lengkap dengan password) hanya tampil ketika `isRunning == true`
-- [ ] Tombol "Salin URL" di kartu URL menyalin URL lengkap ke clipboard dan menampilkan SnackBar konfirmasi
-- [ ] IP lokal perangkat ditampilkan di bawah URL
-- [ ] Jika password dikosongkan lalu tombol Aktifkan ditekan: SnackBar error muncul, server tidak dijalankan
-- [ ] Jika port diisi bukan angka atau di luar rentang 1024–65535: SnackBar error muncul, server tidak dijalankan
-- [ ] Jika `MyServerService.lastError` tidak null setelah startServer gagal: kartu error merah tampil dengan pesan dari `lastError`
-- [ ] Loading indicator muncul selama proses start/stop berlangsung; tombol tidak bisa ditekan dua kali
-- [ ] Bagian panduan menampilkan minimal 5 langkah penggunaan
-- [ ] Bagian peringatan keamanan tampil dengan peringatan jaringan publik
-- [ ] Di platform Android, peringatan tambahan tentang background process tampil
-- [ ] Halaman scroll dengan benar di layar kecil tanpa overflow
+- [x] Dalam state Idle: form port dan password bisa diedit, tombol "Aktifkan Server" berwarna hijau
+- [x] Dalam state Running: form port dan password tidak bisa diedit (disabled), tombol berubah menjadi "Matikan Server" berwarna merah
+- [x] Badge status di AppBar menampilkan "Berjalan" (hijau) ketika `isRunning == true` dan "Mati" (abu) ketika `false`
+- [x] Kartu URL akses (berisi URL lengkap dengan password) hanya tampil ketika `isRunning == true`
+- [x] Tombol "Salin URL" di kartu URL menyalin URL lengkap ke clipboard dan menampilkan SnackBar konfirmasi
+- [x] IP lokal perangkat ditampilkan di bawah URL
+- [x] Jika password dikosongkan lalu tombol Aktifkan ditekan: SnackBar error muncul, server tidak dijalankan
+- [x] Jika port diisi bukan angka atau di luar rentang 1024–65535: SnackBar error muncul, server tidak dijalankan
+- [x] Jika `MyServerService.lastError` tidak null setelah startServer gagal: kartu error merah tampil dengan pesan dari `lastError`
+- [x] Loading indicator muncul selama proses start/stop berlangsung; tombol tidak bisa ditekan dua kali
+- [x] Bagian panduan menampilkan minimal 5 langkah penggunaan
+- [x] Bagian peringatan keamanan tampil dengan peringatan jaringan publik
+- [x] Di platform Android, peringatan tambahan tentang background process tampil
+- [x] Halaman scroll dengan benar di layar kecil tanpa overflow
