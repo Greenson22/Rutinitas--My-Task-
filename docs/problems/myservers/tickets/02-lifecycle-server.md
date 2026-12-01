@@ -6,11 +6,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] `startServer()` mengembalikan `false` dan mengisi `lastError` ketika password kosong (`.trim()`)
-- [ ] `startServer()` mengembalikan `false` dan mengisi `lastError` ketika port sudah dipakai (exception dari `shelf_io.serve`)
-- [ ] `startServer()` mengembalikan `true`, mengisi `localIp`, dan `isRunning == true` ketika config valid
-- [ ] `startServer()` dipanggil dua kali berturut-turut tanpa `stopServer()` di antara: mengembalikan `true` tanpa membuka server kedua
-- [ ] `stopServer()` menutup `HttpServer` dengan `force: true` dan mengatur `isRunning` ke `false`
-- [ ] `serverUrl` mengembalikan `'http://<localIp>:<port>'` ketika `isRunning == true`, dan string kosong ketika `false`
-- [ ] `notifyListeners()` dipanggil setelah setiap perubahan state (`startServer`, `stopServer`)
-- [ ] Server tidak aktif (`isRunning == false`) saat service pertama kali diinisialisasi, terlepas dari nilai `myserver_enabled` di SharedPreferences
+- [x] `startServer()` mengembalikan `false` dan mengisi `lastError` ketika password kosong (`.trim()`)
+- [x] `startServer()` mengembalikan `false` dan mengisi `lastError` ketika port sudah dipakai (exception dari `shelf_io.serve`)
+- [x] `startServer()` mengembalikan `true`, mengisi `localIp`, dan `isRunning == true` ketika config valid
+- [x] `startServer()` dipanggil dua kali berturut-turut tanpa `stopServer()` di antara: mengembalikan `true` tanpa membuka server kedua
+- [x] `stopServer()` menutup `HttpServer` dengan `force: true` dan mengatur `isRunning` ke `false`
+- [x] `serverUrl` mengembalikan `'http://<localIp>:<port>'` ketika `isRunning == true`, dan string kosong ketika `false`
+- [x] `notifyListeners()` dipanggil setelah setiap perubahan state (`startServer`, `stopServer`)
+- [x] Server tidak aktif (`isRunning == false`) saat service pertama kali diinisialisasi, terlepas dari nilai `myserver_enabled` di SharedPreferences
