@@ -6,11 +6,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] Entri "MyServer" muncul di `SettingsDialog` di bawah header "Jaringan & Akses"
-- [ ] Entri menampilkan ikon `dns_rounded`, judul "MyServer", dan subtitle singkat tentang fungsinya
-- [ ] Mengetuk entri menutup `SettingsDialog` (Navigator.pop) lalu membuka `MyServerScreen` via `Navigator.push`
-- [ ] `MyServerScreen` dibuka dengan `RouteSettings(name: 'MyServer')` agar terdaftar di `AssistiveBallNavigatorObserver`
-- [ ] Saat `MyServerScreen` dibuka, `AssistiveBallService.currentPage` diperbarui ke item dengan id `'myserver_screen'` dan title `'MyServer'`
-- [ ] Route builder bertipe `'myserver'` terdaftar di `AssistiveBallService` sehingga tombol teleport di Bola Bantuan bisa membuka kembali `MyServerScreen`
-- [ ] Men-pin halaman MyServer dari menu Bola Bantuan dan lalu menekan item pin tersebut berhasil membuka kembali `MyServerScreen`
-- [ ] Menutup dan membuka kembali aplikasi: pin MyServer di Bola Bantuan masih ada (persisten via SharedPreferences)
+- [x] Entri "MyServer" muncul di `SettingsDialog` di bawah header "Jaringan & Akses"
+- [x] Entri menampilkan ikon `dns_rounded`, judul "MyServer", dan subtitle singkat tentang fungsinya
+- [x] Mengetuk entri menutup `SettingsDialog` (Navigator.pop) lalu membuka `MyServerScreen` via `Navigator.push`
+- [x] `MyServerScreen` dibuka dengan `RouteSettings(name: 'MyServer')` agar terdaftar di `AssistiveBallNavigatorObserver`
+- [x] Saat `MyServerScreen` dibuka, `AssistiveBallService.currentPage` diperbarui ke item dengan id `'myserver_screen'` dan title `'MyServer'`
+- [x] Route builder bertipe `'myserver'` terdaftar di `AssistiveBallService` sehingga tombol teleport di Bola Bantuan bisa membuka kembali `MyServerScreen`
+- [x] Men-pin halaman MyServer dari menu Bola Bantuan dan lalu menekan item pin tersebut berhasil membuka kembali `MyServerScreen`
+- [x] Menutup dan membuka kembali aplikasi: pin MyServer di Bola Bantuan masih ada (persisten via SharedPreferences)
