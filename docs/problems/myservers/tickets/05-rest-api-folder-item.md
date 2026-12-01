@@ -6,12 +6,12 @@
 
 **Status:** ready-for-agent
 
-- [ ] `GET /api/groups/:id/folders/:fid` yang ada mengembalikan 200 dengan field `folderId`, `folderName`, `subFolders`, `items`
-- [ ] `subFolders` hanya berisi folder yang `parentId == folderId` (satu level di bawah)
-- [ ] `GET /api/groups/:id/folders/:fid` untuk groupId yang tidak ada mengembalikan 404
-- [ ] `GET /api/groups/:id/folders/:fid` untuk folderId yang tidak ada (tapi groupId ada) mengembalikan 404
-- [ ] `GET /api/groups/:id/items/:iid` yang ada mengembalikan 200 dengan field `id`, `title`, `content`, `lastModified`
-- [ ] `GET /api/groups/:id/items/:iid` untuk groupId yang tidak ada mengembalikan 404
-- [ ] `GET /api/groups/:id/items/:iid` untuk itemId yang tidak ada (tapi groupId ada) mengembalikan 404
-- [ ] Request ke endpoint yang tidak cocok dengan pola manapun (misal `/api/unknown`) mengembalikan 404 JSON
-- [ ] Item dengan `isHidden: true` tidak muncul di field `items` pada respons folder
+- [x] `GET /api/groups/:id/folders/:fid` yang ada mengembalikan 200 dengan field `folderId`, `folderName`, `subFolders`, `items`
+- [x] `subFolders` hanya berisi folder yang `parentId == folderId` (satu level di bawah)
+- [x] `GET /api/groups/:id/folders/:fid` untuk groupId yang tidak ada mengembalikan 404
+- [x] `GET /api/groups/:id/folders/:fid` untuk folderId yang tidak ada (tapi groupId ada) mengembalikan 404
+- [x] `GET /api/groups/:id/items/:iid` yang ada mengembalikan 200 dengan field `id`, `title`, `content`, `lastModified`
+- [x] `GET /api/groups/:id/items/:iid` untuk groupId yang tidak ada mengembalikan 404
+- [x] `GET /api/groups/:id/items/:iid` untuk itemId yang tidak ada (tapi groupId ada) mengembalikan 404
+- [x] Request ke endpoint yang tidak cocok dengan pola manapun (misal `/api/unknown`) mengembalikan 404 JSON
+- [x] Item dengan `isHidden: true` tidak muncul di field `items` pada respons folder
