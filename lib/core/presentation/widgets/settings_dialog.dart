@@ -720,41 +720,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         Colors.indigo[700]!,
                       ),
                       _buildCard([
-                        Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Direktori Utama Saat Ini',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12.5,
-                                  color: Colors.black87,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF4F6FA),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: const Color(0xFFE0E5F0),
-                                  ),
-                                ),
-                                child: Text(
-                                  _tempSelection,
-                                  style: const TextStyle(
-                                    color: Colors.blueGrey,
-                                    fontSize: 11.5,
-                                    fontFamily: 'monospace',
-                                  ),
-                                ),
-                              ),
-                              if (!Platform.isAndroid) ...[
-                                const SizedBox(height: 10),
+                        if (!Platform.isAndroid)
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 ElevatedButton.icon(
                                   onPressed: _pickDirectory,
                                   icon: const Icon(Icons.folder_open, size: 18),
