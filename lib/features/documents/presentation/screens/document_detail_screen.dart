@@ -1,6 +1,7 @@
 // lib/features/documents/presentation/screens/document_detail_screen.dart
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/move_progress_dialog.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:open_file/open_file.dart';
@@ -835,10 +836,14 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       result.folderId,
     );
 
-    setState(() => isLoading = true);
-    bool success = filesToMove.isNotEmpty;
-    try {
-      for (final file in filesToMove) {
+    if (!mounted) return;
+    final success = await MoveProgressDialog.run<File>(
+      context: context,
+      items: filesToMove,
+      title: 'Memindahkan Dokumen',
+      unitLabel: 'berkas',
+      itemLabelBuilder: (file) => _fileService.fileName(file),
+      onMoveItem: (file) async {
         final oldRel = _fileService.relativePath(widget.group.id, file);
         final moved = await _fileService.moveFile(
           file: file,
@@ -846,23 +851,18 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           targetRelativePath: targetRelPath,
           autoRenameWithNumber: true,
         );
-        if (moved == null) {
-          success = false;
-        } else {
-          final newRel = _fileService.relativePath(targetGroup.id, moved);
-          await _linkService.updateLinkPath(
-            widget.group.id,
-            oldRel,
-            newRel,
-            _fileService.fileName(moved),
-            newGroupId: targetGroup.id,
-          );
-        }
-      }
-    } catch (e) {
-      debugPrint("Gagal memindahkan berkas: $e");
-      success = false;
-    }
+        if (moved == null) return false;
+        final newRel = _fileService.relativePath(targetGroup.id, moved);
+        await _linkService.updateLinkPath(
+          widget.group.id,
+          oldRel,
+          newRel,
+          _fileService.fileName(moved),
+          newGroupId: targetGroup.id,
+        );
+        return true;
+      },
+    );
 
     await _loadPhysicalFiles();
     if (!mounted) return;
@@ -883,7 +883,6 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         ),
       );
     }
-    if (mounted) setState(() => isLoading = false);
   }
 
   void _deletePhysicalFile(File file) async {

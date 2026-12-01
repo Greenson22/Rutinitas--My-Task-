@@ -24,6 +24,8 @@ Dokumen ini menjadi referensi utama bagi AI agent saat membaca, menambah, atau m
 - **WAJIB** menggunakan `AppPopupMenuButton` / `AppPopupMenuHelper` (`lib/core/presentation/widgets/app_popup_menu.dart`) untuk menu opsi popup (`PopupMenuButton` / `PopupMenuEntry`) agar tampilan ikon, divider, dan tipografi menu seragam di seluruh fitur.
 - **WAJIB** menggunakan `RawJsonEditorDialog` (`lib/core/presentation/widgets/raw_json_editor_dialog.dart`) untuk dialog pengeditan Raw JSON lintas fitur agar pewarnaan sintaks, validasi JSON langsung, dan format otomatis seragam:
   - `RawJsonEditorDialog.show(context, initialJson: ...)` — Mengembalikan `Future<String?>`.
+- **WAJIB** menggunakan `MoveProgressDialog` (`lib/core/presentation/widgets/move_progress_dialog.dart`) untuk menampilkan progres pemindahan banyak item/berkas secara animatif lintas fitur:
+  - `MoveProgressDialog.run<T>(context: ..., items: ..., itemLabelBuilder: ..., onMoveItem: ...)` — Mengembalikan `Future<bool>`.
 
 ## 3. Daftar Widget Core (`lib/core/presentation/widgets/`)
 
@@ -33,6 +35,7 @@ Dokumen ini menjadi referensi utama bagi AI agent saat membaca, menambah, atau m
 | `document_target_picker_dialog.dart` | Dialog penjelajah hierarkis Group → Folder → Berkas My Documents yang reusable. |
 | `confirm_dialog.dart` | Dialog konfirmasi standar yang reusable berbasis `BasePopupDialog`. |
 | `move_target_picker_dialog.dart` | Dialog pemilih tujuan pemindahan yang reusable (mendukung mode 1 tingkat & 2 tingkat). |
+| `move_progress_dialog.dart` | Dialog progres pemindahan banyak item/berkas dengan animasi progress bar dan transisi nama item. |
 | `base_popup_dialog.dart` | Kerangka dasar popup dialog dengan header berwarna dan sudut membulat standar. |
 | `raw_json_editor_dialog.dart` | Dialog editor Raw JSON reusable dengan syntax highlighting berwarna, validasi langsung, dan format otomatis. |
 | `base_detail_list_screen.dart` | Kerangka layar daftar detail (search, multi-select, sort, FAB tambah, dan `headerWidget`). |
