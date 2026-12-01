@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:rutinitasku/core/presentation/widgets/adaptive_banner_ad.dart'; // <--- IMPORT WIDGET ADMOB BARU DARI CORE[cite: 2]
@@ -697,29 +698,18 @@ class _PromptScreenState extends State<PromptScreen> {
       sectionsMap.putIfAbsent(sec, () => []);
     }
     final List<String> availableSections = sectionsMap.keys.toList();
-    showDialog(
+    MoveTargetPickerDialog.showSingleLevel<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Pindahkan Group ke Seksi Lain'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: availableSections.length,
-            itemBuilder: (context, index) {
-              final secName = availableSections[index];
-              return ListTile(
-                title: Text(secName),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  _controller.moveGroupToSection(group, secName, context);
-                  Navigator.pop(context);
-                },
-              );
-            },
-          ),
-        ),
-      ),
+      title: 'Pindahkan Group ke Seksi Lain',
+      subtitleLabel: 'Pilih Seksi Tujuan:',
+      themeColor: Colors.indigo,
+      items: availableSections,
+      itemTitle: (secName) => secName,
+      itemSubtitle: (_) => 'Pindahkan ke seksi ini',
+      itemIcon: Icons.folder_outlined,
+      onSelect: (targetSection) {
+        _controller.moveGroupToSection(group, targetSection, context);
+      },
     );
   }
 

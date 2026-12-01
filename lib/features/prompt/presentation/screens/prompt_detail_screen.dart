@@ -1,6 +1,7 @@
 // lib/features/prompt/presentation/screens/prompt_detail_screen.dart
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import 'package:flutter/services.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
@@ -324,63 +325,36 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
   }
 
   void _showMassMoveDialog(List<PromptItem> selectedItems) {
-    showDialog(
+    final targetGroups = _controller.promptGroups
+        .where(
+          (g) => g.id != _currentGroup.id && !g.id.startsWith("CORRUPTED_"),
+        )
+        .toList();
+
+    MoveTargetPickerDialog.showGrouped<PromptGroup>(
       context: context,
-      builder: (ctx) => BasePopupDialog(
-        title: Text('Pindahkan ${selectedItems.length} Prompt'),
-        themeColor: Colors.indigo,
-        titleColor: Colors.white,
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: _controller.promptGroups.length,
-            itemBuilder: (context, idx) {
-              final targetG = _controller.promptGroups[idx];
-              if (targetG.id == _currentGroup.id ||
-                  targetG.id.startsWith("CORRUPTED_")) {
-                return const SizedBox.shrink();
-              }
-              return ListTile(
-                dense: true,
-                leading: Text(
-                  targetG.icon,
-                  style: const TextStyle(fontSize: 16),
-                ),
-                title: Text(
-                  targetG.title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                subtitle: Text(
-                  targetG.sectionName,
-                  style: const TextStyle(fontSize: 11),
-                ),
-                trailing: const Icon(Icons.chevron_right, color: Colors.indigo),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  _controller.clearSelectedPrompts();
-                  for (var item in selectedItems) {
-                    _controller.toggleSelectPromptItem(item.id);
-                  }
-                  final res = await _controller.moveSelectedPromptItems(
-                    sourceGroup: _currentGroup,
-                    targetGroup: targetG,
-                    context: context,
-                  );
-                  if (res != null && mounted) {
-                    setState(() {
-                      _currentGroup = res;
-                    });
-                  }
-                },
-              );
-            },
-          ),
-        ),
-      ),
+      title: 'Pindahkan ${selectedItems.length} Prompt',
+      themeColor: Colors.indigo,
+      items: targetGroups,
+      sectionOf: (g) => g.sectionName.isEmpty ? 'GENERAL' : g.sectionName,
+      itemTitle: (g) => g.title,
+      itemIconEmoji: (g) => g.icon,
+      onSelect: (targetG) async {
+        _controller.clearSelectedPrompts();
+        for (var item in selectedItems) {
+          _controller.toggleSelectPromptItem(item.id);
+        }
+        final res = await _controller.moveSelectedPromptItems(
+          sourceGroup: _currentGroup,
+          targetGroup: targetG,
+          context: context,
+        );
+        if (res != null && mounted) {
+          setState(() {
+            _currentGroup = res;
+          });
+        }
+      },
     );
   }
 
