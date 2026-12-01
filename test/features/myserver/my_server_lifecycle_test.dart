@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
 
   group('02: Lifecycle Server — Start, Stop & Validasi', () {
     late MyServerService service;
@@ -97,6 +98,28 @@ void main() {
       expect(notifyCount, 2);
 
       service.removeListener(listener);
+    });
+
+    test('stopServer() refuses subsequent HTTP connections on the same port', () async {
+      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = socket.port;
+      await socket.close();
+
+      await service.saveConfig(MyServerConfig(port: port, password: 'secret'));
+      expect(await service.startServer(), true);
+
+      await service.stopServer();
+      expect(service.isRunning, false);
+
+      final client = HttpClient();
+      try {
+        await expectLater(
+          client.getUrl(Uri.parse('http://127.0.0.1:$port/api/groups')),
+          throwsA(isA<SocketException>()),
+        );
+      } finally {
+        client.close(force: true);
+      }
     });
   });
 }

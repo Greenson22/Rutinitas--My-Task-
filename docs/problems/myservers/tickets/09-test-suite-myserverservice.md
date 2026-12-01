@@ -6,17 +6,17 @@
 
 **Status:** ready-for-agent
 
-- [ ] Test dapat dijalankan dengan perintah `flutter test test/features/myserver/` tanpa error setup
-- [ ] `startServer()` dengan password kosong → mengembalikan `false` dan `lastError` tidak null (tidak membuka port nyata)
-- [ ] `startServer()` dengan config valid → mengembalikan `true` dan `isRunning == true`; tearDown memanggil `stopServer()`
-- [ ] Request `GET /api/groups` tanpa password → status 401 dan body JSON berisi key `"error"`
-- [ ] Request `GET /api/groups` dengan password salah → status 401
-- [ ] Request `GET /api/groups` dengan password benar → status 200 dan body JSON memiliki key `"groups"` bertipe array
-- [ ] Request `GET /api/groups/:id` untuk ID yang tidak ada → status 404
-- [ ] Request `GET /api/groups/:id` untuk ID yang ada (dari stub) → status 200 dengan key `"folders"` dan `"items"`
-- [ ] Request `GET /api/groups/:id/items/:iid` untuk item yang ada → status 200 dengan key `"content"`
-- [ ] `stopServer()` → `isRunning == false`; request HTTP berikutnya ke port yang sama gagal connect (ConnectionRefused)
-- [ ] Request ke endpoint tidak dikenal (misal `GET /api/xyz`) → status 404
-- [ ] Grup dengan `isHidden: true` di stub tidak muncul dalam respons `GET /api/groups`
-- [ ] Item dengan `isHidden: true` di stub tidak muncul dalam respons `GET /api/groups/:id`
-- [ ] Setiap test yang menjalankan server menggunakan port berbeda atau menggunakan `addTearDown` untuk memanggil `stopServer()` guna menghindari konflik port antar test
+- [x] Test dapat dijalankan dengan perintah `flutter test test/features/myserver/` tanpa error setup
+- [x] `startServer()` dengan password kosong → mengembalikan `false` dan `lastError` tidak null (tidak membuka port nyata)
+- [x] `startServer()` dengan config valid → mengembalikan `true` dan `isRunning == true`; tearDown memanggil `stopServer()`
+- [x] Request `GET /api/groups` tanpa password → status 401 dan body JSON berisi key `"error"`
+- [x] Request `GET /api/groups` dengan password salah → status 401
+- [x] Request `GET /api/groups` dengan password benar → status 200 dan body JSON memiliki key `"groups"` bertipe array
+- [x] Request `GET /api/groups/:id` untuk ID yang tidak ada → status 404
+- [x] Request `GET /api/groups/:id` untuk ID yang ada (dari stub) → status 200 dengan key `"folders"` dan `"items"`
+- [x] Request `GET /api/groups/:id/items/:iid` untuk item yang ada → status 200 dengan key `"content"`
+- [x] `stopServer()` → `isRunning == false`; request HTTP berikutnya ke port yang sama gagal connect (ConnectionRefused)
+- [x] Request ke endpoint tidak dikenal (misal `GET /api/xyz`) → status 404
+- [x] Grup dengan `isHidden: true` di stub tidak muncul dalam respons `GET /api/groups`
+- [x] Item dengan `isHidden: true` di stub tidak muncul dalam respons `GET /api/groups/:id`
+- [x] Setiap test yang menjalankan server menggunakan port berbeda atau menggunakan `addTearDown` untuk memanggil `stopServer()` guna menghindari konflik port antar test
