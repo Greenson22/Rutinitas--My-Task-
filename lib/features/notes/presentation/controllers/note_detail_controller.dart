@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:rutinitasku/core/utils/atomic_write_helper.dart';
 import 'package:rutinitasku/core/utils/crypto_helper.dart';
@@ -130,40 +131,13 @@ class NoteDetailController {
     required String title,
     required String content,
   }) async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: Row(
-              children: const [
-                Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
-                SizedBox(width: 8),
-                Text('Konfirmasi Hapus'),
-              ],
-            ),
-            content: Text(content),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text(
-                  'Batal',
-                  style: TextStyle(color: Colors.grey),
-                ),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                child: const Text(
-                  'Hapus',
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    return await ConfirmDialog.show(
+      context: context,
+      title: title,
+      message: content,
+      confirmText: 'Hapus',
+      themeColor: Colors.redAccent,
+    );
   }
 
   void addFieldKey({
@@ -518,6 +492,56 @@ class NoteDetailController {
       debugPrint(
         "Gagal mengamankan penyimpanan grup target saat memindahkan notes: $e",
       );
+      rethrow;
+    }
+  }
+
+  Future<void> copyMassiveNotes(
+    List<NoteModel> selectedItems,
+    NoteGroup targetGroup,
+  ) async {
+    if (selectedItems.isEmpty) return;
+
+    final baseTimestamp = DateTime.now().millisecondsSinceEpoch;
+    final copiedNotes = <NoteModel>[];
+    for (int i = 0; i < selectedItems.length; i++) {
+      final json = selectedItems[i].toJson();
+      json['id'] = '${baseTimestamp}_$i';
+      copiedNotes.add(NoteModel.fromJson(json));
+    }
+
+    if (targetGroup.id == currentGroup.id) {
+      currentGroup.notes.addAll(copiedNotes);
+      await saveCurrentGroup();
+      await loadChildFolders();
+      onStateChanged();
+      return;
+    }
+
+    targetGroup.notes.addAll(copiedNotes);
+    try {
+      final baseDir = await _storageService.getBaseDirSetting();
+      final File targetFile = File('$baseDir/notes/${targetGroup.id}.json');
+      bool isEncrypted = await _storageService.isEncryptionEnabled();
+      String? password = await _storageService.getEncryptionPassword();
+
+      String jsonString = _storageService.formatJsonPretty(
+        targetGroup.toJson(),
+      );
+
+      if (isEncrypted && password != null) {
+        jsonString = CryptoHelper.encrypt(jsonString, password);
+      }
+
+      await AtomicWriteHelper.writeSafe(
+        targetFile: targetFile,
+        content: jsonString,
+      );
+
+      await loadChildFolders();
+      onStateChanged();
+    } catch (e) {
+      debugPrint("Gagal menyalin catatan secara masal: $e");
       rethrow;
     }
   }

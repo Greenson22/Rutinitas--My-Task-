@@ -11,6 +11,7 @@ class NoteGroup {
   bool isHidden;
   int orderIndex; // Menyimpan urutan posisi group note
   String? parentId; // ID folder induk jika merupakan sub-folder
+  String sortType;
 
   NoteGroup({
     required this.id,
@@ -23,6 +24,7 @@ class NoteGroup {
     this.isHidden = false,
     this.orderIndex = 0, // Default value urutan
     this.parentId,
+    this.sortType = 'manual',
   });
 
   Map<String, dynamic> toJson() => {
@@ -36,6 +38,7 @@ class NoteGroup {
     'isHidden': isHidden,
     'order_index': orderIndex,
     'parentId': parentId,
+    'sort_type': sortType,
   };
 
   factory NoteGroup.fromJson(Map<String, dynamic> json) {
@@ -56,6 +59,7 @@ class NoteGroup {
       isHidden: json['isHidden'] ?? false,
       orderIndex: json['order_index'] ?? 0,
       parentId: parsedParentId,
+      sortType: json['sort_type'] ?? 'manual',
     );
   }
 }

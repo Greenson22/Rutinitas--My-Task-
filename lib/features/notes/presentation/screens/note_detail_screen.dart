@@ -2,7 +2,9 @@
 
 import 'package:flutter/material.dart';
 import '../../../../core/services/assistive_ball_service.dart';
+import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/adaptive_banner_ad.dart'; // <--- IMPORT WIDGET ADMOB BARU DARI CORE
 import '../../models/note_model.dart';
 import '../controllers/note_detail_controller.dart';
@@ -22,7 +24,6 @@ class NoteDetailScreen extends StatefulWidget {
 class _NoteDetailScreenState extends State<NoteDetailScreen> {
   late NoteDetailController _controller;
   // STATE BARU: Menyimpan jenis pengurutan aktif ('manual', 'az', 'za')
-  String _currentSortType = 'manual';
   bool _isLoadingFolders = true;
 
   @override
@@ -69,56 +70,92 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          existingFolder == null ? 'Buat Sub-Folder' : 'Edit Sub-Folder',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+      builder: (ctx) => BasePopupDialog(
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        title: Row(
           children: [
-            TextField(
-              controller: nameController,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Nama Folder',
-                border: OutlineInputBorder(),
-              ),
+            const Icon(
+              Icons.create_new_folder_outlined,
+              color: Colors.white,
+              size: 22,
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: iconController,
-              decoration: const InputDecoration(
-                labelText: 'Ikon / Emoji',
-                border: OutlineInputBorder(),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                existingFolder == null ? 'Buat Sub-Folder' : 'Edit Sub-Folder',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Folder',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: iconController,
+                decoration: const InputDecoration(
+                  labelText: 'Ikon / Emoji',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () async {
-              final name = nameController.text.trim();
-              if (name.isEmpty) return;
-              final icon = iconController.text.trim().isEmpty
-                  ? '📁'
-                  : iconController.text.trim();
-              Navigator.pop(ctx);
-              if (existingFolder == null) {
-                await _controller.createSubFolder(name: name, icon: icon);
-              } else {
-                await _controller.renameSubFolder(existingFolder, name, icon);
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
-            child: const Text('Simpan', style: TextStyle(color: Colors.white)),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () async {
+                  final name = nameController.text.trim();
+                  if (name.isEmpty) return;
+                  final icon = iconController.text.trim().isEmpty
+                      ? '📁'
+                      : iconController.text.trim();
+                  Navigator.pop(ctx);
+                  if (existingFolder == null) {
+                    await _controller.createSubFolder(name: name, icon: icon);
+                  } else {
+                    await _controller.renameSubFolder(
+                      existingFolder,
+                      name,
+                      icon,
+                    );
+                  }
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -270,9 +307,147 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
   // =========================================================================
   // FITUR BARU: LOGIKA PROSES PENGURUTAN ITEM PROMPT
   // =========================================================================
-  void _handleSort(String sortType) {
+  Future<void> _openManualReorderDialog() async {
+    final reordered = List<NoteModel>.from(_controller.currentGroup.notes);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => BasePopupDialog(
+          themeColor: Colors.indigo,
+          titleColor: Colors.white,
+          title: const Row(
+            children: [
+              Icon(Icons.drag_indicator_rounded, color: Colors.white, size: 22),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Atur Urutan Manual',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Padding(
+            padding: const EdgeInsets.all(12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 360),
+              child: ReorderableListView.builder(
+                shrinkWrap: true,
+                itemCount: reordered.length,
+                onReorder: (oldIndex, newIndex) {
+                  setDialogState(() {
+                    if (newIndex > oldIndex) newIndex -= 1;
+                    final item = reordered.removeAt(oldIndex);
+                    reordered.insert(newIndex, item);
+                  });
+                },
+                itemBuilder: (context, index) {
+                  final note = reordered[index];
+                  return Card(
+                    key: ValueKey(note.id),
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 6),
+                    color: Colors.grey.shade50,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(color: Colors.grey.shade200),
+                    ),
+                    child: ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 13,
+                        backgroundColor: Colors.indigo.withValues(alpha: 0.12),
+                        child: Text(
+                          '${index + 1}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.indigo,
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        note.title.isEmpty ? '(Tanpa Judul)' : note.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.drag_handle_rounded,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Batal'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.indigo,
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text(
+                    'Simpan Urutan',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      setState(() {
+        _controller.currentGroup.notes
+          ..clear()
+          ..addAll(reordered);
+        _controller.currentGroup.sortType = 'manual';
+      });
+      await _controller.saveCurrentGroup();
+    }
+  }
+
+  Future<void> _handleSort(String sortType) async {
+    if (sortType == 'manual') {
+      await _openManualReorderDialog();
+      return;
+    }
+    final sortLabel = sortType == 'az' ? 'Abjad: A ➔ Z' : 'Abjad: Z ➔ A';
+    final confirmed = await ConfirmDialog.show(
+      context: context,
+      title: 'Urutkan Notes?',
+      message:
+          'Urutan catatan pada grup "${_controller.currentGroup.groupName}" akan diubah menjadi "$sortLabel" dan disimpan permanen.',
+      confirmText: 'Urutkan',
+      themeColor: Colors.indigo,
+      icon: Icons.sort_rounded,
+    );
+    if (!confirmed || !mounted) return;
+
     setState(() {
-      _currentSortType = sortType;
+      _controller.currentGroup.sortType = sortType;
       if (sortType == 'az') {
         _controller.currentGroup.notes.sort(
           (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
@@ -281,15 +456,9 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
         _controller.currentGroup.notes.sort(
           (a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()),
         );
-      } else {
-        // Mode Manual: Ditembalikan ke urutan default berdasarkan waktu pembuatan (createdAt)
-        _controller.currentGroup.notes.sort(
-          (a, b) => a.createdAt.compareTo(b.createdAt),
-        );
       }
     });
-    // Simpan susunan urutan baru ke penyimpanan lokal secara persisten
-    _controller.saveCurrentGroup();
+    await _controller.saveCurrentGroup();
   }
 
   String _getFolderPath(NoteGroup group, Map<String, NoteGroup> groupMap) {
@@ -687,7 +856,10 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
     );
   }
 
-  void _showMoveMassiveDialog(List<NoteModel> selectedItems) async {
+  void _showMoveMassiveDialog(
+    List<NoteModel> selectedItems, {
+    bool isCopy = false,
+  }) async {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -704,17 +876,27 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
     );
 
     await _showFolderPickerDialog(
-      title: "Pindahkan ${selectedItems.length} Catatan Terpilih",
+      title: isCopy
+          ? "Salin ${selectedItems.length} Catatan Terpilih"
+          : "Pindahkan ${selectedItems.length} Catatan Terpilih",
       allGroups: allGroups,
-      excludedIds: hasSubFoldersInCurrent ? {} : {_controller.currentGroup.id},
-      cannotSelectTargetId: _controller.currentGroup.id,
+      excludedIds: isCopy
+          ? {}
+          : (hasSubFoldersInCurrent ? {} : {_controller.currentGroup.id}),
+      cannotSelectTargetId: isCopy ? null : _controller.currentGroup.id,
       onSelectTarget: (targetG) async {
-        await _controller.moveMassiveNotes(selectedItems, targetG);
+        if (isCopy) {
+          await _controller.copyMassiveNotes(selectedItems, targetG);
+        } else {
+          await _controller.moveMassiveNotes(selectedItems, targetG);
+        }
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                "${selectedItems.length} catatan berhasil dipindahkan ke \"${targetG.groupName}\"!",
+                isCopy
+                    ? "${selectedItems.length} catatan berhasil disalin ke \"${targetG.groupName}\"!"
+                    : "${selectedItems.length} catatan berhasil dipindahkan ke \"${targetG.groupName}\"!",
               ),
               backgroundColor: Colors.teal,
               behavior: SnackBarBehavior.floating,
@@ -829,85 +1011,38 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
               tooltip: 'Buat Sub-Folder',
               onPressed: () => _showSubFolderDialog(),
             ),
-            PopupMenuButton<String>(
-          icon: const Icon(Icons.sort_rounded, color: Colors.white),
-          tooltip: 'Urutkan Prompt',
-          onSelected: _handleSort,
-          itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-            PopupMenuItem<String>(
-              value: 'manual',
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.tune_rounded,
-                    color: _currentSortType == 'manual'
-                        ? Colors.indigo
-                        : Colors.grey,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Urutan Manual (Waktu)',
-                    style: TextStyle(
-                      fontWeight: _currentSortType == 'manual'
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
+            AppPopupMenuButton<String>(
+              icon: Icons.sort_rounded,
+              iconColor: Colors.white,
+              tooltip: 'Urutkan Notes',
+              onSelected: _handleSort,
+              items: [
+                AppPopupMenuItemData<String>(
+                  value: 'manual',
+                  label: 'Urutan Manual (Atur Posisi)',
+                  icon: Icons.tune_rounded,
+                  color: _controller.currentGroup.sortType == 'manual'
+                      ? Colors.indigo
+                      : Colors.grey,
+                ),
+                AppPopupMenuItemData<String>(
+                  value: 'az',
+                  label: 'Abjad: A ➔ Z',
+                  icon: Icons.sort_by_alpha_rounded,
+                  color: _controller.currentGroup.sortType == 'az'
+                      ? Colors.indigo
+                      : Colors.grey,
+                ),
+                AppPopupMenuItemData<String>(
+                  value: 'za',
+                  label: 'Abjad: Z ➔ A',
+                  icon: Icons.sort_by_alpha_rounded,
+                  color: _controller.currentGroup.sortType == 'za'
+                      ? Colors.indigo
+                      : Colors.grey,
+                ),
+              ],
             ),
-            PopupMenuItem<String>(
-              value: 'az',
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.sort_by_alpha_rounded,
-                    color: _currentSortType == 'az'
-                        ? Colors.indigo
-                        : Colors.grey,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Abjad: A ➔ Z',
-                    style: TextStyle(
-                      fontWeight: _currentSortType == 'az'
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            PopupMenuItem<String>(
-              value: 'za',
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.sort_by_alpha_rounded,
-                    color: _currentSortType == 'za'
-                        ? Colors.indigo
-                        : Colors.grey,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Abjad: Z ➔ A',
-                    style: TextStyle(
-                      fontWeight: _currentSortType == 'za'
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
         ],
         ),
 
@@ -954,31 +1089,21 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
         itemIsFavorite: (note) => false,
         onAddPressed: () => _showNoteDialog(),
         onItemTap: (note) => _showNoteDialog(existingNote: note),
-        itemMenuBuilder: (note) => const [
-          PopupMenuItem(
+        itemMenuBuilder: (note) => AppPopupMenuHelper.buildEntries<String>(const [
+          AppPopupMenuItemData<String>(
             value: 'edit',
-            child: Row(
-              children: [
-                Icon(Icons.edit_note, size: 18, color: Colors.teal),
-                SizedBox(width: 10),
-                Text('Edit', style: TextStyle(fontSize: 13)),
-              ],
-            ),
+            label: 'Edit',
+            icon: Icons.edit_note,
+            color: Colors.teal,
           ),
-          PopupMenuItem(
+          AppPopupMenuItemData<String>(
             value: 'delete',
-            child: Row(
-              children: [
-                Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
-                SizedBox(width: 10),
-                Text(
-                  'Hapus',
-                  style: TextStyle(color: Colors.redAccent, fontSize: 13),
-                ),
-              ],
-            ),
+            label: 'Hapus',
+            icon: Icons.delete_outline,
+            isDestructive: true,
+            showDividerBefore: true,
           ),
-        ],
+        ]),
         onItemMenuSelected: (value, note) async {
           if (value == 'edit') {
             _showNoteDialog(existingNote: note);
@@ -996,6 +1121,9 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
         },
         onDeleteMassive: (selectedItems) async {
           await _controller.deleteMassiveNotes(selectedItems);
+        },
+        onCopyMassive: (selectedItems) {
+          _showMoveMassiveDialog(selectedItems, isCopy: true);
         },
         onMoveMassive: (selectedItems) {
           _showMoveMassiveDialog(selectedItems);

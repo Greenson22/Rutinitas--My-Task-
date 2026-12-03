@@ -4,6 +4,7 @@ import 'dart:convert'; // TAMBAHAN: Diperlukan untuk parsing JSON encoder & deco
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/raw_json_editor_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/markdown_note_view.dart';
 import 'package:rutinitasku/core/widgets/markdown_code_block_builder.dart';
@@ -451,36 +452,81 @@ class _NoteEditDialogState extends State<NoteEditDialog>
   Future<bool> _showExitConfirmationDialog() async {
     final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      builder: (ctx) => BasePopupDialog(
+        themeColor: Colors.amber.shade700,
+        titleColor: Colors.white,
         title: const Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: Colors.amber),
-            SizedBox(width: 8),
-            Text('Perubahan Belum Simpan'),
+            Icon(Icons.warning_amber_rounded, color: Colors.white, size: 22),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Perubahan Belum Simpan',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ),
           ],
         ),
-        content: const Text(
-          'Apakah Anda ingin menyimpan perubahan sebelum menutup?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'cancel'),
-            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'discard'),
+        content: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.amber.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: Colors.amber.withValues(alpha: 0.28),
+                width: 1,
+              ),
+            ),
             child: const Text(
-              'Jangan Simpan',
-              style: TextStyle(color: Colors.red),
+              'Apakah Anda ingin menyimpan perubahan sebelum menutup?',
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.45,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
             ),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, 'save'),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.teal),
-            child: const Text('Simpan', style: TextStyle(color: Colors.white)),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'cancel'),
+                child: const Text(
+                  'Batal',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'discard'),
+                child: const Text(
+                  'Jangan Simpan',
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+              const SizedBox(width: 4),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, 'save'),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.teal),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
 
@@ -593,26 +639,15 @@ class _NoteEditDialogState extends State<NoteEditDialog>
                       } else if (value == 'edit_raw_json') {
                         _showEditRawJsonDialog();
                       } else if (value == 'delete_page') {
-                        final confirm = await showDialog<bool>(
+                        final confirm = await ConfirmDialog.show(
                           context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Hapus Halaman?'),
-                            content: const Text(
+                          title: 'Hapus Halaman?',
+                          message:
                               'Apakah Anda yakin ingin menghapus halaman catatan ini?',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Batal'),
-                              ),
-                              ElevatedButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Hapus'),
-                              ),
-                            ],
-                          ),
+                          confirmText: 'Hapus',
+                          themeColor: Colors.redAccent,
                         );
-                        if (confirm == true) _deleteCurrentNotePage();
+                        if (confirm) _deleteCurrentNotePage();
                       }
                     },
                     items: [

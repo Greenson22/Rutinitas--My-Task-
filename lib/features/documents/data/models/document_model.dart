@@ -109,6 +109,7 @@ class DocumentGroup {
   sectionCategory; // Ini yang bertindak sebagai nama Seksi (seperti sectionName di notes)
   bool isHidden;
   int orderIndex;
+  String sortType;
   List<DocumentSection> allList;
   List<DocumentFolder> folders;
 
@@ -120,6 +121,7 @@ class DocumentGroup {
         'Catatan Utama', // <--- DIUBAH: Berikan default 'Catatan Utama' jika baru dibuat
     this.isHidden = false,
     this.orderIndex = 0,
+    this.sortType = 'manual',
     required this.allList,
     List<DocumentFolder>? folders,
   }) : folders = folders ?? [];
@@ -138,6 +140,7 @@ class DocumentGroup {
           : json['sectionCategory'],
       isHidden: json['isHidden'] ?? false,
       orderIndex: json['order_index'] ?? 0,
+      sortType: json['sort_type'] ?? 'manual',
       allList:
           (json['allList'] as List<dynamic>?)
               ?.map((section) => DocumentSection.fromJson(section))
@@ -161,6 +164,7 @@ class DocumentGroup {
           : sectionCategory, // <--- DIUBAH: Pastikan selalu tersimpan dengan benar
       'isHidden': isHidden,
       'order_index': orderIndex,
+      'sort_type': sortType,
       'allList': allList.map((section) => section.toJson()).toList(),
       'folders': folders.map((folder) => folder.toJson()).toList(),
     };

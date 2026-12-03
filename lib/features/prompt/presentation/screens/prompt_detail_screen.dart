@@ -373,22 +373,58 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
     );
   }
 
-  void _showMassMoveDialog(List<PromptItem> selectedItems) {
-    final targetGroups = _controller.promptGroups
-        .where(
-          (g) => g.id != _currentGroup.id && !g.id.startsWith("CORRUPTED_"),
-        )
-        .toList();
+  void _showMassMoveDialog(
+    List<PromptItem> selectedItems, {
+    bool isCopy = false,
+  }) {
+    final targetGroups = _controller.promptGroups.where((g) {
+      if (g.id.startsWith("CORRUPTED_")) return false;
+      if (!isCopy && g.id == _currentGroup.id) return false;
+      return true;
+    }).toList();
+
+    if (targetGroups.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak ada box tujuan yang tersedia.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
 
     MoveTargetPickerDialog.showGrouped<PromptGroup>(
       context: context,
-      title: 'Pindahkan ${selectedItems.length} Prompt',
-      themeColor: Colors.indigo,
+      title: isCopy
+          ? 'Salin ${selectedItems.length} Prompt'
+          : 'Pindahkan ${selectedItems.length} Prompt',
+      themeColor: isCopy ? Colors.teal : Colors.indigo,
       items: targetGroups,
       sectionOf: (g) => g.sectionName.isEmpty ? 'GENERAL' : g.sectionName,
       itemTitle: (g) => g.title,
       itemIconEmoji: (g) => g.icon,
       onSelect: (targetG) async {
+        if (isCopy) {
+          PromptGroup? updated = _currentGroup;
+          for (var item in selectedItems) {
+            if (!mounted) return;
+            final res = await _controller.moveOrCopyPromptItem(
+              sourceGroup: updated ?? _currentGroup,
+              targetGroup: targetG,
+              item: item,
+              isCopy: true,
+              context: context,
+            );
+            if (res != null) updated = res;
+          }
+          if (updated != null && mounted) {
+            setState(() {
+              _currentGroup = updated!;
+            });
+          }
+          return;
+        }
+
         _controller.clearSelectedPrompts();
         for (var item in selectedItems) {
           _controller.toggleSelectPromptItem(item.id);
@@ -1081,6 +1117,15 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
             },
 
             onDeleteMassive: (selectedItems) async {
+              final confirmed = await ConfirmDialog.show(
+                context: context,
+                title: 'Hapus ${selectedItems.length} Prompt?',
+                message:
+                    'Apakah Anda yakin ingin menghapus ${selectedItems.length} prompt yang dipilih secara permanen?',
+                confirmText: 'Hapus',
+                themeColor: Colors.redAccent,
+              );
+              if (!confirmed || !mounted) return;
               _controller.clearSelectedPrompts();
               for (var item in selectedItems) {
                 _controller.toggleSelectPromptItem(item.id);
@@ -1095,11 +1140,19 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
                 });
               }
             },
+            onCopyMassive: (selectedItems) async {
+              if (_controller.promptGroups.isEmpty) {
+                await _controller.loadAllPrompts(context);
+              }
+              if (!mounted) return;
+              _showMassMoveDialog(selectedItems, isCopy: true);
+            },
             onMoveMassive: (selectedItems) async {
               if (_controller.promptGroups.isEmpty) {
                 await _controller.loadAllPrompts(context);
               }
-              _showMassMoveDialog(selectedItems);
+              if (!mounted) return;
+              _showMassMoveDialog(selectedItems, isCopy: false);
             },
           );
         },

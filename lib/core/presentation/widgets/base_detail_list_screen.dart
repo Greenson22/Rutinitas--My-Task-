@@ -1,5 +1,6 @@
 // lib/core/presentation/widgets/base_detail_list_screen.dart
 import 'package:flutter/material.dart';
+import 'app_popup_menu.dart';
 import 'base_detail_app_bar.dart';
 
 class BaseDetailListScreen<T> extends StatefulWidget {
@@ -27,6 +28,7 @@ class BaseDetailListScreen<T> extends StatefulWidget {
   final Function(T item)? onItemLongPress;
   final Function(List<T> selectedItems)? onDeleteMassive;
   final Function(List<T> selectedItems)? onMoveMassive;
+  final Function(List<T> selectedItems)? onCopyMassive;
 
   // -------------------------------------------------------------------------
   // PENINGKATAN: PARAMETER AKSI MASAL DUKUNGAN EKSPOR DAN BAGIKAN GENERIC
@@ -55,6 +57,7 @@ class BaseDetailListScreen<T> extends StatefulWidget {
     this.onItemLongPress,
     this.onDeleteMassive,
     this.onMoveMassive,
+    this.onCopyMassive,
     this.onExportMassive,
     this.onShareMassive, // Inisialisasi parameter baru ke konstruktor
     this.itemMenuBuilder,
@@ -144,12 +147,16 @@ class _BaseDetailListScreenState<T> extends State<BaseDetailListScreen<T>> {
     Widget? activeAppBarAction = widget.additionalAction;
 
     if (_isSelectMode) {
-      activeAppBarAction = PopupMenuButton<String>(
-        icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+      activeAppBarAction = AppPopupMenuButton<String>(
+        icon: Icons.more_vert_rounded,
+        iconColor: Colors.white,
         tooltip: 'Aksi Masal',
         onSelected: (value) async {
           final selectedCopy = List<T>.from(_selectedItems);
-          if (value == 'move_massive' && widget.onMoveMassive != null) {
+          if (value == 'copy_massive' && widget.onCopyMassive != null) {
+            widget.onCopyMassive!(selectedCopy);
+            _clearSelection();
+          } else if (value == 'move_massive' && widget.onMoveMassive != null) {
             widget.onMoveMassive!(selectedCopy);
             _clearSelection();
           } else if (value == 'export_massive' &&
@@ -166,71 +173,43 @@ class _BaseDetailListScreenState<T> extends State<BaseDetailListScreen<T>> {
             _clearSelection();
           }
         },
-        itemBuilder: (context) => [
-          const PopupMenuItem(
-            enabled: false,
-            child: Text(
-              'Aksi Pilihan Masal',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: Colors.orange,
-              ),
+        items: [
+          if (widget.onCopyMassive != null)
+            const AppPopupMenuItemData<String>(
+              value: 'copy_massive',
+              label: 'Salin Masal',
+              icon: Icons.copy_all_rounded,
+              color: Colors.teal,
             ),
-          ),
           if (widget.onMoveMassive != null)
-            const PopupMenuItem(
+            const AppPopupMenuItemData<String>(
               value: 'move_massive',
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.drive_file_move_outlined,
-                    size: 18,
-                    color: Colors.indigo,
-                  ),
-                  SizedBox(width: 10),
-                  Text('Pindahkan Masal', style: TextStyle(fontSize: 13)),
-                ],
-              ),
+              label: 'Pindahkan Masal',
+              icon: Icons.drive_file_move_outlined,
+              color: Colors.indigo,
             ),
           if (widget.onExportMassive != null)
-            const PopupMenuItem(
+            const AppPopupMenuItemData<String>(
               value: 'export_massive',
-              child: Row(
-                children: [
-                  Icon(Icons.output_rounded, size: 18, color: Colors.amber),
-                  SizedBox(width: 10),
-                  Text('Ekspor Masal', style: TextStyle(fontSize: 13)),
-                ],
-              ),
+              label: 'Ekspor Masal',
+              icon: Icons.output_rounded,
+              color: Colors.amber,
             ),
           if (widget.onShareMassive != null)
-            const PopupMenuItem(
+            const AppPopupMenuItemData<String>(
               value: 'share_massive',
-              child: Row(
-                children: [
-                  Icon(Icons.share_rounded, size: 18, color: Colors.blue),
-                  SizedBox(width: 10),
-                  Text('Bagikan Masal', style: TextStyle(fontSize: 13)),
-                ],
-              ),
+              label: 'Bagikan Masal',
+              icon: Icons.share_rounded,
+              color: Colors.blue,
             ),
-          if (widget.onDeleteMassive != null) ...[
-            const PopupMenuDivider(),
-            const PopupMenuItem(
+          if (widget.onDeleteMassive != null)
+            const AppPopupMenuItemData<String>(
               value: 'delete_massive',
-              child: Row(
-                children: [
-                  Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
-                  SizedBox(width: 10),
-                  Text(
-                    'Hapus Masal',
-                    style: TextStyle(color: Colors.redAccent, fontSize: 13),
-                  ),
-                ],
-              ),
+              label: 'Hapus Masal',
+              icon: Icons.delete_outline,
+              isDestructive: true,
+              showDividerBefore: true,
             ),
-          ],
         ],
       );
     }

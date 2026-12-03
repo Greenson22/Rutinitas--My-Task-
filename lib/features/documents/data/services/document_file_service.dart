@@ -199,6 +199,31 @@ class DocumentFileService {
     return targetFile;
   }
 
+  /// Menyalin berkas ke group (dan subfolder opsional) tujuan.
+  Future<File?> copyFile({
+    required File file,
+    required String targetGroupId,
+    String targetRelativePath = '',
+    bool autoRenameWithNumber = false,
+  }) async {
+    final targetDir = await ensureDirectory(
+      targetGroupId,
+      relativePath: targetRelativePath,
+    );
+    if (!await file.exists()) return null;
+
+    final originalName = _baseName(file.path);
+    File targetFile = File('${targetDir.path}$_separator$originalName');
+    if (await targetFile.exists()) {
+      targetFile = autoRenameWithNumber
+          ? await _firstAvailableKeepBothPath(targetFile)
+          : await _firstAvailableTimestampPath(targetFile);
+    }
+
+    await file.copy(targetFile.path);
+    return targetFile;
+  }
+
   /// Menghapus satu berkas bila ada.
   Future<bool> deleteFile(File file) async {
     if (!await file.exists()) return false;

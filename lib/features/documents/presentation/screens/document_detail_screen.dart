@@ -58,6 +58,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _currentSortType = widget.group.sortType;
     _currentFolderId = widget.initialFolderId;
     _documentsController = DocumentsController();
     _fileService = DocumentFileService(baseDir: widget.baseDir);
@@ -136,9 +137,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     }
   }
 
-  void _handleSort(String sortType) {
+  void _handleSort(String sortType, {bool persist = false}) {
     setState(() {
       _currentSortType = sortType;
+      _currentGroup.sortType = sortType;
       if (sortType == 'az') {
         physicalFiles.sort((a, b) {
           final nameA = a.path.split('/').last.toLowerCase();
@@ -157,6 +159,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         });
       }
     });
+    if (persist) {
+      _documentsController.saveGroupDataToFile(_currentGroup);
+    }
   }
 
   // =========================================================================
@@ -715,12 +720,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
   }
 
-  void _showMoveDocumentsDialog(List<File> filesToMove) async {
+  void _showMoveDocumentsDialog(
+    List<File> filesToMove, {
+    bool isCopy = false,
+  }) async {
     await _documentsController.loadGroupsData();
     final List<DocumentGroup> availableGroups = _documentsController
         .getAvailableTargetGroups(widget.group.id);
 
-    if (availableGroups.isEmpty) {
+    if (!isCopy && availableGroups.isEmpty && _currentGroup.folders.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -769,7 +777,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                 Expanded(
                   child: Text(
                     selectedGroup == null
-                        ? 'Pindahkan ${filesToMove.length} Dokumen'
+                        ? (isCopy
+                              ? 'Salin ${filesToMove.length} Dokumen'
+                              : 'Pindahkan ${filesToMove.length} Dokumen')
                         : '${selectedGroup!.groupName}${currentPath.isEmpty ? '' : ' / $currentPath'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -972,9 +982,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.indigo,
                       ),
-                      child: const Text(
-                        'Pindahkan ke Sini',
-                        style: TextStyle(color: Colors.white),
+                      child: Text(
+                        isCopy ? 'Salin ke Sini' : 'Pindahkan ke Sini',
+                        style: const TextStyle(color: Colors.white),
                       ),
                     ),
                   ],
@@ -997,10 +1007,19 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     final success = await MoveProgressDialog.run<File>(
       context: context,
       items: filesToMove,
-      title: 'Memindahkan Dokumen',
+      title: isCopy ? 'Menyalin Dokumen' : 'Memindahkan Dokumen',
       unitLabel: 'berkas',
       itemLabelBuilder: (file) => _fileService.fileName(file),
       onMoveItem: (file) async {
+        if (isCopy) {
+          final copied = await _fileService.copyFile(
+            file: file,
+            targetGroupId: targetGroup.id,
+            targetRelativePath: targetRelPath,
+            autoRenameWithNumber: true,
+          );
+          return copied != null;
+        }
         final oldRel = _fileService.relativePath(widget.group.id, file);
         final moved = await _fileService.moveFile(
           file: file,
@@ -1027,15 +1046,21 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Berhasil memindahkan dokumen ke "${targetGroup.groupName}${targetRelPath.isEmpty ? '' : '/$targetRelPath'}"',
+            isCopy
+                ? 'Berhasil menyalin dokumen ke "${targetGroup.groupName}${targetRelPath.isEmpty ? '' : '/$targetRelPath'}"'
+                : 'Berhasil memindahkan dokumen ke "${targetGroup.groupName}${targetRelPath.isEmpty ? '' : '/$targetRelPath'}"',
           ),
           backgroundColor: Colors.teal,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gagal memindahkan beberapa berkas.'),
+        SnackBar(
+          content: Text(
+            isCopy
+                ? 'Gagal menyalin beberapa berkas.'
+                : 'Gagal memindahkan beberapa berkas.',
+          ),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -1685,7 +1710,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     icon: Icons.sort_rounded,
                     iconColor: Colors.white,
                     tooltip: 'Urutkan Dokumen',
-                    onSelected: _handleSort,
+                    onSelected: (sortType) =>
+                        _handleSort(sortType, persist: true),
                     items: [
                       AppPopupMenuItemData<String>(
                         value: 'manual',
@@ -1760,6 +1786,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               },
               onDeleteMassive: (selectedItems) async {
                 await _deleteMassiveFiles(selectedItems);
+              },
+              onCopyMassive: (selectedItems) {
+                _showMoveDocumentsDialog(selectedItems, isCopy: true);
               },
               onMoveMassive: (selectedItems) {
                 _showMoveDocumentsDialog(selectedItems);
