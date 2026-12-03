@@ -1,7 +1,11 @@
 // lib/features/documents/presentation/screens/document_detail_screen.dart
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/move_progress_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:open_file/open_file.dart';
@@ -604,85 +608,109 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      builder: (ctx) => BasePopupDialog(
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
         title: const Row(
           children: [
-            Icon(Icons.edit_note_rounded, color: Colors.blueGrey),
-            SizedBox(width: 8),
-            Text('Ubah Nama File'),
+            Icon(Icons.edit_note_rounded, color: Colors.white, size: 22),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Ubah Nama File',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ],
         ),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: renameController,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: 'Nama File Baru',
-              suffixText: extension,
-              border: const OutlineInputBorder(),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: renameController,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'Nama File Baru',
+                suffixText: extension,
+                border: const OutlineInputBorder(),
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Nama file tidak boleh kosong';
+                }
+                if (value.contains(RegExp(r'[\\/:*?"<>|]'))) {
+                  return 'Nama mengandung karakter ilegal';
+                }
+                return null;
+              },
             ),
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Nama file tidak boleh kosong';
-              }
-              if (value.contains(RegExp(r'[\\/:*?"<>|]'))) {
-                return 'Nama mengandung karakter ilegal';
-              }
-              return null;
-            },
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final String newName = renameController.text.trim();
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  final String newName = renameController.text.trim();
 
-              Navigator.pop(ctx);
-              setState(() => isLoading = true);
-              try {
-                final oldRel = _fileService.relativePath(widget.group.id, file);
-                final renamed = await _fileService.renameFile(
-                  groupId: widget.group.id,
-                  file: file,
-                  newFileName: '$newName$extension',
-                  relativePath: _documentsController.folderRelativePath(
-                    _currentGroup,
-                    _currentFolderId,
-                  ),
-                  autoRenameOnConflict: true,
-                );
-                if (renamed != null) {
-                  final newRel = _fileService.relativePath(
-                    widget.group.id,
-                    renamed,
-                  );
-                  await _linkService.updateLinkPath(
-                    widget.group.id,
-                    oldRel,
-                    newRel,
-                    _fileService.fileName(renamed),
-                  );
-                }
-                await _loadPhysicalFiles();
-              } catch (e) {
-                debugPrint("Gagal ganti nama: $e");
-              } finally {
-                setState(() => isLoading = false);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blueGrey[800],
-            ),
-            child: const Text('Simpan', style: TextStyle(color: Colors.white)),
+                  Navigator.pop(ctx);
+                  setState(() => isLoading = true);
+                  try {
+                    final oldRel = _fileService.relativePath(
+                      widget.group.id,
+                      file,
+                    );
+                    final renamed = await _fileService.renameFile(
+                      groupId: widget.group.id,
+                      file: file,
+                      newFileName: '$newName$extension',
+                      relativePath: _documentsController.folderRelativePath(
+                        _currentGroup,
+                        _currentFolderId,
+                      ),
+                      autoRenameOnConflict: true,
+                    );
+                    if (renamed != null) {
+                      final newRel = _fileService.relativePath(
+                        widget.group.id,
+                        renamed,
+                      );
+                      await _linkService.updateLinkPath(
+                        widget.group.id,
+                        oldRel,
+                        newRel,
+                        _fileService.fileName(renamed),
+                      );
+                    }
+                    await _loadPhysicalFiles();
+                  } catch (e) {
+                    debugPrint("Gagal ganti nama: $e");
+                  } finally {
+                    setState(() => isLoading = false);
+                  }
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -727,15 +755,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                   selectedFolderId,
                 );
 
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
+          return BasePopupDialog(
+            themeColor: Colors.indigo,
+            titleColor: Colors.white,
             title: Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.drive_file_move_outlined,
-                  color: Colors.blueGrey[800],
+                  color: Colors.white,
+                  size: 22,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -743,87 +771,216 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     selectedGroup == null
                         ? 'Pindahkan ${filesToMove.length} Dokumen'
                         : '${selectedGroup!.groupName}${currentPath.isEmpty ? '' : ' / $currentPath'}',
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                 ),
               ],
             ),
-            content: SizedBox(
-              width: double.maxFinite,
-              height: 320,
-              child: selectedGroup == null
-                  ? ListView.builder(
-                      itemCount: allGroups.length,
-                      itemBuilder: (context, index) {
-                        final targetGroup = allGroups[index];
-                        return ListTile(
-                          leading: Text(
-                            targetGroup.icon,
-                            style: const TextStyle(fontSize: 24),
+            content: Padding(
+              padding: const EdgeInsets.all(14.0),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 340),
+                child: selectedGroup == null
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Pilih Group Tujuan:',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
                           ),
-                          title: Text(targetGroup.groupName),
-                          subtitle: Text(
-                            'Kategori: ${targetGroup.sectionCategory}',
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => setDialogState(() {
-                            selectedGroup = targetGroup;
-                            selectedFolderId = null;
-                          }),
-                        );
-                      },
-                    )
-                  : Column(
-                      children: [
-                        ListTile(
-                          leading: const Icon(Icons.arrow_back),
-                          title: const Text('Kembali ke Daftar Group'),
-                          onTap: () => setDialogState(() {
-                            selectedGroup = null;
-                            selectedFolderId = null;
-                          }),
-                        ),
-                        const Divider(height: 1),
-                        Expanded(
-                          child: folders.isEmpty
-                              ? const Center(
-                                  child: Text('Tidak ada subfolder di sini.'),
-                                )
-                              : ListView.builder(
-                                  itemCount: folders.length,
-                                  itemBuilder: (context, index) {
-                                    final folder = folders[index];
-                                    return ListTile(
-                                      leading: Text(
-                                        folder.icon,
-                                        style: const TextStyle(fontSize: 22),
+                          const SizedBox(height: 8),
+                          Flexible(
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: allGroups.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 6),
+                              itemBuilder: (context, index) {
+                                final targetGroup = allGroups[index];
+                                return Card(
+                                  elevation: 0,
+                                  margin: EdgeInsets.zero,
+                                  color: Colors.grey.shade50,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    side: BorderSide(
+                                      color: Colors.grey.shade200,
+                                    ),
+                                  ),
+                                  child: ListTile(
+                                    leading: Text(
+                                      targetGroup.icon.isEmpty
+                                          ? '📁'
+                                          : targetGroup.icon,
+                                      style: const TextStyle(fontSize: 22),
+                                    ),
+                                    title: Text(
+                                      targetGroup.groupName,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 14,
                                       ),
-                                      title: Text(folder.name),
-                                      trailing: const Icon(Icons.chevron_right),
-                                      onTap: () => setDialogState(() {
-                                        selectedFolderId = folder.id;
-                                      }),
-                                    );
-                                  },
-                                ),
-                        ),
-                      ],
-                    ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+                                    ),
+                                    subtitle: Text(
+                                      'Kategori: ${targetGroup.sectionCategory}',
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    trailing: const Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: Colors.indigo,
+                                    ),
+                                    onTap: () => setDialogState(() {
+                                      selectedGroup = targetGroup;
+                                      selectedFolderId = null;
+                                    }),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => setDialogState(() {
+                              selectedGroup = null;
+                              selectedFolderId = null;
+                            }),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: 4,
+                                horizontal: 2,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.arrow_back_ios_new_rounded,
+                                    size: 14,
+                                    color: Colors.indigo,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Kembali ke Daftar Group',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: Colors.indigo,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Flexible(
+                            child: folders.isEmpty
+                                ? const Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 24,
+                                      ),
+                                      child: Text(
+                                        'Tidak ada subfolder di sini.',
+                                      ),
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    shrinkWrap: true,
+                                    itemCount: folders.length,
+                                    separatorBuilder: (_, __) =>
+                                        const SizedBox(height: 6),
+                                    itemBuilder: (context, index) {
+                                      final folder = folders[index];
+                                      return Card(
+                                        elevation: 0,
+                                        margin: EdgeInsets.zero,
+                                        color: Colors.grey.shade50,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          side: BorderSide(
+                                            color: Colors.grey.shade200,
+                                          ),
+                                        ),
+                                        child: ListTile(
+                                          leading: Text(
+                                            folder.icon.isEmpty
+                                                ? '📁'
+                                                : folder.icon,
+                                            style: const TextStyle(
+                                              fontSize: 22,
+                                            ),
+                                          ),
+                                          title: Text(
+                                            folder.name,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                          trailing: const Icon(
+                                            Icons.chevron_right_rounded,
+                                            color: Colors.indigo,
+                                          ),
+                                          onTap: () => setDialogState(() {
+                                            selectedFolderId = folder.id;
+                                          }),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ],
+                      ),
               ),
-              if (selectedGroup != null)
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx, (
-                    group: selectedGroup!,
-                    folderId: selectedFolderId,
-                  )),
-                  child: const Text('Pindahkan ke Sini'),
-                ),
-            ],
+            ),
+            footer: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text(
+                      'Batal',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  ),
+                  if (selectedGroup != null) ...[
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(ctx, (
+                        group: selectedGroup!,
+                        folderId: selectedFolderId,
+                      )),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.indigo,
+                      ),
+                      child: const Text(
+                        'Pindahkan ke Sini',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           );
         },
       ),
@@ -928,28 +1085,13 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     required String title,
     required String content,
   }) async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(title),
-            content: Text(content),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                child: const Text(
-                  'Hapus',
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    return await ConfirmDialog.show(
+      context: context,
+      title: title,
+      message: content,
+      confirmText: 'Hapus',
+      themeColor: Colors.redAccent,
+    );
   }
 
   Future<void> _openDocumentFile(File file) async {
@@ -1107,12 +1249,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                         ],
                       ),
                     ),
-                    PopupMenuButton<String>(
-                      icon: Icon(
-                        Icons.more_vert,
-                        color: Colors.grey[600],
-                        size: 20,
-                      ),
+                    AppPopupMenuButton<String>(
+                      icon: Icons.more_vert,
+                      iconColor: Colors.grey[600],
+                      iconSize: 20,
                       onSelected: (action) {
                         if (action == 'rename') {
                           _showRenameFolderDialog(folder);
@@ -1124,19 +1264,31 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                           _confirmDeleteFolder(folder);
                         }
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'rename', child: Text('Ubah Nama')),
-                        PopupMenuItem(value: 'move', child: Text('Pindahkan')),
-                        PopupMenuItem(
-                          value: 'share_zip',
-                          child: Text('Bagikan (ZIP)'),
+                      items: const [
+                        AppPopupMenuItemData<String>(
+                          value: 'rename',
+                          label: 'Ubah Nama',
+                          icon: Icons.edit_outlined,
+                          color: Colors.teal,
                         ),
-                        PopupMenuItem(
+                        AppPopupMenuItemData<String>(
+                          value: 'move',
+                          label: 'Pindahkan',
+                          icon: Icons.drive_file_move_outlined,
+                          color: Colors.indigo,
+                        ),
+                        AppPopupMenuItemData<String>(
+                          value: 'share_zip',
+                          label: 'Bagikan (ZIP)',
+                          icon: Icons.folder_zip_outlined,
+                          color: Colors.blue,
+                        ),
+                        AppPopupMenuItemData<String>(
                           value: 'delete',
-                          child: Text(
-                            'Hapus',
-                            style: TextStyle(color: Colors.red),
-                          ),
+                          label: 'Hapus',
+                          icon: Icons.delete_outline,
+                          isDestructive: true,
+                          showDividerBefore: true,
                         ),
                       ],
                     ),
@@ -1198,52 +1350,89 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     final created = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Folder Baru'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
+        builder: (ctx, setDialogState) => BasePopupDialog(
+          themeColor: Colors.indigo,
+          titleColor: Colors.white,
+          title: const Row(
             children: [
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Folder',
-                  border: OutlineInputBorder(),
-                ),
+              Icon(
+                Icons.create_new_folder_outlined,
+                color: Colors.white,
+                size: 22,
               ),
-              const SizedBox(height: 12),
-              DocumentEmojiPicker(
-                selectedEmoji: selectedIcon,
-                onSelected: (emoji) =>
-                    setDialogState(() => selectedIcon = emoji),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Folder Baru',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal'),
+          content: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama Folder',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DocumentEmojiPicker(
+                  selectedEmoji: selectedIcon,
+                  onSelected: (emoji) =>
+                      setDialogState(() => selectedIcon = emoji),
+                ),
+              ],
             ),
-            ElevatedButton(
-              onPressed: () async {
-                final err = await _documentsController.createFolder(
-                  groupId: _currentGroup.id,
-                  parentId: _currentFolderId,
-                  name: controller.text,
-                  icon: selectedIcon,
-                );
-                if (!ctx.mounted) return;
-                if (err != null) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(content: Text(err)),
-                  );
-                } else {
-                  Navigator.pop(ctx, true);
-                }
-              },
-              child: const Text('Buat'),
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Batal'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () async {
+                    final err = await _documentsController.createFolder(
+                      groupId: _currentGroup.id,
+                      parentId: _currentFolderId,
+                      name: controller.text,
+                      icon: selectedIcon,
+                    );
+                    if (!ctx.mounted) return;
+                    if (err != null) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        SnackBar(content: Text(err)),
+                      );
+                    } else {
+                      Navigator.pop(ctx, true);
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.indigo,
+                  ),
+                  child: const Text(
+                    'Buat',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1258,52 +1447,89 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     final renamed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Ubah Nama & Ikon Folder'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
+        builder: (ctx, setDialogState) => BasePopupDialog(
+          themeColor: Colors.indigo,
+          titleColor: Colors.white,
+          title: const Row(
             children: [
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Folder',
-                  border: OutlineInputBorder(),
-                ),
+              Icon(
+                Icons.drive_file_rename_outline,
+                color: Colors.white,
+                size: 22,
               ),
-              const SizedBox(height: 12),
-              DocumentEmojiPicker(
-                selectedEmoji: selectedIcon,
-                onSelected: (emoji) =>
-                    setDialogState(() => selectedIcon = emoji),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Ubah Nama & Ikon Folder',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal'),
+          content: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama Folder',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DocumentEmojiPicker(
+                  selectedEmoji: selectedIcon,
+                  onSelected: (emoji) =>
+                      setDialogState(() => selectedIcon = emoji),
+                ),
+              ],
             ),
-            ElevatedButton(
-              onPressed: () async {
-                final err = await _documentsController.renameFolder(
-                  groupId: _currentGroup.id,
-                  folderId: folder.id,
-                  newName: controller.text,
-                  newIcon: selectedIcon,
-                );
-                if (!ctx.mounted) return;
-                if (err != null) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(content: Text(err)),
-                  );
-                } else {
-                  Navigator.pop(ctx, true);
-                }
-              },
-              child: const Text('Simpan'),
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Batal'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () async {
+                    final err = await _documentsController.renameFolder(
+                      groupId: _currentGroup.id,
+                      folderId: folder.id,
+                      newName: controller.text,
+                      newIcon: selectedIcon,
+                    );
+                    if (!ctx.mounted) return;
+                    if (err != null) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        SnackBar(content: Text(err)),
+                      );
+                    } else {
+                      Navigator.pop(ctx, true);
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.indigo,
+                  ),
+                  child: const Text(
+                    'Simpan',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1316,88 +1542,56 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     final targets = _currentGroup.folders
         .where((f) => f.id != folder.id)
         .toList();
-    String? selectedParentId = folder.parentId;
-    final moved = await showDialog<bool>(
+    final List<DocumentFolder?> items = [
+      if (folder.parentId != null) null,
+      ...targets.where((f) => f.id != folder.parentId),
+    ];
+
+    await MoveTargetPickerDialog.showSingleLevel<DocumentFolder?>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Pindahkan Folder'),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                RadioListTile<String?>(
-                  value: null,
-                  groupValue: selectedParentId,
-                  title: Text('Root (${_currentGroup.groupName})'),
-                  onChanged: (val) => setDialogState(() => selectedParentId = val),
-                ),
-                for (final target in targets)
-                  RadioListTile<String?>(
-                    value: target.id,
-                    groupValue: selectedParentId,
-                    title: Text('${target.icon} ${target.name}'),
-                    onChanged: (val) =>
-                        setDialogState(() => selectedParentId = val),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final err = await _documentsController.moveFolder(
-                  groupId: _currentGroup.id,
-                  folderId: folder.id,
-                  newParentId: selectedParentId,
-                );
-                if (!ctx.mounted) return;
-                if (err != null) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(content: Text(err)),
-                  );
-                } else {
-                  Navigator.pop(ctx, true);
-                }
-              },
-              child: const Text('Pindahkan'),
-            ),
-          ],
-        ),
-      ),
+      title: 'Pindahkan Folder',
+      subtitleLabel: 'Pindahkan "${folder.name}" ke:',
+      themeColor: Colors.indigo,
+      items: items,
+      itemTitle: (target) => target == null
+          ? 'Root (${_currentGroup.groupName})'
+          : '${target.icon.isNotEmpty ? target.icon : '📁'} ${target.name}',
+      itemSubtitle: (target) {
+        if (target == null) return 'Folder Utama Grup';
+        final rel = _documentsController.folderRelativePath(
+          _currentGroup,
+          target.id,
+        );
+        return rel.isEmpty ? 'Folder Tujuan' : rel;
+      },
+      itemIcon: Icons.folder_rounded,
+      onSelect: (target) async {
+        final messenger = ScaffoldMessenger.of(context);
+        final err = await _documentsController.moveFolder(
+          groupId: _currentGroup.id,
+          folderId: folder.id,
+          newParentId: target?.id,
+        );
+        if (!mounted) return;
+        if (err != null) {
+          messenger.showSnackBar(SnackBar(content: Text(err)));
+        } else {
+          await _loadPhysicalFiles();
+        }
+      },
     );
-    if (moved == true) {
-      await _loadPhysicalFiles();
-    }
   }
 
   Future<void> _confirmDeleteFolder(DocumentFolder folder) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await ConfirmDialog.show(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Folder?'),
-        content: Text(
+      title: 'Hapus Folder?',
+      message:
           'Folder "${folder.name}" beserta seluruh subfolder dan berkas di dalamnya akan dihapus permanen.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+      confirmText: 'Hapus',
+      themeColor: Colors.redAccent,
     );
-    if (confirmed == true) {
+    if (confirmed) {
       await _documentsController.deleteFolder(
         groupId: _currentGroup.id,
         folderId: folder.id,
@@ -1487,94 +1681,36 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     tooltip: 'Folder Baru',
                     onPressed: _showCreateFolderDialog,
                   ),
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.sort_rounded, color: Colors.white),
+                  AppPopupMenuButton<String>(
+                    icon: Icons.sort_rounded,
+                    iconColor: Colors.white,
                     tooltip: 'Urutkan Dokumen',
-                onSelected: _handleSort,
-                itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                  const PopupMenuItem<String>(
-                    enabled: false,
-                    child: Text(
-                      'Urutkan Dokumen',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.indigo,
+                    onSelected: _handleSort,
+                    items: [
+                      AppPopupMenuItemData<String>(
+                        value: 'manual',
+                        label: 'Urutan Manual (Waktu)',
+                        icon: Icons.tune_rounded,
+                        color: _currentSortType == 'manual'
+                            ? Colors.indigo
+                            : Colors.grey,
                       ),
-                    ),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'manual',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.tune_rounded,
-                          color: _currentSortType == 'manual'
-                              ? Colors.blueGrey
-                              : Colors.grey,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Urutan Manual (Waktu)',
-                          style: TextStyle(
-                            fontWeight: _currentSortType == 'manual'
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'az',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.sort_by_alpha_rounded,
-                          color: _currentSortType == 'az'
-                              ? Colors.blueGrey
-                              : Colors.grey,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Abjad: A ➔ Z',
-                          style: TextStyle(
-                            fontWeight: _currentSortType == 'az'
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'za',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.sort_by_alpha_rounded,
-                          color: _currentSortType == 'za'
-                              ? Colors.blueGrey
-                              : Colors.grey,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Abjad: Z ➔ A',
-                          style: TextStyle(
-                            fontWeight: _currentSortType == 'za'
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                      AppPopupMenuItemData<String>(
+                        value: 'az',
+                        label: 'Abjad: A ➔ Z',
+                        icon: Icons.sort_by_alpha_rounded,
+                        color: _currentSortType == 'az'
+                            ? Colors.indigo
+                            : Colors.grey,
+                      ),
+                      AppPopupMenuItemData<String>(
+                        value: 'za',
+                        label: 'Abjad: Z ➔ A',
+                        icon: Icons.sort_by_alpha_rounded,
+                        color: _currentSortType == 'za'
+                            ? Colors.indigo
+                            : Colors.grey,
+                      ),
                     ],
                   ),
                 ],
@@ -1583,59 +1719,34 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               itemIsFavorite: (file) => false,
               onAddPressed: _importFileFromDevice,
               onItemTap: _openDocumentFile,
-              itemMenuBuilder: (file) => [
-                const PopupMenuItem(
-                  value: 'rename',
-                  child: Row(
-                    children: [
-                      Icon(Icons.edit_outlined, size: 18, color: Colors.teal),
-                      SizedBox(width: 10),
-                      Text('Ubah Nama', style: TextStyle(fontSize: 13)),
-                    ],
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: 'move',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.drive_file_move_outlined,
-                        size: 18,
-                        color: Colors.indigo,
-                      ),
-                      SizedBox(width: 10),
-                      Text('Pindahkan Grup', style: TextStyle(fontSize: 13)),
-                    ],
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: 'share',
-                  child: Row(
-                    children: [
-                      Icon(Icons.share_rounded, size: 18, color: Colors.blue),
-                      SizedBox(width: 10),
-                      Text('Bagikan Berkas', style: TextStyle(fontSize: 13)),
-                    ],
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.delete_outline,
-                        size: 18,
-                        color: Colors.redAccent,
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        'Hapus',
-                        style: TextStyle(color: Colors.redAccent, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              itemMenuBuilder: (file) =>
+                  AppPopupMenuHelper.buildEntries<String>(const [
+                    AppPopupMenuItemData<String>(
+                      value: 'rename',
+                      label: 'Ubah Nama',
+                      icon: Icons.edit_outlined,
+                      color: Colors.teal,
+                    ),
+                    AppPopupMenuItemData<String>(
+                      value: 'move',
+                      label: 'Pindahkan Grup',
+                      icon: Icons.drive_file_move_outlined,
+                      color: Colors.indigo,
+                    ),
+                    AppPopupMenuItemData<String>(
+                      value: 'share',
+                      label: 'Bagikan Berkas',
+                      icon: Icons.share_rounded,
+                      color: Colors.blue,
+                    ),
+                    AppPopupMenuItemData<String>(
+                      value: 'delete',
+                      label: 'Hapus',
+                      icon: Icons.delete_outline,
+                      isDestructive: true,
+                      showDividerBefore: true,
+                    ),
+                  ]),
               onItemMenuSelected: (value, file) {
                 if (value == 'rename') {
                   _renamePhysicalFile(file);

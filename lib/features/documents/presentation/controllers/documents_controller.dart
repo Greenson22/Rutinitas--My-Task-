@@ -313,13 +313,53 @@ class DocumentsController extends ChangeNotifier {
   }
 
   Future<void> updateMainSectionName(String oldName, String newName) async {
+    final trimmedNew = newName.trim();
+    if (trimmedNew.isEmpty || trimmedNew == oldName) return;
+
+    bool hasGroupsInSection = false;
     for (var group in allGroupRaw) {
       if (group.sectionCategory == oldName) {
-        group.sectionCategory = newName;
+        group.sectionCategory = trimmedNew;
         await saveGroupDataToFile(group);
+        hasGroupsInSection = true;
       }
     }
-    await loadGroupsData();
+
+    if (collapsedSections.remove(oldName)) {
+      collapsedSections.add(trimmedNew);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'docs_collapsed_sections',
+        jsonEncode(collapsedSections.toList()),
+      );
+    }
+    if (hiddenSections.remove(oldName)) {
+      hiddenSections.add(trimmedNew);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'docs_hidden_sections',
+        jsonEncode(hiddenSections.toList()),
+      );
+    }
+
+    if (hasGroupsInSection) {
+      await loadGroupsData();
+      return;
+    }
+
+    // Handle locally added empty section that doesn't have persisted groups yet
+    if (groupedVisibleGroup.containsKey(oldName)) {
+      final updatedMap = <String, List<DocumentGroup>>{};
+      for (final entry in groupedVisibleGroup.entries) {
+        if (entry.key == oldName) {
+          updatedMap[trimmedNew] = entry.value;
+        } else {
+          updatedMap[entry.key] = entry.value;
+        }
+      }
+      groupedVisibleGroup = updatedMap;
+      notifyListeners();
+    }
   }
 
   Future<void> deleteMainSection(String sectionName) async {
