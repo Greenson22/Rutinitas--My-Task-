@@ -99,6 +99,7 @@ abstract interface class TaskRepository {
     required int targetTotal,
     required bool isActive,
     TodayVisibility todayVisibility = TodayVisibility.auto,
+    String note = '',
   });
 
   /// Mengubah field tugas tanpa mengubah `id`, riwayat, atau hitungan total.
@@ -111,6 +112,7 @@ abstract interface class TaskRepository {
     required int targetTotal,
     required bool isActive,
     TodayVisibility? todayVisibility,
+    String? note,
     int? countToday,
     String? countDate,
     int? totalCount,

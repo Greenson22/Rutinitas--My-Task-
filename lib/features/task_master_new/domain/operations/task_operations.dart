@@ -77,6 +77,7 @@ TaskMasterData addTaskTo(
   required int targetTotal,
   required bool isActive,
   TodayVisibility todayVisibility = TodayVisibility.auto,
+  String note = '',
   required DateTime now,
 }) {
   final error = validateTaskName(name);
@@ -111,6 +112,7 @@ TaskMasterData addTaskTo(
     createdAt: now,
     updatedAt: now,
     todayVisibility: todayVisibility,
+    note: note.trim(),
   );
 
   final categories = [...data.categories];
@@ -132,6 +134,7 @@ TaskMasterData updateTaskIn(
   required int targetTotal,
   required bool isActive,
   TodayVisibility? todayVisibility,
+  String? note,
   int? countToday,
   String? countDate,
   int? totalCount,
@@ -187,6 +190,7 @@ TaskMasterData updateTaskIn(
         history: updatedHistory,
         isActive: isActive,
         todayVisibility: todayVisibility ?? task.todayVisibility,
+        note: note != null ? note.trim() : task.note,
         updatedAt: now,
       );
     },

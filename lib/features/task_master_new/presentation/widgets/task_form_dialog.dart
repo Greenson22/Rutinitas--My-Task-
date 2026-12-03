@@ -30,6 +30,7 @@ class TaskFormDialog extends StatefulWidget {
     required int targetTotal,
     required bool isActive,
     required TodayVisibility todayVisibility,
+    String note,
     int? countToday,
     String? countDate,
     int? totalCount,
@@ -43,6 +44,7 @@ class TaskFormDialog extends StatefulWidget {
 class _TaskFormDialogState extends State<TaskFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
+  late final TextEditingController _noteController;
   late final TextEditingController _targetDailyController;
   late final TextEditingController _targetTotalController;
   late final TextEditingController _countTodayController;
@@ -64,6 +66,7 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
     _isActive = task?.isActive ?? true;
     _todayVisibility = task?.todayVisibility ?? TodayVisibility.auto;
     _nameController = TextEditingController(text: task?.name ?? '');
+    _noteController = TextEditingController(text: task?.note ?? '');
     _targetDailyController = TextEditingController(
       text: '${task?.targetDaily ?? 0}',
     );
@@ -83,6 +86,7 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
   @override
   void dispose() {
     _nameController.dispose();
+    _noteController.dispose();
     _targetDailyController.dispose();
     _targetTotalController.dispose();
     _countTodayController.dispose();
@@ -114,6 +118,17 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
                 ),
                 maxLength: maxTaskNameLength,
                 validator: (value) => widget.onValidateName(value ?? ''),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                key: const Key('taskNoteField'),
+                controller: _noteController,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Catatan (opsional)',
+                  hintText: 'Contoh: Minimal 15 menit setelah subuh',
+                ),
+                maxLines: 2,
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<TaskKind>(
@@ -329,6 +344,7 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
       targetTotal: _parsedTotal,
       isActive: _isActive,
       todayVisibility: _todayVisibility,
+      note: _noteController.text.trim(),
       countToday: countToday,
       countDate: countDate,
       totalCount: totalCount,

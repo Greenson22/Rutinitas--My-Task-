@@ -16,6 +16,7 @@ class Task {
     required this.totalCount,
     required this.createdAt,
     required this.updatedAt,
+    this.note = '',
     this.todayVisibility = TodayVisibility.auto,
     Map<String, DailyProgress> history = const {},
   }) : history = Map.unmodifiable(history);
@@ -38,6 +39,7 @@ class Task {
   final int totalCount;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final String note;
 
   /// Riwayat sparse dengan kunci `YYYY-MM-DD`.
   final Map<String, DailyProgress> history;
@@ -94,6 +96,7 @@ class Task {
     int? totalCount,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? note,
     TodayVisibility? todayVisibility,
     Map<String, DailyProgress>? history,
   }) {
@@ -109,6 +112,7 @@ class Task {
       totalCount: totalCount ?? this.totalCount,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      note: note ?? this.note,
       todayVisibility: todayVisibility ?? this.todayVisibility,
       history: history ?? this.history,
     );
@@ -129,6 +133,7 @@ class Task {
         other.totalCount == totalCount &&
         other.createdAt == createdAt &&
         other.updatedAt == updatedAt &&
+        other.note == note &&
         other.todayVisibility == todayVisibility;
   }
 

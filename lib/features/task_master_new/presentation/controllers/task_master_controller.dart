@@ -395,6 +395,7 @@ class TaskMasterNewController extends ChangeNotifier {
     required int targetTotal,
     required bool isActive,
     TodayVisibility todayVisibility = TodayVisibility.auto,
+    String note = '',
   }) async {
     return _runDataAction(
       () => _repository.addTask(
@@ -418,6 +419,7 @@ class TaskMasterNewController extends ChangeNotifier {
     required int targetTotal,
     required bool isActive,
     TodayVisibility? todayVisibility,
+    String? note,
     int? countToday,
     String? countDate,
     int? totalCount,
@@ -432,6 +434,7 @@ class TaskMasterNewController extends ChangeNotifier {
         targetTotal: targetTotal,
         isActive: isActive,
         todayVisibility: todayVisibility,
+        note: note,
         countToday: countToday,
         countDate: countDate,
         totalCount: totalCount,

@@ -326,6 +326,7 @@ class TaskRepositoryImpl implements TaskRepository {
     required int targetTotal,
     required bool isActive,
     TodayVisibility todayVisibility = TodayVisibility.auto,
+    String note = '',
   }) {
     return _mutateData(
       (data) => addTaskTo(
@@ -353,6 +354,7 @@ class TaskRepositoryImpl implements TaskRepository {
     required int targetTotal,
     required bool isActive,
     TodayVisibility? todayVisibility,
+    String? note,
     int? countToday,
     String? countDate,
     int? totalCount,
@@ -368,6 +370,7 @@ class TaskRepositoryImpl implements TaskRepository {
         targetTotal: targetTotal,
         isActive: isActive,
         todayVisibility: todayVisibility,
+        note: note,
         countToday: countToday,
         countDate: countDate,
         totalCount: totalCount,

@@ -150,6 +150,18 @@ class _TaskTileState extends State<TaskTile> {
                           ),
                           const SizedBox(height: 2),
                           _buildSubtitle(countToday, kindColor),
+                          if (task.note.trim().isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              task.note.trim(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Colors.blueGrey[500],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

@@ -613,6 +613,7 @@ class CategoryDetailScreenState extends State<CategoryDetailScreen> {
               required int targetTotal,
               required bool isActive,
               required todayVisibility,
+              note = '',
               countToday,
               countDate,
               totalCount,
@@ -626,6 +627,7 @@ class CategoryDetailScreenState extends State<CategoryDetailScreen> {
                   targetTotal: targetTotal,
                   isActive: isActive,
                   todayVisibility: todayVisibility,
+                  note: note,
                 );
               }
               return controller.updateTask(
@@ -637,6 +639,7 @@ class CategoryDetailScreenState extends State<CategoryDetailScreen> {
                 targetTotal: targetTotal,
                 isActive: isActive,
                 todayVisibility: todayVisibility,
+                note: note,
                 countToday: countToday,
                 countDate: countDate,
                 totalCount: totalCount,
