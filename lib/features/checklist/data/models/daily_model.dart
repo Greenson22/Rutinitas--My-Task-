@@ -267,6 +267,8 @@ class DailySubject {
 class MonitorItemRef {
   String sourceSubjectName;
   String sourceItemId;
+  String? sourceGroupId;
+  String? sourceGroupName;
   bool isGroupParent;
   String? parentTitle;
   bool isExpanded;
@@ -275,6 +277,8 @@ class MonitorItemRef {
   MonitorItemRef({
     this.sourceSubjectName = '',
     this.sourceItemId = '',
+    this.sourceGroupId,
+    this.sourceGroupName,
     this.isGroupParent = false,
     this.parentTitle,
     this.isExpanded = true,
@@ -285,6 +289,8 @@ class MonitorItemRef {
     return MonitorItemRef(
       sourceSubjectName: json['sourceSubjectName'] ?? '',
       sourceItemId: json['sourceItemId'] ?? '',
+      sourceGroupId: json['sourceGroupId'],
+      sourceGroupName: json['sourceGroupName'],
       isGroupParent: json['isGroupParent'] ?? false,
       parentTitle: json['parentTitle'],
       isExpanded: json['isExpanded'] ?? true,
@@ -298,6 +304,8 @@ class MonitorItemRef {
     return {
       'sourceSubjectName': sourceSubjectName,
       'sourceItemId': sourceItemId,
+      if (sourceGroupId != null) 'sourceGroupId': sourceGroupId,
+      if (sourceGroupName != null) 'sourceGroupName': sourceGroupName,
       if (isGroupParent) 'isGroupParent': true,
       if (parentTitle != null) 'parentTitle': parentTitle,
       if (!isExpanded) 'isExpanded': false,

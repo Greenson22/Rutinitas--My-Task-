@@ -495,7 +495,25 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
   ({DailySubject sourceSubject, SubSubjectItem item})? _resolveMonitorRef(
     MonitorItemRef ref,
   ) {
-    final sourceSubject = widget.allAvailableSubjects.firstWhere(
+    List<DailySubject> searchSubjects = widget.allAvailableSubjects;
+    if (ref.sourceGroupId != null &&
+        ref.sourceGroupId!.isNotEmpty &&
+        widget.allAvailableGroups != null) {
+      final group = widget.allAvailableGroups!.firstWhere(
+        (g) => g.id == ref.sourceGroupId,
+        orElse: () => ChecklistGroup(
+          id: '',
+          groupName: '',
+          icon: '',
+          allList: [],
+        ),
+      );
+      if (group.id.isNotEmpty) {
+        searchSubjects = group.allList.expand((sec) => sec.items).toList();
+      }
+    }
+
+    final sourceSubject = searchSubjects.firstWhere(
       (s) => s.subjectName == ref.sourceSubjectName,
       orElse: () => DailySubject(
         subjectName: '',
@@ -831,7 +849,10 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
             highlightedItem: null,
             isFirst: index == 0,
             isLast: index == total - 1,
-            monitorSourceLabel: 'Bayangan • Dari: ${sourceSubject.subjectName}',
+            monitorSourceLabel: (ref.sourceGroupName != null &&
+                    ref.sourceGroupName!.isNotEmpty)
+                ? 'Bayangan • ${ref.sourceGroupName} > ${sourceSubject.subjectName}'
+                : 'Bayangan • Dari: ${sourceSubject.subjectName}',
             onSelectItem: (_, __) {},
             onMoveOrder: (_, delta) =>
                 _moveMonitorEntryOrder(containerList, index, delta),
@@ -1003,7 +1024,19 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
         )
         .toList();
 
-    if (otherSubjects.isEmpty) {
+    final externalGroups = (widget.allAvailableGroups ?? [])
+        .where(
+          (g) =>
+              !g.allList
+                  .expand((sec) => sec.items)
+                  .any((s) => identical(s, widget.subject)) &&
+              g.allList
+                  .expand((sec) => sec.items)
+                  .any((s) => s.type == 'list' && s.subMateri.isNotEmpty),
+        )
+        .toList();
+
+    if (otherSubjects.isEmpty && externalGroups.isEmpty) {
       showDialog(
         context: context,
         builder: (ctx) => BasePopupDialog(
@@ -1019,10 +1052,15 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
           titleColor: Colors.white,
           content: const Padding(
             padding: EdgeInsets.all(20.0),
-            child: Text('Tidak ada card list lain di grup ini.'),
+            child: Text('Tidak ada card list lain yang tersedia.'),
           ),
         ),
       );
+      return;
+    }
+
+    if (otherSubjects.isEmpty && externalGroups.isNotEmpty) {
+      _showPickExternalGroupDialog(externalGroups, targetList);
       return;
     }
 
@@ -1035,16 +1073,106 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
       itemTitle: (s) => s.subjectName,
       itemSubtitle: (s) => '${s.subMateri.length} item',
       itemIconEmoji: (s) => s.icon,
+      bottomActionBuilder: externalGroups.isEmpty
+          ? null
+          : (dialogCtx) => InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  Navigator.pop(dialogCtx);
+                  _showPickExternalGroupDialog(externalGroups, targetList);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.indigo.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: Colors.indigo.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.folder_shared_outlined,
+                        color: Colors.indigo,
+                        size: 20,
+                      ),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Pilih dari Group Checklist Lain',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            color: Colors.indigo,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right,
+                        color: Colors.indigo,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
       onSelect: (selectedSubject) {
         _showPickMonitorItemFromSubjectDialog(selectedSubject, targetList);
       },
     );
   }
 
-  void _showPickMonitorItemFromSubjectDialog(
-    DailySubject selectedSubject,
+  void _showPickExternalGroupDialog(
+    List<ChecklistGroup> externalGroups,
     List<MonitorItemRef> targetList,
   ) {
+    MoveTargetPickerDialog.showGrouped<ChecklistGroup>(
+      context: context,
+      title: 'Pilih Group Checklist',
+      themeColor: Colors.indigo,
+      items: externalGroups,
+      sectionOf: (g) => g.sectionCategory,
+      itemTitle: (g) => g.groupName,
+      itemSubtitle: (g) =>
+          '${g.allList.expand((sec) => sec.items).where((s) => s.type == 'list' && s.subMateri.isNotEmpty).length} card',
+      itemIconEmoji: (g) => g.icon,
+      sectionLabel: 'Pilih Seksi Group:',
+      sectionCountSuffix: 'Group',
+      onSelect: (selectedGroup) {
+        final groupCards = selectedGroup.allList
+            .expand((sec) => sec.items)
+            .where((s) => s.type == 'list' && s.subMateri.isNotEmpty)
+            .toList();
+        MoveTargetPickerDialog.showGrouped<DailySubject>(
+          context: context,
+          title: 'Pilih Card (${selectedGroup.groupName})',
+          themeColor: Colors.indigo,
+          items: groupCards,
+          sectionOf: (s) => s.section,
+          itemTitle: (s) => s.subjectName,
+          itemSubtitle: (s) => '${s.subMateri.length} item',
+          itemIconEmoji: (s) => s.icon,
+          onSelect: (selectedSubject) {
+            _showPickMonitorItemFromSubjectDialog(
+              selectedSubject,
+              targetList,
+              sourceGroup: selectedGroup,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showPickMonitorItemFromSubjectDialog(
+    DailySubject selectedSubject,
+    List<MonitorItemRef> targetList, {
+    ChecklistGroup? sourceGroup,
+  }) {
     List<({SubSubjectItem item, int depth})> flattenWithDepth(
       List<SubSubjectItem> list, [
       int depth = 0,
@@ -1091,6 +1219,7 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                   final alreadyAdded = targetList.any(
                     (m) =>
                         !m.isGroupParent &&
+                        (m.sourceGroupId ?? '') == (sourceGroup?.id ?? '') &&
                         m.sourceSubjectName == selectedSubject.subjectName &&
                         m.sourceItemId == it.id,
                   );
@@ -1151,7 +1280,10 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                           targetList.removeWhere(
                             (m) =>
                                 !m.isGroupParent &&
-                                m.sourceSubjectName == selectedSubject.subjectName &&
+                                (m.sourceGroupId ?? '') ==
+                                    (sourceGroup?.id ?? '') &&
+                                m.sourceSubjectName ==
+                                    selectedSubject.subjectName &&
                                 m.sourceItemId == it.id,
                           );
                         } else {
@@ -1159,6 +1291,8 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                             MonitorItemRef(
                               sourceSubjectName: selectedSubject.subjectName,
                               sourceItemId: it.id,
+                              sourceGroupId: sourceGroup?.id,
+                              sourceGroupName: sourceGroup?.groupName,
                             ),
                           );
                         }

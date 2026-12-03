@@ -89,6 +89,7 @@ class MoveTargetPickerDialog {
     String Function(T item)? itemIconEmoji,
     String sectionLabel = 'Pilih Seksi:',
     String sectionCountSuffix = 'Grup',
+    Widget Function(BuildContext dialogCtx)? bottomActionBuilder,
     required void Function(T item) onSelect,
   }) {
     final sections = items.map(sectionOf).toSet().toList()..sort();
@@ -226,6 +227,10 @@ class MoveTargetPickerDialog {
                             },
                           ),
                   ),
+                  if (bottomActionBuilder != null) ...[
+                    const Divider(height: 16),
+                    bottomActionBuilder(dialogCtx),
+                  ],
                 ],
               ),
             ),
