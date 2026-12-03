@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:mime/mime.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shelf/shelf.dart';
@@ -15,7 +16,19 @@ import '../../models/my_server_config.dart';
 class MyServerService extends ChangeNotifier {
   static final MyServerService _instance = MyServerService._internal();
   factory MyServerService() => _instance;
-  MyServerService._internal();
+  MyServerService._internal() {
+    if (!kIsWeb && Platform.isAndroid) {
+      _foregroundChannel.setMethodCallHandler((call) async {
+        if (call.method == 'onStopServerFromNotification') {
+          await stopServer();
+          await saveConfig(_config.copyWith(isEnabled: false));
+        }
+      });
+    }
+  }
+
+  static const MethodChannel _foregroundChannel =
+      MethodChannel('com.rikalg22.mytasks/my_server_foreground');
 
   static const String _prefEnabled = 'myserver_enabled';
   static const String _prefPort = 'myserver_port';
@@ -82,6 +95,8 @@ class MyServerService extends ChangeNotifier {
       _server = await shelf_io.serve(handler, InternetAddress.anyIPv4, _config.port);
       _server!.autoCompress = true;
 
+      await _startAndroidForegroundService();
+
       debugPrint('[MyServer] Berjalan di http://$_localIp:${_config.port}');
       notifyListeners();
       return true;
@@ -94,11 +109,34 @@ class MyServerService extends ChangeNotifier {
   }
 
   Future<void> stopServer() async {
+    await _stopAndroidForegroundService();
     if (_server != null) {
       await _server!.close(force: true);
       _server = null;
       debugPrint('[MyServer] Server dihentikan.');
       notifyListeners();
+    }
+  }
+
+  Future<void> _startAndroidForegroundService() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _foregroundChannel.invokeMethod('startForegroundService', {
+        'ip': _localIp,
+        'port': _config.port,
+        'hasPassword': _config.password.trim().isNotEmpty,
+      });
+    } catch (e) {
+      debugPrint('[MyServer] Gagal memulai foreground service: $e');
+    }
+  }
+
+  Future<void> _stopAndroidForegroundService() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _foregroundChannel.invokeMethod('stopForegroundService');
+    } catch (e) {
+      debugPrint('[MyServer] Gagal menghentikan foreground service: $e');
     }
   }
 
