@@ -776,17 +776,195 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         ListenableBuilder(
                           listenable: AssistiveBallService.instance,
                           builder: (context, _) {
-                            final enabled =
-                                AssistiveBallService.instance.isEnabled;
-                            return _buildSwitchTile(
-                              switchKey: const Key('switch_assistive_ball'),
-                              icon: Icons.bolt_rounded,
-                              title: 'Bola Bantuan (Teleport Cepat)',
-                              subtitle:
-                                  'Tampilkan bola mengambang untuk berpindah halaman secara instan.',
-                              value: enabled,
-                              onChanged: (val) =>
-                                  AssistiveBallService.instance.setEnabled(val),
+                            final service = AssistiveBallService.instance;
+                            final enabled = service.isEnabled;
+                            const presetIcons = [
+                              'bolt',
+                              '⚡',
+                              '🚀',
+                              '⭐',
+                              '🧭',
+                              '✨',
+                              '🎯',
+                              '🔮',
+                            ];
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _buildSwitchTile(
+                                  switchKey: const Key('switch_assistive_ball'),
+                                  icon: Icons.bolt_rounded,
+                                  title: 'Bola Bantuan (Teleport Cepat)',
+                                  subtitle:
+                                      'Tampilkan bola mengambang untuk berpindah halaman secara instan.',
+                                  value: enabled,
+                                  onChanged: (val) => service.setEnabled(val),
+                                ),
+                                if (enabled) ...[
+                                  const Divider(height: 1),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      14,
+                                      10,
+                                      14,
+                                      4,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            const Text(
+                                              'Ukuran Bola Bantuan',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            Text(
+                                              '${service.ballSize.round()} px',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.teal[700],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        Slider(
+                                          value: service.ballSize,
+                                          min: 36,
+                                          max: 76,
+                                          divisions: 8,
+                                          activeColor: Colors.teal,
+                                          label:
+                                              '${service.ballSize.round()} px',
+                                          onChanged: (val) =>
+                                              service.setBallSize(val),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            const Text(
+                                              'Ikon / Simbol Bola',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            TextButton.icon(
+                                              onPressed: () async {
+                                                final ctrl =
+                                                    TextEditingController(
+                                                      text:
+                                                          service.ballIcon ==
+                                                              'bolt'
+                                                          ? ''
+                                                          : service.ballIcon,
+                                                    );
+                                                final custom = await showDialog<String>(
+                                                  context: context,
+                                                  builder: (ctx) => AlertDialog(
+                                                    title: const Text(
+                                                      'Simbol Kustom Bola',
+                                                    ),
+                                                    content: TextField(
+                                                      controller: ctrl,
+                                                      autofocus: true,
+                                                      maxLength: 2,
+                                                      decoration: const InputDecoration(
+                                                        labelText:
+                                                            'Masukkan Emoji / Simbol',
+                                                        hintText:
+                                                            'Contoh: 💎, 🌀, ★',
+                                                        border:
+                                                            OutlineInputBorder(),
+                                                      ),
+                                                    ),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.pop(ctx),
+                                                        child: const Text(
+                                                          'Batal',
+                                                        ),
+                                                      ),
+                                                      ElevatedButton(
+                                                        onPressed: () =>
+                                                            Navigator.pop(
+                                                              ctx,
+                                                              ctrl.text.trim(),
+                                                            ),
+                                                        child: const Text(
+                                                          'Simpan',
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                                if (custom != null &&
+                                                    custom.isNotEmpty) {
+                                                  await service.setBallIcon(
+                                                    custom,
+                                                  );
+                                                }
+                                              },
+                                              icon: const Icon(
+                                                Icons.edit_outlined,
+                                                size: 15,
+                                              ),
+                                              label: const Text(
+                                                'Kustom',
+                                                style: TextStyle(fontSize: 12),
+                                              ),
+                                              style: TextButton.styleFrom(
+                                                foregroundColor:
+                                                    Colors.teal[700],
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: [
+                                            for (final icon in presetIcons)
+                                              ChoiceChip(
+                                                selected:
+                                                    service.ballIcon == icon,
+                                                selectedColor: Colors.teal
+                                                    .withValues(alpha: 0.18),
+                                                label: icon == 'bolt'
+                                                    ? const Icon(
+                                                        Icons.bolt_rounded,
+                                                        size: 18,
+                                                        color: Colors.indigo,
+                                                      )
+                                                    : Text(
+                                                        icon,
+                                                        style: const TextStyle(
+                                                          fontSize: 16,
+                                                        ),
+                                                      ),
+                                                onSelected: (_) =>
+                                                    service.setBallIcon(icon),
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 10),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
                             );
                           },
                         ),

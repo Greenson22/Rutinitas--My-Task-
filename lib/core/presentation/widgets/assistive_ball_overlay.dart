@@ -257,7 +257,8 @@ class _AssistiveBallOverlayState extends State<AssistiveBallOverlay> {
         }
 
         final size = MediaQuery.of(context).size;
-        const ballSize = 52.0;
+        final ballSize = service.ballSize;
+        final iconSize = ballSize * 0.5;
         final clampedX = _position.dx.clamp(8.0, (size.width - ballSize - 8).clamp(8.0, double.infinity));
         final clampedY = _position.dy.clamp(40.0, (size.height - ballSize - 24).clamp(40.0, double.infinity));
 
@@ -326,10 +327,27 @@ class _AssistiveBallOverlayState extends State<AssistiveBallOverlay> {
                         width: 2,
                       ),
                     ),
-                    child: Icon(
-                      _isMenuOpen ? Icons.close_rounded : Icons.bolt_rounded,
-                      color: Colors.white,
-                      size: 26,
+                    child: Center(
+                      child: _isMenuOpen
+                          ? Icon(
+                              Icons.close_rounded,
+                              color: Colors.white,
+                              size: iconSize,
+                            )
+                          : (service.ballIcon == 'bolt' ||
+                                service.ballIcon.isEmpty)
+                          ? Icon(
+                              Icons.bolt_rounded,
+                              color: Colors.white,
+                              size: iconSize,
+                            )
+                          : Text(
+                              service.ballIcon,
+                              style: TextStyle(
+                                fontSize: iconSize * 0.92,
+                                height: 1.0,
+                              ),
+                            ),
                     ),
                   ),
                 ),

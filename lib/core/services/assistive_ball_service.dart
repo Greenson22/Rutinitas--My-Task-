@@ -47,9 +47,13 @@ class AssistiveBallService extends ChangeNotifier {
 
   static const String _enabledKey = 'assistive_ball_enabled';
   static const String _pinnedKey = 'assistive_ball_pinned_pages';
+  static const String _ballSizeKey = 'assistive_ball_size';
+  static const String _ballIconKey = 'assistive_ball_icon';
 
   bool _isEnabled = false;
   bool _initialized = false;
+  double _ballSize = 52.0;
+  String _ballIcon = 'bolt';
   List<PinnedPageItem> _pinnedPages = [];
   PinnedPageItem? _currentPage;
 
@@ -58,6 +62,8 @@ class AssistiveBallService extends ChangeNotifier {
   final Map<String, WidgetBuilder> _sessionRouteBuilders = {};
 
   bool get isEnabled => _isEnabled;
+  double get ballSize => _ballSize;
+  String get ballIcon => _ballIcon;
   List<PinnedPageItem> get pinnedPages => List.unmodifiable(_pinnedPages);
   PinnedPageItem? get currentPage => _currentPage;
 
@@ -109,6 +115,8 @@ class AssistiveBallService extends ChangeNotifier {
     _initialized = true;
     final prefs = await SharedPreferences.getInstance();
     _isEnabled = prefs.getBool(_enabledKey) ?? false;
+    _ballSize = (prefs.getDouble(_ballSizeKey) ?? 52.0).clamp(36.0, 76.0);
+    _ballIcon = prefs.getString(_ballIconKey) ?? 'bolt';
 
     final rawPinned = prefs.getString(_pinnedKey);
     if (rawPinned != null && rawPinned.isNotEmpty) {
@@ -130,6 +138,24 @@ class AssistiveBallService extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_enabledKey, value);
+  }
+
+  Future<void> setBallSize(double value) async {
+    final clamped = value.clamp(36.0, 76.0);
+    if (_ballSize == clamped) return;
+    _ballSize = clamped;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_ballSizeKey, clamped);
+  }
+
+  Future<void> setBallIcon(String value) async {
+    final normalized = value.trim().isEmpty ? 'bolt' : value.trim();
+    if (_ballIcon == normalized) return;
+    _ballIcon = normalized;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_ballIconKey, normalized);
   }
 
   bool isPinned(String id) {
