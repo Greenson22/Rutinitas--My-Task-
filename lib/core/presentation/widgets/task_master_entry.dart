@@ -4,7 +4,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../../../features/task_master/presentation/screens/task_master_screen.dart';
 import '../../../features/task_master_new/domain/repositories/journal_gateway.dart';
 import '../../../features/task_master_new/domain/repositories/task_repository.dart';
 import '../../../features/task_master_new/presentation/screens/task_master_screen.dart';
@@ -175,18 +174,10 @@ class _TaskMasterEntryState extends State<TaskMasterEntry> {
       );
     }
 
-    if (_useNewModule!) {
-      return TaskMasterNewScreen(
-        repository: widget.repository,
-        journalGateway: widget.journalGateway,
-        clock: widget.clock,
-      );
-    }
-
-    if (widget.legacyBuilder != null) {
-      return widget.legacyBuilder!(context);
-    }
-
-    return const HomeScreen();
+    return TaskMasterNewScreen(
+      repository: widget.repository,
+      journalGateway: widget.journalGateway,
+      clock: widget.clock,
+    );
   }
 }

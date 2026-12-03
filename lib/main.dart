@@ -9,7 +9,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart'; // 1. Tambahkan impor
 import 'core/presentation/widgets/assistive_ball_overlay.dart';
 import 'core/presentation/widgets/task_master_entry.dart';
 import 'core/services/assistive_ball_service.dart';
-import 'features/task_master/presentation/widgets/password_gate.dart';
+import 'core/presentation/widgets/password_gate.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../../core/utils/crypto_helper.dart';
 import '../../../../core/utils/atomic_write_helper.dart';
-import '../../../task_master/data/models/task_model.dart';
+import '../../../../core/models/task_model.dart';
 import '../../data/models/time_log_model.dart';
 
 class JurnalAktivitasController {
