@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 
 import '../../../../core/presentation/widgets/adaptive_banner_ad.dart';
@@ -368,6 +370,7 @@ class _TaskMasterNewScreenState extends State<TaskMasterNewScreen> {
                       TodayTaskTile(
                         entry: item,
                         todayKey: todayKey,
+                        isFirst: i == 0,
                         isJournalLinked: _controller.isTaskLinkedToJournal(
                           item.task.id,
                         ),
@@ -404,6 +407,7 @@ class _TaskMasterNewScreenState extends State<TaskMasterNewScreen> {
                     TodayTaskTile(
                       entry: todayTasks[i],
                       todayKey: todayKey,
+                      isFirst: i == 0,
                       isJournalLinked: _controller.isTaskLinkedToJournal(
                         todayTasks[i].task.id,
                       ),
@@ -1143,100 +1147,79 @@ class _TodaySectionHeader extends StatelessWidget {
               color: isReorderMode ? Colors.indigo : Colors.blueGrey,
             ),
           ),
-          PopupMenuButton<TodayTaskSortMode>(
+          AppPopupMenuButton<TodayTaskSortMode>(
             key: const Key('todaySortMenuButton'),
             tooltip: 'Urutkan tugas Hari Ini',
-            icon: const Icon(Icons.sort_rounded, size: 20, color: Colors.blueGrey),
+            icon: Icons.sort_rounded,
+            iconColor: Colors.blueGrey,
             onSelected: onSortModeChanged,
-            itemBuilder: (context) => [
-              PopupMenuItem(
+            items: [
+              AppPopupMenuItemData<TodayTaskSortMode>(
                 value: TodayTaskSortMode.defaultOrder,
-                child: Row(
-                  children: [
-                    if (sortMode == TodayTaskSortMode.defaultOrder)
-                      const Icon(Icons.check, size: 18, color: Colors.indigo)
-                    else
-                      const SizedBox(width: 18),
-                    const SizedBox(width: 8),
-                    const Expanded(child: Text('Urutan bawaan (Kategori)')),
-                  ],
-                ),
+                label: 'Urutan bawaan (Kategori)',
+                icon: sortMode == TodayTaskSortMode.defaultOrder
+                    ? Icons.check_circle_rounded
+                    : Icons.list_rounded,
+                color: sortMode == TodayTaskSortMode.defaultOrder
+                    ? Colors.indigo
+                    : Colors.blueGrey,
               ),
-              PopupMenuItem(
+              AppPopupMenuItemData<TodayTaskSortMode>(
                 value: TodayTaskSortMode.incompleteFirst,
-                child: Row(
-                  children: [
-                    if (sortMode == TodayTaskSortMode.incompleteFirst)
-                      const Icon(Icons.check, size: 18, color: Colors.indigo)
-                    else
-                      const SizedBox(width: 18),
-                    const SizedBox(width: 8),
-                    const Expanded(child: Text('Belum tercapai di atas')),
-                  ],
-                ),
+                label: 'Belum tercapai di atas',
+                icon: sortMode == TodayTaskSortMode.incompleteFirst
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: sortMode == TodayTaskSortMode.incompleteFirst
+                    ? Colors.indigo
+                    : Colors.blueGrey,
               ),
-              PopupMenuItem(
+              AppPopupMenuItemData<TodayTaskSortMode>(
                 value: TodayTaskSortMode.completedFirst,
-                child: Row(
-                  children: [
-                    if (sortMode == TodayTaskSortMode.completedFirst)
-                      const Icon(Icons.check, size: 18, color: Colors.indigo)
-                    else
-                      const SizedBox(width: 18),
-                    const SizedBox(width: 8),
-                    const Expanded(child: Text('Target tercapai di atas')),
-                  ],
-                ),
+                label: 'Target tercapai di atas',
+                icon: sortMode == TodayTaskSortMode.completedFirst
+                    ? Icons.check_circle_rounded
+                    : Icons.task_alt_rounded,
+                color: sortMode == TodayTaskSortMode.completedFirst
+                    ? Colors.indigo
+                    : Colors.blueGrey,
               ),
-              PopupMenuItem(
+              AppPopupMenuItemData<TodayTaskSortMode>(
                 value: TodayTaskSortMode.nameAsc,
-                child: Row(
-                  children: [
-                    if (sortMode == TodayTaskSortMode.nameAsc)
-                      const Icon(Icons.check, size: 18, color: Colors.indigo)
-                    else
-                      const SizedBox(width: 18),
-                    const SizedBox(width: 8),
-                    const Expanded(child: Text('Nama tugas (A-Z)')),
-                  ],
-                ),
+                label: 'Nama tugas (A-Z)',
+                icon: sortMode == TodayTaskSortMode.nameAsc
+                    ? Icons.check_circle_rounded
+                    : Icons.sort_by_alpha_rounded,
+                color: sortMode == TodayTaskSortMode.nameAsc
+                    ? Colors.indigo
+                    : Colors.blueGrey,
               ),
-              PopupMenuItem(
+              AppPopupMenuItemData<TodayTaskSortMode>(
                 value: TodayTaskSortMode.nameDesc,
-                child: Row(
-                  children: [
-                    if (sortMode == TodayTaskSortMode.nameDesc)
-                      const Icon(Icons.check, size: 18, color: Colors.indigo)
-                    else
-                      const SizedBox(width: 18),
-                    const SizedBox(width: 8),
-                    const Expanded(child: Text('Nama tugas (Z-A)')),
-                  ],
-                ),
+                label: 'Nama tugas (Z-A)',
+                icon: sortMode == TodayTaskSortMode.nameDesc
+                    ? Icons.check_circle_rounded
+                    : Icons.sort_by_alpha_rounded,
+                color: sortMode == TodayTaskSortMode.nameDesc
+                    ? Colors.indigo
+                    : Colors.blueGrey,
               ),
-              PopupMenuItem(
+              AppPopupMenuItemData<TodayTaskSortMode>(
                 value: TodayTaskSortMode.categoryAsc,
-                child: Row(
-                  children: [
-                    if (sortMode == TodayTaskSortMode.categoryAsc)
-                      const Icon(Icons.check, size: 18, color: Colors.indigo)
-                    else
-                      const SizedBox(width: 18),
-                    const SizedBox(width: 8),
-                    const Expanded(child: Text('Nama kategori (A-Z)')),
-                  ],
-                ),
+                label: 'Nama kategori (A-Z)',
+                icon: sortMode == TodayTaskSortMode.categoryAsc
+                    ? Icons.check_circle_rounded
+                    : Icons.category_outlined,
+                color: sortMode == TodayTaskSortMode.categoryAsc
+                    ? Colors.indigo
+                    : Colors.blueGrey,
               ),
               if (sortMode == TodayTaskSortMode.custom)
-                const PopupMenuItem(
+                const AppPopupMenuItemData<TodayTaskSortMode>(
                   value: TodayTaskSortMode.custom,
-                  child: Row(
-                    children: [
-                      Icon(Icons.check, size: 18, color: Colors.indigo),
-                      SizedBox(width: 8),
-                      Expanded(child: Text('Urutan manual (Kustom)')),
-                    ],
-                  ),
+                  label: 'Urutan manual (Kustom)',
+                  icon: Icons.check_circle_rounded,
+                  color: Colors.indigo,
                 ),
             ],
           ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_kind.dart';
 import '../../domain/entities/today_visibility.dart';
@@ -21,6 +22,7 @@ class TodayTaskTile extends StatefulWidget {
     this.onChangeVisibility,
     this.isJournalLinked = false,
     this.isReorderMode = false,
+    this.isFirst = false,
     this.dragHandle,
     this.onMoveUp,
     this.onMoveDown,
@@ -33,6 +35,7 @@ class TodayTaskTile extends StatefulWidget {
   final void Function(TodayVisibility visibility)? onChangeVisibility;
   final bool isJournalLinked;
   final bool isReorderMode;
+  final bool isFirst;
   final Widget? dragHandle;
   final VoidCallback? onMoveUp;
   final VoidCallback? onMoveDown;
@@ -53,16 +56,18 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
     final targetMet = isTaskTargetMetToday(task, widget.todayKey);
     final kindColor = _iconColor(task.kind, widget.isJournalLinked);
 
-    return GestureDetector(
-      onLongPress: widget.isReorderMode
-          ? null
-          : () => setState(() => _showMenu = !_showMenu),
-      behavior: HitTestBehavior.opaque,
-      child: Container(
+    return Material(
+      color: targetMet ? const Color(0xFFE8F5E9) : Colors.transparent,
+      borderRadius: widget.isFirst
+          ? const BorderRadius.vertical(top: Radius.circular(14))
+          : null,
+      clipBehavior: widget.isFirst ? Clip.antiAlias : Clip.none,
+      child: InkWell(
         key: Key('todayTask_${task.id}'),
-        decoration: BoxDecoration(
-          color: targetMet ? const Color(0xFFE8F5E9) : Colors.transparent,
-        ),
+        onTap: () {},
+        onLongPress: widget.isReorderMode
+            ? null
+            : () => setState(() => _showMenu = !_showMenu),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -79,13 +84,13 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: kindColor.withValues(alpha: 0.12),
+                      color: kindColor,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       _kindIconData(task.kind),
                       size: 18,
-                      color: kindColor,
+                      color: Colors.white,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -108,22 +113,7 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
                       ],
                     ),
                   ),
-                  if (widget.isReorderMode) ...[
-                    IconButton(
-                      key: Key('moveTodayTaskUp_${task.id}'),
-                      tooltip: 'Naikkan ${task.name}',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: widget.onMoveUp,
-                      icon: const Icon(Icons.keyboard_arrow_up_rounded),
-                    ),
-                    IconButton(
-                      key: Key('moveTodayTaskDown_${task.id}'),
-                      tooltip: 'Turunkan ${task.name}',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: widget.onMoveDown,
-                      icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                    ),
-                  ] else ...[
+                  if (!widget.isReorderMode) ...[
                     const SizedBox(width: 8),
                     Semantics(
                       label: 'Tambah hitungan ${task.name}',
@@ -237,9 +227,55 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
   }
 
   Widget _buildMoreMenu(int streak, bool targetMet, Color kindColor) {
+    final menuItems = <AppPopupMenuItemData<String>>[
+      if (widget.onShowHistory != null)
+        const AppPopupMenuItemData<String>(
+          value: 'history',
+          label: 'Riwayat',
+          icon: Icons.history_rounded,
+          color: Colors.blueGrey,
+          showDividerBefore: true,
+        ),
+      if (widget.onChangeVisibility != null) ...[
+        AppPopupMenuItemData<String>(
+          value: 'vis_auto',
+          label: 'Otomatis',
+          icon: task.todayVisibility == TodayVisibility.auto
+              ? Icons.check_circle_rounded
+              : Icons.auto_awesome_rounded,
+          color: task.todayVisibility == TodayVisibility.auto
+              ? Colors.indigo
+              : Colors.blueGrey,
+          showDividerBefore: widget.onShowHistory != null,
+        ),
+        AppPopupMenuItemData<String>(
+          value: 'vis_always',
+          label: 'Selalu',
+          icon: task.todayVisibility == TodayVisibility.always
+              ? Icons.check_circle_rounded
+              : Icons.visibility_rounded,
+          color: task.todayVisibility == TodayVisibility.always
+              ? Colors.indigo
+              : Colors.blueGrey,
+        ),
+        AppPopupMenuItemData<String>(
+          value: 'vis_never',
+          label: 'Sembunyikan',
+          icon: task.todayVisibility == TodayVisibility.never
+              ? Icons.check_circle_rounded
+              : Icons.visibility_off_rounded,
+          color: task.todayVisibility == TodayVisibility.never
+              ? Colors.indigo
+              : Colors.blueGrey,
+        ),
+      ],
+    ];
+
     return PopupMenuButton<String>(
       key: Key('todayTaskMenu_${task.id}'),
       tooltip: 'Opsi ${task.name}',
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      elevation: 6,
       onSelected: (value) {
         if (value == 'history') {
           widget.onShowHistory?.call();
@@ -294,65 +330,8 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
             ],
           ),
         ),
-        if (widget.onShowHistory != null) ...[
-          const PopupMenuDivider(),
-          PopupMenuItem<String>(
-            key: Key('taskHistory_${task.id}'),
-            value: 'history',
-            child: const Row(
-              children: [
-                Icon(Icons.history_rounded, size: 18, color: Colors.blueGrey),
-                SizedBox(width: 8),
-                Text('Riwayat'),
-              ],
-            ),
-          ),
-        ],
-        if (widget.onChangeVisibility != null) ...[
-          const PopupMenuDivider(),
-          PopupMenuItem<String>(
-            key: Key('todayVisibilityOption_auto_${task.id}'),
-            value: 'vis_auto',
-            child: Row(
-              children: [
-                if (task.todayVisibility == TodayVisibility.auto)
-                  const Icon(Icons.check, size: 18, color: Colors.indigo)
-                else
-                  const SizedBox(width: 18),
-                const SizedBox(width: 8),
-                const Text('Otomatis'),
-              ],
-            ),
-          ),
-          PopupMenuItem<String>(
-            key: Key('todayVisibilityOption_always_${task.id}'),
-            value: 'vis_always',
-            child: Row(
-              children: [
-                if (task.todayVisibility == TodayVisibility.always)
-                  const Icon(Icons.check, size: 18, color: Colors.indigo)
-                else
-                  const SizedBox(width: 18),
-                const SizedBox(width: 8),
-                const Text('Selalu'),
-              ],
-            ),
-          ),
-          PopupMenuItem<String>(
-            key: Key('todayVisibilityOption_never_${task.id}'),
-            value: 'vis_never',
-            child: Row(
-              children: [
-                if (task.todayVisibility == TodayVisibility.never)
-                  const Icon(Icons.check, size: 18, color: Colors.indigo)
-                else
-                  const SizedBox(width: 18),
-                const SizedBox(width: 8),
-                const Text('Sembunyikan'),
-              ],
-            ),
-          ),
-        ],
+        if (menuItems.isNotEmpty) const PopupMenuDivider(height: 1),
+        ...AppPopupMenuHelper.buildEntries<String>(menuItems),
       ],
       icon: const Icon(Icons.more_vert, size: 20, color: Colors.blueGrey),
     );
