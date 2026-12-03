@@ -3,6 +3,8 @@
 import 'dart:convert'; // DIperlukan untuk melakukan jsonDecode & jsonEncode
 import 'dart:io';
 import 'package:flutter/material.dart';
+
+import '../../../../core/presentation/widgets/base_popup_dialog.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import 'package:flutter/services.dart';
 import 'package:rutinitasku/core/presentation/widgets/drawer_menu.dart';
@@ -566,8 +568,25 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text('Hubungkan: ${jurnalTask.nama}'),
+            return BasePopupDialog(
+              title: Row(
+                children: [
+                  const Icon(Icons.link_rounded, color: Colors.white, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Hubungkan: ${jurnalTask.nama}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              themeColor: Colors.indigo,
+              titleColor: Colors.white,
               content: SizedBox(
                 width: double.maxFinite,
                 height: MediaQuery.of(context).size.height * 0.5,
@@ -625,12 +644,18 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
                         },
                       ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Selesai'),
+              footer: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Selesai'),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             );
           },
         );
@@ -680,9 +705,26 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Atur Default Tambah Waktu'),
-        content: Form(
+      builder: (context) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.timer_outlined, color: Colors.white, size: 20),
+            SizedBox(width: 10),
+            Text(
+              'Atur Default Tambah Waktu',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          child: Form(
           key: formKey,
           child: TextFormField(
             controller: durationController,
@@ -702,7 +744,12 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
             },
           ),
         ),
-        actions: [
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Batal'),
@@ -730,10 +777,15 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
                 }
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Simpan'),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -796,9 +848,26 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Tambah Aktivitas Hari Ini'),
-        content: Form(
+      builder: (context) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.add_task_rounded, color: Colors.white, size: 20),
+            SizedBox(width: 10),
+            Text(
+              'Tambah Aktivitas Hari Ini',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          child: Form(
           key: formKey,
           child: TextFormField(
             controller: inputController,
@@ -810,7 +879,12 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
                 v!.trim().isEmpty ? 'Nama tidak boleh kosong' : null,
           ),
         ),
-        actions: [
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Batal'),
@@ -825,10 +899,15 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
                 Navigator.pop(context);
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Simpan'),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -912,14 +991,23 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
             final sortedLogs = List<TimeLogEntry>.from(_controller.logs);
             sortedLogs.sort((a, b) => b.tanggal.compareTo(a.tanggal));
 
-            return AlertDialog(
-              title: Row(
-                children: const [
-                  Icon(Icons.history, color: Colors.indigo),
-                  SizedBox(width: 8),
-                  Text('Riwayat Aktivitas'),
+            return BasePopupDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.history, color: Colors.white, size: 20),
+                  SizedBox(width: 10),
+                  Text(
+                    'Riwayat Aktivitas',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
+              themeColor: Colors.indigo,
+              titleColor: Colors.white,
               content: SizedBox(
                 width: double.maxFinite,
                 height: MediaQuery.of(context).size.height * 0.6,
@@ -1002,12 +1090,18 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
                         },
                       ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Tutup'),
+              footer: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Tutup'),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             );
           },
         );
