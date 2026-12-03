@@ -270,25 +270,7 @@ class _DrawerMenuState extends State<DrawerMenu> {
             },
           ),
 
-          // 4. Menu Jurnal Aktivitas
-          _buildMenuTile(
-            icon: Icons.menu_book,
-            title: 'Activity Jurnal',
-            isActive: widget.isJurnalActive,
-            onTap: () {
-              Navigator.pop(context);
-              if (!widget.isJurnalActive) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const JurnalAktivitasScreen(),
-                  ),
-                );
-              }
-            },
-          ),
-
-          // 5. Menu Prompt
+          // 4. Menu Prompt
           _buildMenuTile(
             icon: Icons.psychology_alt,
             title: 'MyPrompt',
@@ -304,7 +286,7 @@ class _DrawerMenuState extends State<DrawerMenu> {
             },
           ),
 
-          // 6. BARU: Menu My Documents (Pindah ke posisi ini)
+          // 5. BARU: Menu My Documents
           _buildMenuTile(
             icon: Icons.description_outlined,
             title: 'My Documents',
@@ -316,6 +298,24 @@ class _DrawerMenuState extends State<DrawerMenu> {
                   context,
                   MaterialPageRoute(
                     builder: (context) => const MyDocumentsScreen(),
+                  ),
+                );
+              }
+            },
+          ),
+
+          // 6. Menu Jurnal Aktivitas (Dipindahkan setelah My Documents)
+          _buildMenuTile(
+            icon: Icons.menu_book,
+            title: 'Activity Jurnal',
+            isActive: widget.isJurnalActive,
+            onTap: () {
+              Navigator.pop(context);
+              if (!widget.isJurnalActive) {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const JurnalAktivitasScreen(),
                   ),
                 );
               }

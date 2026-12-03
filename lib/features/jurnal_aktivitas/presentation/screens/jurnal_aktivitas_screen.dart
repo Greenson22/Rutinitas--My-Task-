@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/widgets/base_popup_dialog.dart';
+import '../../../../core/presentation/widgets/confirm_dialog.dart';
+import '../../../../core/presentation/widgets/raw_json_editor_dialog.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import 'package:flutter/services.dart';
 import 'package:rutinitasku/core/presentation/widgets/drawer_menu.dart';
@@ -230,168 +232,64 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
       displayContent = const JsonEncoder.withIndent('  ').convert(parsed);
     } catch (_) {}
 
-    final TextEditingController jsonController = TextEditingController(
-      text: displayContent,
-    );
-
     if (!mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Edit: ${targetFile.path.split('/').last}'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (decryptionError != null) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: Colors.redAccent.withOpacity(0.3),
-                    ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.warning_amber_rounded,
-                        color: Colors.redAccent,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          decryptionError,
-                          style: const TextStyle(
-                            color: Colors.redAccent,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const Text(
-                'Perhatian: Mengubah isi file secara sembarangan dapat merusak seluruh struktur riwayat log waktu jurnal.',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
-              ),
-              const SizedBox(height: 6),
-              Expanded(
-                child: TextField(
-                  controller: jsonController,
-                  maxLines: null,
-                  expands: true,
-                  textAlignVertical: TextAlignVertical.top,
-                  keyboardType: TextInputType.multiline,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                    hintText: 'Struktur JSON Jurnal...',
-                    contentPadding: EdgeInsets.all(10),
-                  ),
-                ),
-              ),
-            ],
-          ),
+    if (decryptionError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(decryptionError),
+          backgroundColor: Colors.redAccent,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newContent = jsonController.text;
-              // Validasi sintaks JSON sebelum disimpan
-              try {
-                jsonDecode(newContent);
-              } catch (e) {
-                final bool confirm =
-                    await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('JSON Tidak Valid'),
-                        content: Text(
-                          'Terdapat kesalahan format JSON:\n$e\n\nApakah Anda yakin ingin tetap menyimpannya?',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            child: const Text('Batal'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () => Navigator.pop(context, true),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red,
-                            ),
-                            child: const Text('Tetap Simpan'),
-                          ),
-                        ],
-                      ),
-                    ) ??
-                    false;
-                if (!confirm) return;
-              }
+      );
+    }
 
-              try {
-                final parsed = jsonDecode(newContent);
-                if (parsed is Map || parsed is List) {
-                  String finalContent = jsonEncode(parsed);
-                  bool isEncrypted = await storageService.isEncryptionEnabled();
-                  String? password = await storageService
-                      .getEncryptionPassword();
-
-                  if (isEncrypted && password != null && password.isNotEmpty) {
-                    finalContent = CryptoHelper.encrypt(finalContent, password);
-                  }
-
-                  await AtomicWriteHelper.writeSafe(
-                    targetFile: targetFile,
-                    content: finalContent,
-                  );
-                } else {
-                  throw const FormatException();
-                }
-                if (mounted) {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'File ${targetFile.path.split('/').last} berhasil diperbarui!',
-                      ),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                  _triggerLoadData(); // Muat ulang status ke memori RAM harian
-                }
-              } catch (e) {
-                // Fallback ke penyimpanan teks mentah menggunakan ATOMIC WRITE jika syntax error sengaja dilewati
-                await AtomicWriteHelper.writeSafe(
-                  targetFile: targetFile,
-                  content: newContent,
-                );
-                if (mounted) {
-                  Navigator.pop(context);
-                  _triggerLoadData(); // Muat ulang data ke UI secara instan
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
-            child: const Text('Simpan', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+    final String? newContent = await RawJsonEditorDialog.show(
+      context,
+      initialJson: displayContent,
+      title: 'Edit: ${targetFile.path.split('/').last}',
+      themeColor: Colors.indigo,
     );
+
+    if (newContent == null) return;
+
+    try {
+      final parsed = jsonDecode(newContent);
+      if (parsed is Map || parsed is List) {
+        String finalContent = jsonEncode(parsed);
+        bool isEncrypted = await storageService.isEncryptionEnabled();
+        String? password = await storageService.getEncryptionPassword();
+
+        if (isEncrypted && password != null && password.isNotEmpty) {
+          finalContent = CryptoHelper.encrypt(finalContent, password);
+        }
+
+        await AtomicWriteHelper.writeSafe(
+          targetFile: targetFile,
+          content: finalContent,
+        );
+      } else {
+        throw const FormatException();
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'File ${targetFile.path.split('/').last} berhasil diperbarui!',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+        _triggerLoadData(); // Muat ulang status ke memori RAM harian
+      }
+    } catch (e) {
+      await AtomicWriteHelper.writeSafe(
+        targetFile: targetFile,
+        content: newContent,
+      );
+      if (mounted) {
+        _triggerLoadData(); // Muat ulang data ke UI secara instan
+      }
+    }
   }
 
   // --- FITUR BARU: Dialog Input Kata Sandi untuk Dekripsi Manual Berkas Rusak ---
@@ -668,22 +566,53 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
     final int minutesToAdd = _controller.defaultIncrementMinutes;
     final bool? konfirmasi = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Tambah Waktu?'),
-        content: Text(
-          'Apakah Anda yakin ingin menambah durasi "${task.nama}" sebanyak $minutesToAdd menit?',
+      builder: (dialogCtx) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.add_alarm, color: Colors.white, size: 22),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Tambah Waktu?',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            'Apakah Anda yakin ingin menambah durasi "${task.nama}" sebanyak $minutesToAdd menit?',
+            style: const TextStyle(fontSize: 14, height: 1.4),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
-            child: const Text('Ya, Tambah'),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx, false),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(dialogCtx, true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.indigo,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Ya, Tambah'),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
 
@@ -798,46 +727,78 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Ubah Durasi: ${task.nama}'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: timerController,
-            decoration: const InputDecoration(
-              labelText: 'Durasi Waktu (Menit)',
-              border: OutlineInputBorder(),
-              suffixText: 'mnt',
+      builder: (dialogCtx) => BasePopupDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.timer_outlined, color: Colors.white, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Ubah Durasi: ${task.nama}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
             ),
-            keyboardType: TextInputType.number,
-            validator: (v) =>
-                (v == null ||
-                    int.tryParse(v.trim()) == null ||
-                    int.parse(v.trim()) < 0)
-                ? 'Masukkan angka valid'
-                : null,
+          ],
+        ),
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: timerController,
+              decoration: const InputDecoration(
+                labelText: 'Durasi Waktu (Menit)',
+                border: OutlineInputBorder(),
+                suffixText: 'mnt',
+              ),
+              keyboardType: TextInputType.number,
+              validator: (v) =>
+                  (v == null ||
+                      int.tryParse(v.trim()) == null ||
+                      int.parse(v.trim()) < 0)
+                  ? 'Masukkan angka valid'
+                  : null,
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () async {
+                  if (formKey.currentState!.validate()) {
+                    setState(() {
+                      task.durasiMenit = int.parse(timerController.text.trim());
+                    });
+                    await _controller.saveData();
+                    if (onDone != null) onDone();
+                    if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.indigo,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Simpan'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () async {
-              if (formKey.currentState!.validate()) {
-                setState(() {
-                  task.durasiMenit = int.parse(timerController.text.trim());
-                });
-                await _controller.saveData();
-                if (onDone != null) onDone();
-                Navigator.pop(context);
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
-            child: const Text('Simpan'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -919,62 +880,78 @@ class _JurnalAktivitasScreenState extends State<JurnalAktivitasScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah Nama Aktivitas'),
-        content: TextField(
-          controller: editController,
-          decoration: const InputDecoration(
-            labelText: 'Nama Aktivitas Baru',
-            border: OutlineInputBorder(),
+      builder: (dialogCtx) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.edit_note, color: Colors.white, size: 22),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Ubah Nama Aktivitas',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+          ],
+        ),
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: editController,
+            decoration: const InputDecoration(
+              labelText: 'Nama Aktivitas Baru',
+              border: OutlineInputBorder(),
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () async {
+                  final newName = editController.text.trim();
+                  if (newName.isNotEmpty) {
+                    setState(() {
+                      task.nama = newName;
+                    });
+                    await _controller.saveData();
+                    if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.indigo,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Simpan'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () async {
-              final newName = editController.text.trim();
-              if (newName.isNotEmpty) {
-                setState(() {
-                  task.nama = newName;
-                });
-                await _controller.saveData();
-                Navigator.pop(context);
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
-            child: const Text('Simpan'),
-          ),
-        ],
+        ),
       ),
     );
   }
 
   void _hapusAktivitas(TimeLogTask task) async {
-    final bool? konfirmasi = await showDialog<bool>(
+    final bool konfirmasi = await ConfirmDialog.show(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Hapus Aktivitas?'),
-        content: Text(
+      title: 'Hapus Aktivitas?',
+      message:
           'Apakah Anda yakin ingin menghapus "${task.nama}" dari list hari ini?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
     );
 
-    if (konfirmasi == true) {
+    if (konfirmasi) {
       setState(() {
         _controller.removeActivity(task);
       });
