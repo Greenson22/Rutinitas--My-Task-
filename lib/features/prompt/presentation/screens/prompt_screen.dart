@@ -2,6 +2,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import 'package:rutinitasku/core/services/storage_service.dart';
@@ -490,29 +492,52 @@ class _PromptScreenState extends State<PromptScreen> {
     final sectionController = TextEditingController();
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Tambah Seksi Kategori Baru'),
-        content: TextField(
-          controller: sectionController,
-          decoration: const InputDecoration(
-            hintText: 'Nama Seksi Utama (Misal: CODING, COPYWRITING)...',
+      builder: (context) => BasePopupDialog(
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        title: const Text(
+          'Tambah Seksi',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: sectionController,
+            decoration: const InputDecoration(
+              hintText: 'Nama Seksi Utama (Misal: CODING, COPYWRITING)...',
+            ),
           ),
-          ElevatedButton(
-            onPressed: () {
-              if (sectionController.text.trim().isNotEmpty) {
-                _controller.addSection(sectionController.text, context);
-                Navigator.pop(context);
-              }
-            },
-            child: const Text('Simpan'),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () {
+                  if (sectionController.text.trim().isNotEmpty) {
+                    _controller.addSection(sectionController.text, context);
+                    Navigator.pop(context);
+                  }
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -521,60 +546,69 @@ class _PromptScreenState extends State<PromptScreen> {
     final textController = TextEditingController(text: oldName);
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Ubah Nama Seksi "$oldName"'),
-        content: TextField(
-          controller: textController,
-          decoration: const InputDecoration(labelText: 'Nama Seksi Baru'),
+      builder: (context) => BasePopupDialog(
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        title: const Text(
+          'Ubah Nama Seksi',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: textController,
+            decoration: const InputDecoration(labelText: 'Nama Seksi Baru'),
           ),
-          ElevatedButton(
-            onPressed: () {
-              _controller.editSectionName(
-                oldName,
-                textController.text,
-                context,
-              );
-              Navigator.pop(context);
-            },
-            child: const Text('Simpan'),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () {
+                  _controller.editSectionName(
+                    oldName,
+                    textController.text,
+                    context,
+                  );
+                  Navigator.pop(context);
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  void _showDeleteSectionDialog(String sectionName) {
-    showDialog(
+  void _showDeleteSectionDialog(String sectionName) async {
+    final bool confirm = await ConfirmDialog.show(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Hapus Seksi "$sectionName"?'),
-        content: Text(
+      title: 'Hapus Seksi?',
+      message:
           'Tindakan ini akan menghapus seluruh grup prompt yang ada di dalam seksi "$sectionName". Perubahan ini permanen.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () {
-              _controller.deleteSection(sectionName, context);
-              Navigator.pop(context);
-            },
-            child: const Text(
-              'Hapus All',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
+      confirmText: 'Hapus Semua',
+      themeColor: Colors.red,
     );
+
+    if (confirm && mounted) {
+      _controller.deleteSection(sectionName, context);
+    }
   }
 
   void _showAddGroupDialog({String? defaultSection}) {
@@ -587,13 +621,21 @@ class _PromptScreenState extends State<PromptScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => BasePopupDialog(
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
         title: Text(
           isSequentialStep
-              ? 'Langkah 2: Buat Grup di $defaultSection'
-              : 'Tambah Group Prompt',
+              ? 'Langkah 2: Buat Prompt Group Baru di $defaultSection'
+              : 'Buat Prompt Group Baru',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -618,26 +660,36 @@ class _PromptScreenState extends State<PromptScreen> {
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () {
+                  if (titleController.text.trim().isEmpty) return;
+                  _controller.addPromptGroup(
+                    title: titleController.text,
+                    icon: iconController.text,
+                    section: sectionController.text,
+                    context: context,
+                  );
+                  Navigator.pop(context);
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
+                child: Text(
+                  isSequentialStep ? 'Simpan & Selesai' : 'Simpan',
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () {
-              if (titleController.text.trim().isEmpty) return;
-              _controller.addPromptGroup(
-                title: titleController.text,
-                icon: iconController.text,
-                section: sectionController.text,
-                context: context,
-              );
-              Navigator.pop(context);
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
-            child: Text(isSequentialStep ? 'Simpan & Selesai' : 'Simpan'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -647,41 +699,64 @@ class _PromptScreenState extends State<PromptScreen> {
     final iconController = TextEditingController(text: group.icon);
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah Nama & Ikon Group'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleController,
-              decoration: const InputDecoration(labelText: 'Judul Group'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: iconController,
-              decoration: const InputDecoration(labelText: 'Ikon Emoji'),
-            ),
-          ],
+      builder: (context) => BasePopupDialog(
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        title: const Text(
+          'Ubah Prompt Group',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleController,
+                decoration: const InputDecoration(labelText: 'Judul Group'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: iconController,
+                decoration: const InputDecoration(labelText: 'Ikon Emoji'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () {
-              if (titleController.text.trim().isEmpty) return;
-              _controller.editGroup(
-                group,
-                titleController.text,
-                iconController.text,
-                context,
-              );
-              Navigator.pop(context);
-            },
-            child: const Text('Simpan'),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () {
+                  if (titleController.text.trim().isEmpty) return;
+                  _controller.editGroup(
+                    group,
+                    titleController.text,
+                    iconController.text,
+                    context,
+                  );
+                  Navigator.pop(context);
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -713,37 +788,21 @@ class _PromptScreenState extends State<PromptScreen> {
     );
   }
 
-  void _showDeleteGroupItemDialog(PromptGroup group) {
+  void _showDeleteGroupItemDialog(PromptGroup group) async {
     final bool isCorrupted = group.id.startsWith("CORRUPTED_");
-    showDialog(
+    final bool confirm = await ConfirmDialog.show(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          isCorrupted
-              ? 'Hapus Berkas Rusak "${group.title}"?'
-              : 'Hapus Group "${group.title}"?',
-        ),
-        content: Text(
-          isCorrupted
-              ? 'Apakah Anda yakin ingin menghapus file biner yang rusak ini secara permanen dari penyimpanan lokal?'
-              : 'Tindakan ini akan menghapus group ini secara permanen.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () {
-              _controller.deleteGroupItem(group, context);
-              Navigator.pop(context);
-            },
-            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+      title: isCorrupted ? 'Hapus Berkas Rusak?' : 'Hapus Prompt Group?',
+      message: isCorrupted
+          ? 'Apakah Anda yakin ingin menghapus file biner yang rusak "${group.title}" secara permanen dari penyimpanan lokal?'
+          : 'Tindakan ini akan menghapus group "${group.title}" secara permanen.',
+      confirmText: 'Hapus',
+      themeColor: Colors.red,
     );
+
+    if (confirm && mounted) {
+      _controller.deleteGroupItem(group, context);
+    }
   }
 
   @override
