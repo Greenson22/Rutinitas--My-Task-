@@ -398,15 +398,19 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
 
   final Map<SubSubjectItem, int> _sessionFilledProgressValues = {};
 
+  @override
+  Map<SubSubjectItem, int> get sessionFilledProgressValues =>
+      _sessionFilledProgressValues;
+
   void showUpdateProgressValueDialogView(SubSubjectItem item) {
     showDialog(
       context: context,
       builder: (context) => UpdateProgressValueDialog(
         item: item,
         onConfirm: (targetItem, value, isCountdown) {
-          if (!isCountdown &&
-              targetItem.itemType == 'progress' &&
-              value > 0) {
+          if (value > 0 &&
+              (targetItem.itemType == 'progress' ||
+                  targetItem.itemType == 'countdown')) {
             setState(() {
               _sessionFilledProgressValues[targetItem] =
                   (_sessionFilledProgressValues[targetItem] ?? 0) + value;
@@ -835,9 +839,40 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
             onLongPressToggle: () => setState(() => isEditMode = !isEditMode),
             onCheckStatusChanged: (target, val) {
               setState(() {
-                target.progress = (val == true) ? 'selesai' : 'belum';
-                target.finishedDate =
-                    (val == true) ? DateTime.now().toIso8601String() : null;
+                if ((target.itemType == 'countdown' ||
+                        target.itemType == 'progress') &&
+                    target.stepOnCheckboxTap &&
+                    val == true) {
+                  final step =
+                      target.checkboxStepValue > 0 ? target.checkboxStepValue : 1;
+                  if (target.itemType == 'countdown') {
+                    final oldVal = target.currentValue;
+                    target.currentValue =
+                        (target.currentValue - step).clamp(0, target.currentValue);
+                    final diff = oldVal - target.currentValue;
+                    if (diff > 0) {
+                      _sessionFilledProgressValues[target] =
+                          (_sessionFilledProgressValues[target] ?? 0) + diff;
+                    }
+                    if (target.currentValue <= 0) {
+                      target.progress = 'selesai';
+                      target.finishedDate = DateTime.now().toIso8601String();
+                    }
+                  } else {
+                    target.currentValue += step;
+                    _sessionFilledProgressValues[target] =
+                        (_sessionFilledProgressValues[target] ?? 0) + step;
+                    if (target.targetValue > 0 &&
+                        target.currentValue >= target.targetValue) {
+                      target.progress = 'selesai';
+                      target.finishedDate = DateTime.now().toIso8601String();
+                    }
+                  }
+                } else {
+                  target.progress = (val == true) ? 'selesai' : 'belum';
+                  target.finishedDate =
+                      (val == true) ? DateTime.now().toIso8601String() : null;
+                }
               });
               widget.onDataChanged();
             },

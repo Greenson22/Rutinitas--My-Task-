@@ -22,6 +22,7 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
   final List<List<SubSubjectItem>> redoStack = [];
 
   SubSubjectItem? highlightedItem;
+  Map<SubSubjectItem, int> get sessionFilledProgressValues;
   bool isNoteModified = false;
   bool isMarkdownEnabled = false;
   bool isNoteViewMode = true;
@@ -370,9 +371,22 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
         if (item.isDisabled) return;
         if (item.itemType == 'progress') {
           if (isDone) {
-            item.currentValue = item.targetValue;
-            item.progress = 'selesai';
-            item.finishedDate = todayStr;
+            if (item.stepOnCheckboxTap) {
+              final step =
+                  item.checkboxStepValue > 0 ? item.checkboxStepValue : 1;
+              item.currentValue += step;
+              sessionFilledProgressValues[item] =
+                  (sessionFilledProgressValues[item] ?? 0) + step;
+              if (item.targetValue > 0 &&
+                  item.currentValue >= item.targetValue) {
+                item.progress = 'selesai';
+                item.finishedDate = todayStr;
+              }
+            } else {
+              item.currentValue = item.targetValue;
+              item.progress = 'selesai';
+              item.finishedDate = todayStr;
+            }
           } else {
             item.currentValue = 0;
             item.progress = 'belum';
@@ -380,9 +394,26 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
           }
         } else if (item.itemType == 'countdown') {
           if (isDone) {
-            item.currentValue = 0;
-            item.progress = 'selesai';
-            item.finishedDate = todayStr;
+            if (item.stepOnCheckboxTap) {
+              final step =
+                  item.checkboxStepValue > 0 ? item.checkboxStepValue : 1;
+              final oldVal = item.currentValue;
+              item.currentValue =
+                  (item.currentValue - step).clamp(0, item.currentValue);
+              final diff = oldVal - item.currentValue;
+              if (diff > 0) {
+                sessionFilledProgressValues[item] =
+                    (sessionFilledProgressValues[item] ?? 0) + diff;
+              }
+              if (item.currentValue <= 0) {
+                item.progress = 'selesai';
+                item.finishedDate = todayStr;
+              }
+            } else {
+              item.currentValue = 0;
+              item.progress = 'selesai';
+              item.finishedDate = todayStr;
+            }
           } else {
             item.currentValue = item.targetValue;
             item.progress = 'belum';
@@ -426,9 +457,22 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
         if (item.isDisabled) return;
         if (item.itemType == 'progress') {
           if (isDone) {
-            item.currentValue = item.targetValue;
-            item.progress = 'selesai';
-            item.finishedDate = todayStr;
+            if (item.stepOnCheckboxTap) {
+              final step =
+                  item.checkboxStepValue > 0 ? item.checkboxStepValue : 1;
+              item.currentValue += step;
+              sessionFilledProgressValues[item] =
+                  (sessionFilledProgressValues[item] ?? 0) + step;
+              if (item.targetValue > 0 &&
+                  item.currentValue >= item.targetValue) {
+                item.progress = 'selesai';
+                item.finishedDate = todayStr;
+              }
+            } else {
+              item.currentValue = item.targetValue;
+              item.progress = 'selesai';
+              item.finishedDate = todayStr;
+            }
           } else {
             item.currentValue = 0;
             item.progress = 'belum';
@@ -436,9 +480,26 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
           }
         } else if (item.itemType == 'countdown') {
           if (isDone) {
-            item.currentValue = 0;
-            item.progress = 'selesai';
-            item.finishedDate = todayStr;
+            if (item.stepOnCheckboxTap) {
+              final step =
+                  item.checkboxStepValue > 0 ? item.checkboxStepValue : 1;
+              final oldVal = item.currentValue;
+              item.currentValue =
+                  (item.currentValue - step).clamp(0, item.currentValue);
+              final diff = oldVal - item.currentValue;
+              if (diff > 0) {
+                sessionFilledProgressValues[item] =
+                    (sessionFilledProgressValues[item] ?? 0) + diff;
+              }
+              if (item.currentValue <= 0) {
+                item.progress = 'selesai';
+                item.finishedDate = todayStr;
+              }
+            } else {
+              item.currentValue = 0;
+              item.progress = 'selesai';
+              item.finishedDate = todayStr;
+            }
           } else {
             item.currentValue = item.targetValue;
             item.progress = 'belum';

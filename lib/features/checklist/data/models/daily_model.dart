@@ -317,6 +317,8 @@ class SubSubjectItem {
   int currentValue;
   int targetValue;
   bool isDisabled;
+  bool stepOnCheckboxTap;
+  int checkboxStepValue;
 
   String? linkedSubjectId;
   String? linkedSubjectName;
@@ -361,6 +363,8 @@ class SubSubjectItem {
     this.currentValue = 0,
     this.targetValue = 0,
     this.isDisabled = false,
+    this.stepOnCheckboxTap = false,
+    this.checkboxStepValue = 1,
     this.linkedSubjectId,
     this.linkedSubjectName,
     this.accumulatorItemId,
@@ -388,6 +392,8 @@ class SubSubjectItem {
       currentValue: currentValue,
       targetValue: targetValue,
       isDisabled: isDisabled,
+      stepOnCheckboxTap: stepOnCheckboxTap,
+      checkboxStepValue: checkboxStepValue,
       linkedSubjectId: linkedSubjectId,
       linkedSubjectName: linkedSubjectName,
       accumulatorItemId: accumulatorItemId,
@@ -420,6 +426,8 @@ class SubSubjectItem {
       currentValue: json['currentValue'] ?? 0,
       targetValue: json['targetValue'] ?? 0,
       isDisabled: json['isDisabled'] ?? false,
+      stepOnCheckboxTap: json['stepOnCheckboxTap'] ?? false,
+      checkboxStepValue: (json['checkboxStepValue'] as num?)?.toInt() ?? 1,
       linkedSubjectId: json['linkedSubjectId'],
       linkedSubjectName: json['linkedSubjectName'],
       accumulatorItemId: json['accumulatorItemId'],
@@ -447,6 +455,8 @@ class SubSubjectItem {
       'currentValue': currentValue,
       'targetValue': targetValue,
       'isDisabled': isDisabled,
+      'stepOnCheckboxTap': stepOnCheckboxTap,
+      'checkboxStepValue': checkboxStepValue,
       'linkedSubjectId': linkedSubjectId,
       'linkedSubjectName': linkedSubjectName,
       'accumulatorItemId': accumulatorItemId,
@@ -501,6 +511,8 @@ class DailyLogEntry {
   final int currentValue;
   final int targetValue;
   final bool isDisabled;
+  final bool stepOnCheckboxTap;
+  final int checkboxStepValue;
   final List<DailyLogEntry> children;
 
   const DailyLogEntry({
@@ -510,6 +522,8 @@ class DailyLogEntry {
     required this.currentValue,
     required this.targetValue,
     this.isDisabled = false,
+    this.stepOnCheckboxTap = false,
+    this.checkboxStepValue = 1,
     this.children = const [],
   });
 
@@ -520,6 +534,8 @@ class DailyLogEntry {
     int? currentValue,
     int? targetValue,
     bool? isDisabled,
+    bool? stepOnCheckboxTap,
+    int? checkboxStepValue,
     List<DailyLogEntry>? children,
   }) {
     return DailyLogEntry(
@@ -529,6 +545,8 @@ class DailyLogEntry {
       currentValue: currentValue ?? this.currentValue,
       targetValue: targetValue ?? this.targetValue,
       isDisabled: isDisabled ?? this.isDisabled,
+      stepOnCheckboxTap: stepOnCheckboxTap ?? this.stepOnCheckboxTap,
+      checkboxStepValue: checkboxStepValue ?? this.checkboxStepValue,
       children: children ?? this.children,
     );
   }
@@ -541,6 +559,8 @@ class DailyLogEntry {
       currentValue: item.currentValue,
       targetValue: item.targetValue,
       isDisabled: item.isDisabled,
+      stepOnCheckboxTap: item.stepOnCheckboxTap,
+      checkboxStepValue: item.checkboxStepValue,
       children: item.subMateri
           .map((child) => DailyLogEntry.fromSubSubjectItem(child))
           .toList(),
@@ -560,6 +580,8 @@ class DailyLogEntry {
       currentValue: json['currentValue'] ?? 0,
       targetValue: json['targetValue'] ?? 0,
       isDisabled: json['isDisabled'] ?? false,
+      stepOnCheckboxTap: json['stepOnCheckboxTap'] ?? false,
+      checkboxStepValue: (json['checkboxStepValue'] as num?)?.toInt() ?? 1,
       children: parsedChildren,
     );
   }
@@ -572,6 +594,8 @@ class DailyLogEntry {
       'currentValue': currentValue,
       'targetValue': targetValue,
       'isDisabled': isDisabled,
+      'stepOnCheckboxTap': stepOnCheckboxTap,
+      'checkboxStepValue': checkboxStepValue,
       'children': children.map((e) => e.toJson()).toList(),
     };
   }

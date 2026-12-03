@@ -47,6 +47,7 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
   late final TextEditingController _editController;
   late final TextEditingController _currentValController;
   late final TextEditingController _targetValController;
+  late final TextEditingController _stepValController;
   late final TextEditingController _extIncrementController;
 
   String? _selectedGroupCategory;
@@ -73,6 +74,7 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
   late final List<ChecklistGroup> _validGroupsList;
 
   int? _selectedTextColor;
+  late bool _stepOnCheckboxTap;
 
   static const List<int?> _presetTextColors = [
     null, // Default
@@ -183,6 +185,10 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
   void initState() {
     super.initState();
     _selectedTextColor = widget.item.textColor;
+    _stepOnCheckboxTap = widget.item.stepOnCheckboxTap;
+    _stepValController = TextEditingController(
+      text: widget.item.checkboxStepValue.toString(),
+    );
     _editController = TextEditingController(text: widget.item.subjectName);
     _currentValController = TextEditingController(
       text: widget.item.currentValue.toString(),
@@ -288,6 +294,7 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
     _editController.dispose();
     _currentValController.dispose();
     _targetValController.dispose();
+    _stepValController.dispose();
     super.dispose();
   }
 
@@ -490,6 +497,44 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  widget.item.itemType == 'countdown'
+                      ? 'Tekan kotak untuk kurangi 1'
+                      : 'Tekan kotak untuk tambah 1',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Ubah nilai langsung saat kotak centang di kiri ditekan',
+                  style: TextStyle(fontSize: 11),
+                ),
+                value: _stepOnCheckboxTap,
+                activeThumbColor: Colors.deepOrange,
+                onChanged: (val) {
+                  setState(() => _stepOnCheckboxTap = val);
+                },
+              ),
+              if (_stepOnCheckboxTap)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 4),
+                  child: TextField(
+                    controller: _stepValController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      labelText: widget.item.itemType == 'countdown'
+                          ? 'Jumlah pengurangan per tekan'
+                          : 'Jumlah penambahan per tekan',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
             ],
             const SizedBox(height: 16),
             const Divider(),
@@ -1050,6 +1095,10 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
                 selectedExternalCard: _selectedExternalCard,
                 textColor: _selectedTextColor,
               );
+              widget.item.stepOnCheckboxTap = _stepOnCheckboxTap;
+              final parsedStep =
+                  int.tryParse(_stepValController.text.trim()) ?? 1;
+              widget.item.checkboxStepValue = parsedStep > 0 ? parsedStep : 1;
             }
           },
           child: const Text('Simpan'),

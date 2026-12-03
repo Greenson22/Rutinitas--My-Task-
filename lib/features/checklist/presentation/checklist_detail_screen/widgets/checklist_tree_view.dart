@@ -293,7 +293,13 @@ class ChecklistTreeView extends StatelessWidget {
                                                     item,
                                                     checked,
                                                   )
-                                            : null)
+                                            : (item.stepOnCheckboxTap
+                                                  ? (bool? checked) =>
+                                                        onCheckStatusChanged(
+                                                          item,
+                                                          checked,
+                                                        )
+                                                  : null))
                                       : (bool? checked) =>
                                             onCheckStatusChanged(item, checked),
                                 ),
@@ -486,7 +492,8 @@ class ChecklistTreeView extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (item.itemType == 'progress' &&
+                          if ((item.itemType == 'progress' ||
+                                  item.itemType == 'countdown') &&
                               (sessionFilledProgressValues?[item] ?? 0) > 0)
                             Container(
                               margin: const EdgeInsets.only(right: 6.0),
@@ -502,7 +509,9 @@ class ChecklistTreeView extends StatelessWidget {
                                 ),
                               ),
                               child: Text(
-                                '+${sessionFilledProgressValues![item]}',
+                                item.itemType == 'countdown'
+                                    ? '-${sessionFilledProgressValues![item]}'
+                                    : '+${sessionFilledProgressValues![item]}',
                                 style: const TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.bold,
@@ -542,9 +551,7 @@ class ChecklistTreeView extends StatelessWidget {
                                       : Colors.deepOrange,
                                 ),
                                 label: Text(
-                                  item.itemType == 'countdown'
-                                      ? _formatNumber(item.currentValue)
-                                      : '${_formatNumber(item.currentValue)} / ${_formatNumber(item.targetValue)}',
+                                  '${_formatNumber(item.currentValue)} / ${_formatNumber(item.targetValue)}',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
