@@ -3,7 +3,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'base_popup_dialog.dart';
+import 'confirm_dialog.dart';
 import '../../services/assistive_ball_service.dart';
+import 'package:rutinitasku/core/services/quote_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rutinitasku/core/config/task_master_rollout.dart';
@@ -33,6 +35,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
   bool _rememberPassword = false;
   bool _enableRandomGenerator = false; // Flag untuk status Random Generator
   bool _enableAdBannerShowcase = false; // Flag untuk status Ad Banner Showcase
+  final QuoteService _quoteService = QuoteService();
+  bool _useDefaultQuotes = true;
+  List<QuoteItem> _customQuotes = [];
   bool _useNewTaskMaster = false; // Flag untuk Task Master New
   bool _showAdNoticeOnStartup = true; // Flag untuk dialog info iklan saat buka aplikasi
 
@@ -62,7 +67,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
   Future<void> _loadEncryptionSettings() async {
     final prefs = await SharedPreferences.getInstance();
     final useNewModule = await getTaskMasterUseNewModule(useCache: false);
+    final useDefaultQuotes = await _quoteService.isDefaultQuotesEnabled();
+    final customQuotes = await _quoteService.getCustomQuotes();
     setState(() {
+      _useDefaultQuotes = useDefaultQuotes;
+      _customQuotes = customQuotes;
       _isEncryptionEnabled = prefs.getBool('is_encrypted') ?? false;
       _rememberPassword = prefs.getBool('remember_password') ?? false;
       // Membaca status fitur eksperimental, defaultnya false
@@ -1194,6 +1203,34 @@ class _SettingsDialogState extends State<SettingsDialog> {
                           activeColor: Colors.deepPurple,
                           onChanged: _handleShowAdNoticeToggle,
                         ),
+                        _buildSwitchTile(
+                          title: 'Kutipan Default',
+                          subtitle:
+                              'Tampilkan kutipan bawaan di bawah Jurnal Hari Ini.',
+                          value: _useDefaultQuotes,
+                          activeColor: Colors.deepPurple,
+                          onChanged: (val) async {
+                            setState(() => _useDefaultQuotes = val);
+                            await _quoteService.setDefaultQuotesEnabled(val);
+                          },
+                        ),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(
+                            Icons.format_quote_rounded,
+                            color: Colors.deepPurple,
+                          ),
+                          title: const Text(
+                            'Kelola Kutipan Kustom',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            '${_customQuotes.length} kutipan tersimpan',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _openManageQuotesDialog,
+                        ),
                       ]),
                     ],
                   ),
@@ -1248,6 +1285,300 @@ class _SettingsDialogState extends State<SettingsDialog> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openManageQuotesDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (context, setModalState) => BasePopupDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.format_quote_rounded, color: Colors.white, size: 22),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Kelola Kutipan',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          themeColor: Colors.deepPurple,
+          titleColor: Colors.white,
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 400),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(12),
+              children: [
+                Text(
+                  'Kutipan Kustom (${_customQuotes.length})',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: Colors.deepPurple,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                if (_customQuotes.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      'Belum ada kutipan kustom. Tekan "Tambah" untuk menambahkan.',
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                  )
+                else
+                  ...List.generate(_customQuotes.length, (index) {
+                    final quote = _customQuotes[index];
+                    return Column(
+                      children: [
+                        ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                          ),
+                          title: Text(
+                            quote.text,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                          subtitle: quote.author.trim().isNotEmpty
+                              ? Text(
+                                  '— ${quote.author.trim()}',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                )
+                              : null,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 20,
+                                  color: Colors.indigo,
+                                ),
+                                onPressed: () async {
+                                  final edited = await _showQuoteEditorDialog(
+                                    initialQuote: quote,
+                                    title: 'Ubah Kutipan',
+                                  );
+                                  if (edited != null) {
+                                    setState(
+                                      () => _customQuotes[index] = edited,
+                                    );
+                                    setModalState(() {});
+                                    await _quoteService.saveCustomQuotes(
+                                      _customQuotes,
+                                    );
+                                  }
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 20,
+                                  color: Colors.redAccent,
+                                ),
+                                onPressed: () async {
+                                  final confirm = await ConfirmDialog.show(
+                                    context: context,
+                                    title: 'Hapus Kutipan?',
+                                    message:
+                                        'Apakah Anda yakin ingin menghapus kutipan ini?',
+                                  );
+                                  if (confirm) {
+                                    setState(
+                                      () => _customQuotes.removeAt(index),
+                                    );
+                                    setModalState(() {});
+                                    await _quoteService.saveCustomQuotes(
+                                      _customQuotes,
+                                    );
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1),
+                      ],
+                    );
+                  }),
+                const SizedBox(height: 14),
+                Text(
+                  'Kutipan Default (${QuoteService.defaultQuotes.length}) • Hanya Baca',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: _useDefaultQuotes ? Colors.teal[700] : Colors.grey,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ...QuoteService.defaultQuotes.map(
+                  (quote) => Column(
+                    children: [
+                      ListTile(
+                        dense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                        ),
+                        title: Text(
+                          quote.text,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: _useDefaultQuotes
+                                ? Colors.black87
+                                : Colors.grey,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '— ${quote.author}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  child: const Text('Tutup'),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    final added = await _showQuoteEditorDialog(
+                      title: 'Tambah Kutipan',
+                    );
+                    if (added != null) {
+                      setState(() => _customQuotes.add(added));
+                      setModalState(() {});
+                      await _quoteService.saveCustomQuotes(_customQuotes);
+                    }
+                  },
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Tambah'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.deepPurple,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<QuoteItem?> _showQuoteEditorDialog({
+    QuoteItem? initialQuote,
+    required String title,
+  }) async {
+    final textController = TextEditingController(
+      text: initialQuote?.text ?? '',
+    );
+    final authorController = TextEditingController(
+      text: initialQuote?.author ?? '',
+    );
+    return showDialog<QuoteItem>(
+      context: context,
+      builder: (dialogCtx) => BasePopupDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.edit_note, color: Colors.white, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+          ],
+        ),
+        themeColor: Colors.deepPurple,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: textController,
+                maxLines: 3,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Teks Kutipan',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: authorController,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Pembuat (Opsional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () {
+                  final text = textController.text.trim();
+                  if (text.isNotEmpty) {
+                    Navigator.pop(
+                      dialogCtx,
+                      QuoteItem(
+                        text: text,
+                        author: authorController.text.trim(),
+                      ),
+                    );
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.deepPurple,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Simpan'),
+              ),
+            ],
+          ),
         ),
       ),
     );

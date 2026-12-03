@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'daily_quote_card.dart';
 
 /// Empat kartu ringkasan dashboard: kategori aktif, tugas aktif, target
 /// tercapai hari ini, dan durasi Jurnal hari ini.
@@ -64,6 +65,8 @@ class DashboardSummaryCards extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 10),
+        const DailyQuoteCard(),
       ],
     );
   }
