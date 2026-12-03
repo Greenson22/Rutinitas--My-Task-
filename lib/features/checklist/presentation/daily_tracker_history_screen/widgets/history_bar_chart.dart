@@ -73,8 +73,19 @@ class HistoryBarChart extends StatelessWidget {
       final finished = countFinished(entries);
       final double percentage = total > 0 ? (finished / total) * 100 : 0.0;
 
-      final finishedEntries =
-          entries.where((e) => e.progress == 'selesai').toList();
+      final finishedEntries = <dynamic>[];
+      void collectFinished(List<dynamic> list) {
+        for (final e in list) {
+          if (e.children.isEmpty) {
+            if (e.progress == 'selesai') {
+              finishedEntries.add(e);
+            }
+          } else {
+            collectFinished(e.children);
+          }
+        }
+      }
+      collectFinished(entries);
 
       final List<BarChartRodStackItem> stackItems = [];
       if (finishedEntries.isNotEmpty && percentage > 0) {
