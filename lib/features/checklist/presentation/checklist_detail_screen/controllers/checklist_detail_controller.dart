@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -557,43 +558,68 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
   void showAddSectionDialog() {
     final sectionController = TextEditingController();
 
+    final themeColor = Colors.teal[700]!;
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Tambah Seksi Penempatan'),
-        content: TextField(
-          controller: sectionController,
-          decoration: const InputDecoration(hintText: 'Nama Seksi Baru...'),
+      builder: (context) => BasePopupDialog(
+        themeColor: themeColor,
+        titleColor: Colors.white,
+        title: const Text(
+          'Tambah Seksi Checklist',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: sectionController,
+            decoration: const InputDecoration(hintText: 'Nama Seksi Baru...'),
           ),
-          ElevatedButton(
-            onPressed: () {
-              if (sectionController.text.isNotEmpty) {
-                setState(() {
-                  if (currentGroup.allList.length == 1 &&
-                      currentGroup.allList.first.sectionName ==
-                          defaultSectionName) {
-                    currentGroup.allList.first.sectionName = "Seksi Utama";
-                  }
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () {
+                  if (sectionController.text.isNotEmpty) {
+                    setState(() {
+                      if (currentGroup.allList.length == 1 &&
+                          currentGroup.allList.first.sectionName ==
+                              defaultSectionName) {
+                        currentGroup.allList.first.sectionName = "Seksi Utama";
+                      }
 
-                  currentGroup.allList.add(
-                    ChecklistSection(
-                      sectionName: sectionController.text.trim(),
-                      items: [],
-                    ),
-                  );
-                });
-                saveGroupData();
-                Navigator.pop(context);
-              }
-            },
-            child: const Text('Simpan'),
+                      currentGroup.allList.add(
+                        ChecklistSection(
+                          sectionName: sectionController.text.trim(),
+                          items: [],
+                        ),
+                      );
+                    });
+                    saveGroupData();
+                    Navigator.pop(context);
+                  }
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: themeColor),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -652,29 +678,54 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
 
   void editSectionName(ChecklistSection section) {
     final editController = TextEditingController(text: section.sectionName);
+    final themeColor = Colors.teal[700]!;
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah Nama Seksi'),
-        content: TextField(controller: editController),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+      builder: (context) => BasePopupDialog(
+        themeColor: themeColor,
+        titleColor: Colors.white,
+        title: const Text(
+          'Ubah Nama Seksi',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
           ),
-          ElevatedButton(
-            onPressed: () {
-              if (editController.text.isNotEmpty) {
-                setState(
-                  () => section.sectionName = editController.text.trim(),
-                );
-                saveGroupData();
-                Navigator.pop(context);
-              }
-            },
-            child: const Text('Simpan'),
+        ),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(controller: editController),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () {
+                  if (editController.text.isNotEmpty) {
+                    setState(
+                      () => section.sectionName = editController.text.trim(),
+                    );
+                    saveGroupData();
+                    Navigator.pop(context);
+                  }
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: themeColor),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -694,29 +745,15 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
         ? '$totalItems item ($hiddenItemsCount tersembunyi)'
         : '$totalItems item';
 
-    final bool confirm =
-        await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            icon: const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 36),
-            title: const Text('Hapus Seksi?'),
-            content: Text(
-              'Seksi "${section.sectionName}" masih berisi $itemInfo. Apakah Anda yakin ingin menghapus seksi ini beserta seluruh isinya?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                child: const Text('Hapus Semua'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final bool confirm = await ConfirmDialog.show(
+      context: context,
+      title: 'Hapus Seksi?',
+      message:
+          'Seksi "${section.sectionName}" masih berisi $itemInfo. Apakah Anda yakin ingin menghapus seksi ini beserta seluruh isinya?',
+      confirmText: 'Hapus Semua',
+      themeColor: Colors.red,
+      icon: Icons.warning_amber_rounded,
+    );
 
     if (confirm) {
       setState(() => currentGroup.allList.remove(section));

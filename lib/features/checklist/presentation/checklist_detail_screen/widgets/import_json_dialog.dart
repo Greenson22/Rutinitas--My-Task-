@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 
 class ImportJsonDialog extends StatefulWidget {
   final Function(String rawInput) onImport;
@@ -39,17 +40,25 @@ class _ImportJsonDialogState extends State<ImportJsonDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    return BasePopupDialog(
+      themeColor: Colors.indigo,
+      titleColor: Colors.white,
       title: const Row(
         children: [
-          Icon(Icons.code_rounded, color: Colors.indigo),
+          Icon(Icons.code_rounded, color: Colors.white, size: 20),
           SizedBox(width: 8),
-          Text('Impor Data dari JSON'),
+          Text(
+            'Impor Data dari JSON',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ],
       ),
-      content: SizedBox(
-        width: double.maxFinite,
+      content: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,26 +116,33 @@ class _ImportJsonDialogState extends State<ImportJsonDialog> {
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+      footer: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: () {
+                final String rawInput = _jsonFieldController.text;
+                Navigator.pop(context);
+                if (rawInput.trim().isNotEmpty) {
+                  widget.onImport(rawInput);
+                }
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
+              child: const Text(
+                'Impor Teks',
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
+          ],
         ),
-        ElevatedButton(
-          onPressed: () {
-            final String rawInput = _jsonFieldController.text;
-            Navigator.pop(context);
-            if (rawInput.trim().isNotEmpty) {
-              widget.onImport(rawInput);
-            }
-          },
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
-          child: const Text(
-            'Impor Teks',
-            style: TextStyle(color: Colors.white),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

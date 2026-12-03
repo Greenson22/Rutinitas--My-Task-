@@ -1,6 +1,7 @@
 // lib/features/daily/presentation/widgets/add_daily_subject_dialog.dart
 
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import '../../../data/models/daily_model.dart';
 import 'package:flutter/services.dart'; // <--- Tambahkan ini di baris paling atas file
 
@@ -57,10 +58,21 @@ class _AddDailySubjectDialogState extends State<AddDailySubjectDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Tambah Materi Harian Baru'),
-      content: SizedBox(
-        width: double.maxFinite,
+    final themeColor = Colors.teal[700]!;
+
+    return BasePopupDialog(
+      themeColor: themeColor,
+      titleColor: Colors.white,
+      title: const Text(
+        'Tambah Materi Harian Baru',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      content: Padding(
+        padding: const EdgeInsets.all(16),
         child: Form(
           key: _formKey,
           child: ListView(
@@ -230,41 +242,51 @@ class _AddDailySubjectDialogState extends State<AddDailySubjectDialog> {
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            if (_formKey.currentState!.validate()) {
-              // Map list string ke object SubMateriItem model
-              List<SubSubjectItem> subMateriModels = _subMateriItems
-                  .map(
-                    (name) =>
-                        SubSubjectItem(subjectName: name, progress: 'belum'),
-                  )
-                  .toList();
+      footer: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: () {
+                if (_formKey.currentState!.validate()) {
+                  // Map list string ke object SubMateriItem model
+                  List<SubSubjectItem> subMateriModels = _subMateriItems
+                      .map(
+                        (name) =>
+                            SubSubjectItem(subjectName: name, progress: 'belum'),
+                      )
+                      .toList();
 
-              final newSubject = DailySubject(
-                subjectName: _namaMateriController.text.trim(),
-                icon: _iconController.text.trim(),
-                section: _selectedSection,
-                progress: 'belum',
-                subMateri: subMateriModels,
-                isHidden: false,
-                backgroundColor: 4281166415, // Warna default (Tealish-Blue)
-                textColor: 4294967295, // Putih
-              );
+                  final newSubject = DailySubject(
+                    subjectName: _namaMateriController.text.trim(),
+                    icon: _iconController.text.trim(),
+                    section: _selectedSection,
+                    progress: 'belum',
+                    subMateri: subMateriModels,
+                    isHidden: false,
+                    backgroundColor: 4281166415, // Warna default (Tealish-Blue)
+                    textColor: 4294967295, // Putih
+                  );
 
-              widget.onSave(newSubject);
-              Navigator.pop(context);
-            }
-          },
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.teal[700]),
-          child: const Text('Simpan'),
+                  widget.onSave(newSubject);
+                  Navigator.pop(context);
+                }
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: themeColor),
+              child: const Text(
+                'Simpan',
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
