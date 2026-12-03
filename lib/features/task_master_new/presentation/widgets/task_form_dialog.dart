@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/presentation/widgets/base_popup_dialog.dart';
 import '../../domain/entities/daily_progress.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_kind.dart';
@@ -98,10 +99,33 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
   Widget build(BuildContext context) {
     final showTotal = _kind == TaskKind.progress;
 
-    return AlertDialog(
-      title: Text(_isEditing ? 'Ubah Tugas' : 'Tambah Tugas Baru'),
-      content: SingleChildScrollView(
-        child: Form(
+    return BasePopupDialog(
+      title: Row(
+        children: [
+          Icon(
+            _isEditing ? Icons.edit_rounded : Icons.add_task_rounded,
+            color: Colors.white,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _isEditing ? 'Ubah Tugas' : 'Tambah Tugas Baru',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+      themeColor: Colors.indigo,
+      titleColor: Colors.white,
+      content: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+        child: SingleChildScrollView(
+          child: Form(
           key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -247,7 +271,12 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
           ),
         ),
       ),
-      actions: [
+      ),
+      footer: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
         TextButton(
           key: const Key('taskCancelButton'),
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
@@ -271,7 +300,9 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
                 )
               : const Text('Simpan'),
         ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_kind.dart';
 import '../../domain/entities/today_visibility.dart';
@@ -165,24 +166,6 @@ class _TaskTileState extends State<TaskTile> {
                         ],
                       ),
                     ),
-                    if (widget.onShowHistory != null)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: Semantics(
-                          label: 'Riwayat ${task.name}',
-                          child: IconButton(
-                            key: Key('taskHistory_${task.id}'),
-                            tooltip: 'Riwayat ${task.name}',
-                            onPressed: widget.onShowHistory,
-                            style: IconButton.styleFrom(
-                              foregroundColor: Colors.blueGrey,
-                              minimumSize: const Size(48, 48),
-                              tapTargetSize: MaterialTapTargetSize.padded,
-                            ),
-                            icon: const Icon(Icons.history_rounded, size: 20),
-                          ),
-                        ),
-                      ),
                     if (widget.onIncrement != null)
                       Padding(
                         padding: const EdgeInsets.only(left: 4),
