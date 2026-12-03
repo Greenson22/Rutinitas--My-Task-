@@ -1,6 +1,8 @@
 // lib/features/prompt/presentation/screens/prompt_detail_screen.dart
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import 'package:flutter/services.dart';
@@ -177,150 +179,77 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
     );
   }
 
-  void _showDeleteSingleDialog(PromptItem item) {
-    showDialog(
+  Future<void> _showDeleteSingleDialog(PromptItem item) async {
+    final confirmed = await ConfirmDialog.show(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Prompt'),
-        content: Text(
+      title: 'Hapus Prompt?',
+      message:
           'Apakah Anda yakin ingin menghapus prompt "${item.actAs}" secara permanen?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () async {
-              final res = await _controller.deletePromptItem(
-                group: _currentGroup,
-                itemId: item.id,
-                context: context,
-              );
-              if (res != null && mounted) {
-                setState(() {
-                  _currentGroup = res;
-                });
-              }
-              if (context.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+      confirmText: 'Hapus',
+      themeColor: Colors.redAccent,
     );
+    if (!confirmed || !mounted) return;
+    final res = await _controller.deletePromptItem(
+      group: _currentGroup,
+      itemId: item.id,
+      context: context,
+    );
+    if (res != null && mounted) {
+      setState(() {
+        _currentGroup = res;
+      });
+    }
   }
 
-  void _showMoveOrCopyDialog(PromptItem item) {
-    showDialog(
+  Future<void> _showMoveOrCopyBoxPicker(
+    PromptItem item, {
+    required bool isCopy,
+  }) async {
+    if (_controller.promptGroups.isEmpty) {
+      await _controller.loadAllPrompts(context);
+    }
+    if (!mounted) return;
+
+    final targetGroups = _controller.promptGroups.where((g) {
+      if (g.id.startsWith("CORRUPTED_")) return false;
+      if (!isCopy && g.id == _currentGroup.id) return false;
+      return true;
+    }).toList();
+
+    if (targetGroups.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak ada box tujuan yang tersedia.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    await MoveTargetPickerDialog.showGrouped<PromptGroup>(
       context: context,
-      builder: (ctx) => FutureBuilder<List<PromptGroup>>(
-        future: _controller.promptGroups.isEmpty
-            ? (() async {
-                await _controller.loadAllPrompts(context);
-                return _controller.promptGroups;
-              })()
-            : Future.value(_controller.promptGroups),
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final groups = snapshot.data!;
-          return BasePopupDialog(
-            title: Text('Salin / Pindahkan "${item.actAs}"'),
-            themeColor: Colors.indigo,
-            titleColor: Colors.white,
-            content: SizedBox(
-              width: double.maxFinite,
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: groups.length,
-                itemBuilder: (context, idx) {
-                  final targetG = groups[idx];
-                  if (targetG.id.startsWith("CORRUPTED_")) {
-                    return const SizedBox.shrink();
-                  }
-                  return ListTile(
-                    dense: true,
-                    leading: Text(
-                      targetG.icon,
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                    title: Text(
-                      targetG.title,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    subtitle: Text(
-                      targetG.sectionName,
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.teal,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          onPressed: () async {
-                            Navigator.pop(ctx);
-                            final res = await _controller.moveOrCopyPromptItem(
-                              sourceGroup: _currentGroup,
-                              targetGroup: targetG,
-                              item: item,
-                              isCopy: true,
-                              context: context,
-                            );
-                            if (res != null && mounted) {
-                              setState(() {
-                                _currentGroup = res;
-                              });
-                            }
-                          },
-                          child: const Text(
-                            'Salin',
-                            style: TextStyle(color: Colors.white, fontSize: 11),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.indigo,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          onPressed: () async {
-                            Navigator.pop(ctx);
-                            final res = await _controller.moveOrCopyPromptItem(
-                              sourceGroup: _currentGroup,
-                              targetGroup: targetG,
-                              item: item,
-                              isCopy: false,
-                              context: context,
-                            );
-                            if (res != null && mounted) {
-                              setState(() {
-                                _currentGroup = res;
-                              });
-                            }
-                          },
-                          child: const Text(
-                            'Pindah',
-                            style: TextStyle(color: Colors.white, fontSize: 11),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          );
-        },
-      ),
+      title: isCopy
+          ? 'Salin "${item.actAs}" ke Box'
+          : 'Pindahkan "${item.actAs}" ke Box',
+      themeColor: isCopy ? Colors.teal : Colors.indigo,
+      items: targetGroups,
+      sectionOf: (g) => g.sectionName.isEmpty ? 'GENERAL' : g.sectionName,
+      itemTitle: (g) => g.title,
+      itemIconEmoji: (g) => g.icon,
+      onSelect: (targetG) async {
+        final res = await _controller.moveOrCopyPromptItem(
+          sourceGroup: _currentGroup,
+          targetGroup: targetG,
+          item: item,
+          isCopy: isCopy,
+          context: context,
+        );
+        if (res != null && mounted) {
+          setState(() {
+            _currentGroup = res;
+          });
+        }
+      },
     );
   }
 
@@ -375,9 +304,13 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
                     size: 20,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'Versi: ${item.actAs}',
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                  Expanded(
+                    child: Text(
+                      'Versi: ${item.actAs}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                    ),
                   ),
                 ],
               ),
@@ -455,6 +388,18 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
                                     onPressed: item.versions.length <= 1
                                         ? null
                                         : () async {
+                                            final confirmed =
+                                                await ConfirmDialog.show(
+                                                  context: context,
+                                                  title: 'Hapus Versi?',
+                                                  message:
+                                                      'Apakah Anda yakin ingin menghapus versi "${version.versionName}"?',
+                                                  confirmText: 'Hapus',
+                                                  themeColor: Colors.redAccent,
+                                                );
+                                            if (!confirmed || !context.mounted) {
+                                              return;
+                                            }
                                             if (_controller
                                                 .promptGroups
                                                 .isEmpty) {
@@ -462,6 +407,7 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
                                                 context,
                                               );
                                             }
+                                            if (!context.mounted) return;
                                             await _controller
                                                 .deletePromptVersion(
                                                   group: _currentGroup,
@@ -601,40 +547,75 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
     final nameController = TextEditingController(text: version.versionName);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Ubah Nama Versi'),
-        content: TextField(
-          controller: nameController,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Tag Penanda Versi'),
+      builder: (ctx) => BasePopupDialog(
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        title: const Row(
+          children: [
+            Icon(Icons.edit_outlined, color: Colors.white, size: 20),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Ubah Nama Versi',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
+        content: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: TextField(
+            controller: nameController,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Tag Penanda Versi',
+              border: OutlineInputBorder(),
+            ),
           ),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.trim().isNotEmpty) {
-                if (_controller.promptGroups.isEmpty) {
-                  await _controller.loadAllPrompts(context);
-                }
-                await _controller.editPromptVersionName(
-                  group: _currentGroup,
-                  itemId: item.id,
-                  versionId: version.id,
-                  newVersionName: nameController.text,
-                  context: context,
-                );
-                if (ctx.mounted) {
-                  Navigator.pop(ctx);
-                }
-                onUpdated();
-              }
-            },
-            child: const Text('Simpan'),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
+                onPressed: () async {
+                  if (nameController.text.trim().isNotEmpty) {
+                    if (_controller.promptGroups.isEmpty) {
+                      await _controller.loadAllPrompts(context);
+                    }
+                    if (!context.mounted) return;
+                    await _controller.editPromptVersionName(
+                      group: _currentGroup,
+                      itemId: item.id,
+                      versionId: version.id,
+                      newVersionName: nameController.text,
+                      context: context,
+                    );
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                    }
+                    onUpdated();
+                  }
+                },
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -643,41 +624,74 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
     final nameController = TextEditingController();
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Buat Versi Baru'),
-        content: TextField(
-          controller: nameController,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: 'Nama Versi Baru',
-            hintText: 'Misal: v${item.versions.length + 1}.0 (Optimasi)',
+      builder: (ctx) => BasePopupDialog(
+        themeColor: Colors.teal,
+        titleColor: Colors.white,
+        title: const Row(
+          children: [
+            Icon(Icons.add_circle_outline, color: Colors.white, size: 20),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Buat Versi Baru',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: TextField(
+            controller: nameController,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: 'Nama Versi Baru',
+              hintText: 'Misal: v${item.versions.length + 1}.0 (Optimasi)',
+              border: const OutlineInputBorder(),
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (_controller.promptGroups.isEmpty) {
-                await _controller.loadAllPrompts(context);
-              }
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.teal),
+                onPressed: () async {
+                  if (_controller.promptGroups.isEmpty) {
+                    await _controller.loadAllPrompts(context);
+                  }
+                  if (!context.mounted) return;
 
-              await _controller.createNewPromptVersion(
-                group: _currentGroup,
-                itemId: item.id,
-                versionName: nameController.text,
-                context: context,
-              );
-              if (ctx.mounted) {
-                Navigator.pop(ctx);
-              }
-              onUpdated();
-            },
-            child: const Text('Duplikat'),
+                  await _controller.createNewPromptVersion(
+                    group: _currentGroup,
+                    itemId: item.id,
+                    versionName: nameController.text,
+                    context: context,
+                  );
+                  if (ctx.mounted) {
+                    Navigator.pop(ctx);
+                  }
+                  onUpdated();
+                },
+                child: const Text(
+                  'Duplikat',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -737,10 +751,26 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
             // =========================================================================
             // FITUR BARU: UTILITY SORT DROPDOWN PADA KANAN APPBAR
             // =========================================================================
-            additionalAction: PopupMenuButton<String>(
-              icon: const Icon(Icons.sort_rounded, color: Colors.white),
+            additionalAction: AppPopupMenuButton<String>(
+              icon: Icons.sort_rounded,
+              iconColor: Colors.white,
               tooltip: 'Urutkan Prompt',
-              onSelected: (String sortType) {
+              onSelected: (String sortType) async {
+                final sortLabel = switch (sortType) {
+                  'az' => 'Abjad: A ➔ Z',
+                  'za' => 'Abjad: Z ➔ A',
+                  _ => 'Urutan Manual',
+                };
+                final confirmed = await ConfirmDialog.show(
+                  context: context,
+                  title: 'Urutkan Prompt?',
+                  message:
+                      'Urutan prompt pada grup "${_currentGroup.title}" akan diubah menjadi "$sortLabel" dan disimpan permanen.',
+                  confirmText: 'Urutkan',
+                  themeColor: Colors.indigo,
+                  icon: Icons.sort_rounded,
+                );
+                if (!confirmed || !mounted) return;
                 _controller.sortPromptItems(
                   group: _currentGroup,
                   sortType: sortType,
@@ -748,78 +778,30 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
                 );
                 setState(() {});
               },
-              itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                PopupMenuItem<String>(
+              items: [
+                AppPopupMenuItemData<String>(
                   value: 'manual',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.tune_rounded,
-                        color: _controller.currentSortType == 'manual'
-                            ? Colors.indigo
-                            : Colors.grey,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Urutan Manual',
-                        style: TextStyle(
-                          fontWeight: _controller.currentSortType == 'manual'
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
+                  label: 'Urutan Manual',
+                  icon: Icons.tune_rounded,
+                  color: _controller.currentSortType == 'manual'
+                      ? Colors.indigo
+                      : Colors.grey,
                 ),
-                PopupMenuItem<String>(
+                AppPopupMenuItemData<String>(
                   value: 'az',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.sort_by_alpha_rounded,
-                        color: _controller.currentSortType == 'az'
-                            ? Colors.indigo
-                            : Colors.grey,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Abjad: A ➔ Z',
-                        style: TextStyle(
-                          fontWeight: _controller.currentSortType == 'az'
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
+                  label: 'Abjad: A ➔ Z',
+                  icon: Icons.sort_by_alpha_rounded,
+                  color: _controller.currentSortType == 'az'
+                      ? Colors.indigo
+                      : Colors.grey,
                 ),
-                PopupMenuItem<String>(
+                AppPopupMenuItemData<String>(
                   value: 'za',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.sort_by_alpha_rounded,
-                        color: _controller.currentSortType == 'za'
-                            ? Colors.indigo
-                            : Colors.grey,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Abjad: Z ➔ A',
-                        style: TextStyle(
-                          fontWeight: _controller.currentSortType == 'za'
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
+                  label: 'Abjad: Z ➔ A',
+                  icon: Icons.sort_by_alpha_rounded,
+                  color: _controller.currentSortType == 'za'
+                      ? Colors.indigo
+                      : Colors.grey,
                 ),
               ],
             ),
@@ -909,93 +891,47 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
               );
             },
 
-            itemMenuBuilder: (item) => [
-              const PopupMenuItem(
+            itemMenuBuilder: (item) => AppPopupMenuHelper.buildEntries<String>([
+              const AppPopupMenuItemData<String>(
                 value: 'manage_versions',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.history_toggle_off_rounded,
-                      size: 18,
-                      color: Colors.indigo,
-                    ),
-                    SizedBox(width: 10),
-                    Text(
-                      'Kelola Riwayat Versi',
-                      style: TextStyle(fontSize: 13),
-                    ),
-                  ],
-                ),
+                label: 'Kelola Riwayat Versi',
+                icon: Icons.history_toggle_off_rounded,
+                color: Colors.indigo,
               ),
-              const PopupMenuItem(
+              const AppPopupMenuItemData<String>(
                 value: 'edit',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.mode_edit_outline_outlined,
-                      size: 18,
-                      color: Colors.teal,
-                    ),
-                    SizedBox(width: 10),
-                    Text(
-                      'Ubah Detail Informasi',
-                      style: TextStyle(fontSize: 13),
-                    ),
-                  ],
-                ),
+                label: 'Ubah Detail Informasi',
+                icon: Icons.mode_edit_outline_outlined,
+                color: Colors.teal,
               ),
-              PopupMenuItem(
+              AppPopupMenuItemData<String>(
                 value: 'toggle_favorite',
-                child: Row(
-                  children: [
-                    Icon(
-                      item.isFavorite ? Icons.star_border_rounded : Icons.star,
-                      size: 18,
-                      color: Colors.amber,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      item.isFavorite
-                          ? 'Hilangkan dari Favorit'
-                          : 'Jadikan Prompt Favorit',
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ],
-                ),
+                label: item.isFavorite
+                    ? 'Hilangkan dari Favorit'
+                    : 'Jadikan Prompt Favorit',
+                icon: item.isFavorite ? Icons.star_border_rounded : Icons.star,
+                color: Colors.amber,
               ),
-              const PopupMenuItem(
-                value: 'move_or_copy',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.drive_file_move_outlined,
-                      size: 18,
-                      color: Colors.blueGrey,
-                    ),
-                    SizedBox(width: 10),
-                    Text('Salin / Pindah Box', style: TextStyle(fontSize: 13)),
-                  ],
-                ),
+              const AppPopupMenuItemData<String>(
+                value: 'copy_box',
+                label: 'Salin ke Box Lain',
+                icon: Icons.copy_all_rounded,
+                color: Colors.teal,
               ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
+              const AppPopupMenuItemData<String>(
+                value: 'move_box',
+                label: 'Pindahkan ke Box Lain',
+                icon: Icons.drive_file_move_outlined,
+                color: Colors.indigo,
+              ),
+              const AppPopupMenuItemData<String>(
                 value: 'delete',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.delete_outline_rounded,
-                      size: 20,
-                      color: Colors.redAccent,
-                    ),
-                    SizedBox(width: 10),
-                    Text(
-                      'Hapus Prompt',
-                      style: TextStyle(fontSize: 13, color: Colors.redAccent),
-                    ),
-                  ],
-                ),
+                label: 'Hapus Prompt',
+                icon: Icons.delete_outline_rounded,
+                isDestructive: true,
+                showDividerBefore: true,
               ),
-            ],
+            ]),
 
             onItemMenuSelected: (value, item) async {
               if (value == 'manage_versions') {
@@ -1013,8 +949,10 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
                     _currentGroup = res;
                   });
                 }
-              } else if (value == 'move_or_copy') {
-                _showMoveOrCopyDialog(item);
+              } else if (value == 'copy_box') {
+                _showMoveOrCopyBoxPicker(item, isCopy: true);
+              } else if (value == 'move_box') {
+                _showMoveOrCopyBoxPicker(item, isCopy: false);
               } else if (value == 'delete') {
                 _showDeleteSingleDialog(item);
               }
