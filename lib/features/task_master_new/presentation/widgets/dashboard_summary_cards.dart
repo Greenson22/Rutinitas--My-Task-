@@ -37,21 +37,6 @@ class DashboardSummaryCards extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: _SummaryStatCard(
-                cardKey: const Key('summaryActiveTasks'),
-                icon: Icons.checklist_rounded,
-                label: 'Tugas aktif',
-                value: '$activeTaskCount',
-                color: Colors.teal,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _SummaryStatCard(
                 cardKey: const Key('summaryCompletedTargets'),
                 icon: Icons.flag_rounded,
                 label: 'Target tercapai',
@@ -63,7 +48,11 @@ class DashboardSummaryCards extends StatelessWidget {
                     : Colors.orange[800]!,
               ),
             ),
-            const SizedBox(width: 10),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
             Expanded(
               child: _SummaryStatCard(
                 cardKey: const Key('summaryJournalMinutes'),

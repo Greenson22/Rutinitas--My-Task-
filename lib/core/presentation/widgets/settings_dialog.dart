@@ -1187,15 +1187,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
                           onChanged: _handleAdBannerShowcaseToggle,
                         ),
                         _buildSwitchTile(
-                          title: 'Task Master New',
-                          subtitle:
-                              'Gunakan modul Task Master baru yang sedang diuji. '
-                              'Perubahan berlaku setelah aplikasi dimulai ulang.',
-                          value: _useNewTaskMaster,
-                          activeColor: Colors.deepPurple,
-                          onChanged: _handleTaskMasterNewToggle,
-                        ),
-                        _buildSwitchTile(
                           title: 'Tampilkan Info Iklan Saat Buka Aplikasi',
                           subtitle:
                               'Menampilkan pesan dukungan iklan setiap kali aplikasi baru dibuka.',

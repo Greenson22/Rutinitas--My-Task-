@@ -277,7 +277,9 @@ class _TaskMasterNewScreenState extends State<TaskMasterNewScreen> {
                     activeCategoryCount: data.activeCategoryCount,
                     activeTaskCount: data.activeTaskCount,
                     completedTargetsToday: completedTargets,
-                    todayTasksTotalCount: todayTasks.length,
+                    todayTasksTotalCount: todayTasks
+                        .where((e) => taskHasTargetToday(e.task))
+                        .length,
                     journalMinutesToday: _controller.journalTodayMinutes,
                   ),
                   const SizedBox(height: 20),
@@ -750,7 +752,9 @@ class _TaskMasterNewScreenState extends State<TaskMasterNewScreen> {
               activeCategoryCount: data.activeCategoryCount,
               activeTaskCount: data.activeTaskCount,
               completedTargetsToday: completedTargets,
-              todayTasksTotalCount: todayTasks.length,
+              todayTasksTotalCount: todayTasks
+                  .where((e) => taskHasTargetToday(e.task))
+                  .length,
               journalMinutesToday: _controller.journalTodayMinutes,
             ),
             const SizedBox(height: 20),
