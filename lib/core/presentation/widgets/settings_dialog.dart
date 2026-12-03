@@ -2,6 +2,7 @@
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'base_popup_dialog.dart';
 import '../../services/assistive_ball_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -869,42 +870,73 @@ class _SettingsDialogState extends State<SettingsDialog> {
                                                     );
                                                 final custom = await showDialog<String>(
                                                   context: context,
-                                                  builder: (ctx) => AlertDialog(
-                                                    title: const Text(
-                                                      'Simbol Kustom Bola',
+                                                  builder: (ctx) => BasePopupDialog(
+                                                    themeColor: Colors.teal,
+                                                    titleColor: Colors.white,
+                                                    title: const Row(
+                                                      children: [
+                                                        Icon(
+                                                          Icons.emoji_symbols_rounded,
+                                                          color: Colors.white,
+                                                          size: 20,
+                                                        ),
+                                                        SizedBox(width: 8),
+                                                        Expanded(
+                                                          child: Text(
+                                                            'Simbol Kustom Bola',
+                                                            maxLines: 1,
+                                                            overflow: TextOverflow.ellipsis,
+                                                            style: TextStyle(
+                                                              color: Colors.white,
+                                                              fontSize: 16,
+                                                              fontWeight: FontWeight.bold,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
-                                                    content: TextField(
-                                                      controller: ctrl,
-                                                      autofocus: true,
-                                                      maxLength: 2,
-                                                      decoration: const InputDecoration(
-                                                        labelText:
-                                                            'Masukkan Emoji / Simbol',
-                                                        hintText:
-                                                            'Contoh: 💎, 🌀, ★',
-                                                        border:
-                                                            OutlineInputBorder(),
-                                                      ),
-                                                    ),
-                                                    actions: [
-                                                      TextButton(
-                                                        onPressed: () =>
-                                                            Navigator.pop(ctx),
-                                                        child: const Text(
-                                                          'Batal',
+                                                    content: Padding(
+                                                      padding: const EdgeInsets.all(16),
+                                                      child: TextField(
+                                                        controller: ctrl,
+                                                        autofocus: true,
+                                                        maxLength: 2,
+                                                        decoration: const InputDecoration(
+                                                          labelText: 'Masukkan Emoji / Simbol',
+                                                          hintText: 'Contoh: 💎, 🌀, ★',
+                                                          border: OutlineInputBorder(),
                                                         ),
                                                       ),
-                                                      ElevatedButton(
-                                                        onPressed: () =>
-                                                            Navigator.pop(
+                                                    ),
+                                                    footer: Padding(
+                                                      padding: const EdgeInsets.symmetric(
+                                                        horizontal: 16,
+                                                        vertical: 10,
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisAlignment: MainAxisAlignment.end,
+                                                        children: [
+                                                          TextButton(
+                                                            onPressed: () => Navigator.pop(ctx),
+                                                            child: const Text('Batal'),
+                                                          ),
+                                                          const SizedBox(width: 8),
+                                                          ElevatedButton(
+                                                            style: ElevatedButton.styleFrom(
+                                                              backgroundColor: Colors.teal,
+                                                            ),
+                                                            onPressed: () => Navigator.pop(
                                                               ctx,
                                                               ctrl.text.trim(),
                                                             ),
-                                                        child: const Text(
-                                                          'Simpan',
-                                                        ),
+                                                            child: const Text(
+                                                              'Simpan',
+                                                              style: TextStyle(color: Colors.white),
+                                                            ),
+                                                          ),
+                                                        ],
                                                       ),
-                                                    ],
+                                                    ),
                                                   ),
                                                 );
                                                 if (custom != null &&
