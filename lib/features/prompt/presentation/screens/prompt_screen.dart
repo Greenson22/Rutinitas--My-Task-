@@ -2,9 +2,11 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/raw_json_editor_dialog.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:rutinitasku/core/presentation/widgets/adaptive_banner_ad.dart'; // <--- IMPORT WIDGET ADMOB BARU DARI CORE[cite: 2]
@@ -263,176 +265,59 @@ class _PromptScreenState extends State<PromptScreen> {
       // Biarkan string aslinya jika gagal di-parse agar bisa diteliti kerusakannya oleh user
     }
 
-    final TextEditingController jsonController = TextEditingController(
-      text: displayContent,
-    );
-
     if (!mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit File .json Langsung'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (decryptionError != null) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: Colors.redAccent.withOpacity(0.3),
-                    ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.warning_amber_rounded,
-                        color: Colors.redAccent,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          decryptionError!,
-                          style: const TextStyle(
-                            color: Colors.redAccent,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const Text(
-                'Perhatian: Mengubah isi file secara sembarangan dapat merusak struktur data aplikasi.',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
-              ),
-              const SizedBox(height: 6),
-              Expanded(
-                child: TextField(
-                  controller: jsonController,
-                  maxLines: null,
-                  expands: true,
-                  textAlignVertical: TextAlignVertical.top,
-                  keyboardType: TextInputType.multiline,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                    hintText: 'Struktur JSON...',
-                    contentPadding: EdgeInsets.all(10),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newContent = jsonController.text;
-
-              // Validasi JSON yang diedit sebelum disimpan
-              try {
-                jsonDecode(newContent);
-              } catch (e) {
-                final bool confirm =
-                    await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('JSON Tidak Valid'),
-                        content: Text(
-                          'Terdapat kesalahan format JSON:\n$e\n\nApakah Anda yakin ingin tetap menyimpannya?',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            child: const Text('Batal'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () => Navigator.pop(context, true),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red,
-                            ),
-                            child: const Text('Tetap Simpan'),
-                          ),
-                        ],
-                      ),
-                    ) ??
-                    false;
-
-                if (!confirm) return; // Batal simpan
-              }
-
-              // === PERBAIKAN: PENERAPAN STRUKTUR ATOMIC WRITE PADA PENYIMPANAN RAW EDIT JSON ===[cite: 3]
-              try {
-                bool isEncrypted = await _storageService.isEncryptionEnabled();
-                String? password = await _storageService
-                    .getEncryptionPassword();
-                String finalContent = newContent;
-
-                if (isEncrypted && password != null) {
-                  final trimmed = newContent.trim();
-                  // Jika data merupakan format plain JSON baru yang polos, enkripsi kembali sebelum ditulis[cite: 3]
-                  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-                    finalContent = CryptoHelper.encrypt(newContent, password);
-                  }
-                }
-
-                // Gunakan helper atomic write terpusat agar penulisan file fisik aman dari korupsi data[cite: 3]
-                await AtomicWriteHelper.writeSafe(
-                  targetFile: targetFile,
-                  content: finalContent,
-                );
-
-                if (mounted) {
-                  Navigator.pop(context); // Tutup dialog editor
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'File JSON berhasil diperbarui secara aman!',
-                      ),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                  _controller.loadAllPrompts(context); // Refresh UI
-                }
-              } catch (err) {
-                debugPrint(
-                  "Gagal mengamankan penyimpanan kustom raw JSON via Atomic Write: $err",
-                );
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Gagal menyimpan perubahan berkas! Detail: $err',
-                      ),
-                      backgroundColor: Colors.redAccent,
-                    ),
-                  );
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
-            child: const Text('Simpan', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+    final String? newContent = await RawJsonEditorDialog.show(
+      context,
+      initialJson: displayContent,
+      title: 'Edit File .json Langsung',
+      themeColor: Colors.indigo,
     );
+
+    if (newContent == null || !mounted) return;
+
+    // === PERBAIKAN: PENERAPAN STRUKTUR ATOMIC WRITE PADA PENYIMPANAN RAW EDIT JSON ===[cite: 3]
+    try {
+      bool isEncrypted = await _storageService.isEncryptionEnabled();
+      String? password = await _storageService.getEncryptionPassword();
+      String finalContent = newContent;
+
+      if (isEncrypted && password != null) {
+        final trimmed = newContent.trim();
+        // Jika data merupakan format plain JSON baru yang polos, enkripsi kembali sebelum ditulis[cite: 3]
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          finalContent = CryptoHelper.encrypt(newContent, password);
+        }
+      }
+
+      // Gunakan helper atomic write terpusat agar penulisan file fisik aman dari korupsi data[cite: 3]
+      await AtomicWriteHelper.writeSafe(
+        targetFile: targetFile,
+        content: finalContent,
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('File JSON berhasil diperbarui secara aman!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        _controller.loadAllPrompts(context); // Refresh UI
+      }
+    } catch (err) {
+      debugPrint(
+        "Gagal mengamankan penyimpanan kustom raw JSON via Atomic Write: $err",
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan perubahan berkas! Detail: $err'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
   }
 
   void _showSequentialAddDialog() {
@@ -1047,62 +932,27 @@ class _PromptScreenState extends State<PromptScreen> {
                       },
                       onMoveLeft: () {},
                       onMoveRight: () {},
-                      popupMenuItems: [
-                        const PopupMenuItem(
+                      popupMenuItems: AppPopupMenuHelper.buildEntries<String>([
+                        const AppPopupMenuItemData<String>(
                           value: 'decrypt',
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.lock_open_rounded,
-                                size: 18,
-                                color: Colors.indigo,
-                              ),
-                              SizedBox(width: 10),
-                              Text(
-                                'Dekripsi Manual',
-                                style: TextStyle(fontSize: 13),
-                              ),
-                            ],
-                          ),
+                          label: 'Dekripsi Manual',
+                          icon: Icons.lock_open_rounded,
+                          color: Colors.indigo,
                         ),
-                        const PopupMenuItem(
+                        const AppPopupMenuItemData<String>(
                           value: 'edit_raw_json',
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.data_object,
-                                size: 18,
-                                color: Colors.blue,
-                              ),
-                              SizedBox(width: 10),
-                              Text(
-                                'Edit File .json',
-                                style: TextStyle(fontSize: 13),
-                              ),
-                            ],
-                          ),
+                          label: 'Edit File .json',
+                          icon: Icons.data_object,
+                          color: Colors.blue,
                         ),
-                        const PopupMenuItem(
+                        const AppPopupMenuItemData<String>(
                           value: 'delete_corrupted',
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.delete_outline,
-                                size: 18,
-                                color: Colors.red,
-                              ),
-                              SizedBox(width: 10),
-                              Text(
-                                'Hapus Berkas Rusak',
-                                style: TextStyle(
-                                  color: Colors.red,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
+                          label: 'Hapus Berkas Rusak',
+                          icon: Icons.delete_outline,
+                          isDestructive: true,
+                          showDividerBefore: true,
                         ),
-                      ],
+                      ]),
                       onPopupSelected: (value) async {
                         if (value == 'decrypt') {
                           _showManualDecryptDialog(promptGroup);
@@ -1192,97 +1042,43 @@ class _PromptScreenState extends State<PromptScreen> {
                         _controller.moveGroupOrderHorizontal(items, index, 1);
                       }
                     },
-                    popupMenuItems: [
-                      const PopupMenuItem(
+                    popupMenuItems: AppPopupMenuHelper.buildEntries<String>([
+                      const AppPopupMenuItemData<String>(
                         value: 'edit',
-                        child: Row(
-                          children: [
-                            Icon(Icons.edit, size: 18, color: Colors.teal),
-                            SizedBox(width: 10),
-                            Text(
-                              'Ubah Nama & Ikon',
-                              style: TextStyle(fontSize: 13),
-                            ),
-                          ],
-                        ),
+                        label: 'Ubah Nama & Ikon',
+                        icon: Icons.edit,
+                        color: Colors.teal,
                       ),
-                      const PopupMenuItem(
+                      const AppPopupMenuItemData<String>(
                         value: 'edit_raw_json',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.data_object,
-                              size: 18,
-                              color: Colors.blue,
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'Edit File .json',
-                              style: TextStyle(fontSize: 13),
-                            ),
-                          ],
-                        ),
+                        label: 'Edit File .json',
+                        icon: Icons.data_object,
+                        color: Colors.blue,
                       ),
-                      const PopupMenuItem(
+                      const AppPopupMenuItemData<String>(
                         value: 'move_section',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.drive_file_move_outlined,
-                              size: 18,
-                              color: Colors.indigo,
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'Pindahkan Seksi',
-                              style: TextStyle(fontSize: 13),
-                            ),
-                          ],
-                        ),
+                        label: 'Pindahkan Seksi',
+                        icon: Icons.drive_file_move_outlined,
+                        color: Colors.indigo,
                       ),
-                      PopupMenuItem(
+                      AppPopupMenuItemData<String>(
                         value: 'toggle_visibility',
-                        child: Row(
-                          children: [
-                            Icon(
-                              promptGroup.isHidden
-                                  ? Icons.visibility
-                                  : Icons.visibility_off,
-                              size: 18,
-                              color: Colors.blueGrey,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              promptGroup.isHidden
-                                  ? 'Tampilkan Group'
-                                  : 'Sembunyikan Group',
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                          ],
-                        ),
+                        label: promptGroup.isHidden
+                            ? 'Tampilkan Group'
+                            : 'Sembunyikan Group',
+                        icon: promptGroup.isHidden
+                            ? Icons.visibility
+                            : Icons.visibility_off,
+                        color: Colors.blueGrey,
                       ),
-                      const PopupMenuDivider(),
-                      const PopupMenuItem(
+                      const AppPopupMenuItemData<String>(
                         value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.delete_outline,
-                              size: 18,
-                              color: Colors.redAccent,
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'Hapus Group',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.redAccent,
-                              ),
-                            ),
-                          ],
-                        ),
+                        label: 'Hapus Group',
+                        icon: Icons.delete_outline,
+                        isDestructive: true,
+                        showDividerBefore: true,
                       ),
-                    ],
+                    ]),
                     onPopupSelected: (value) async {
                       if (value == 'edit') {
                         _showEditGroupDialog(promptGroup);
