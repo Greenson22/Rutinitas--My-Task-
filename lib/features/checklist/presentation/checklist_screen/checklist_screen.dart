@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../../core/presentation/widgets/app_popup_menu.dart';
+import '../../../../core/presentation/widgets/base_popup_dialog.dart';
+import '../../../../core/presentation/widgets/confirm_dialog.dart';
+import '../../../../core/presentation/widgets/move_target_picker_dialog.dart';
 import '../../../../core/presentation/widgets/raw_json_editor_dialog.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 
@@ -346,38 +349,61 @@ class _DailyScreenState extends State<DailyScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Tambah Seksi Kategori Baru'),
-        content: TextField(
-          controller: sectionController,
-          decoration: const InputDecoration(
-            hintText: 'Nama Seksi Utama (Misal: PRIORITAS)...',
+      builder: (context) => BasePopupDialog(
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        title: const Text(
+          'Tambah Seksi',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: sectionController,
+            decoration: const InputDecoration(
+              hintText: 'Nama Seksi Utama (Misal: PRIORITAS)...',
+            ),
           ),
-          ElevatedButton(
-            onPressed: () {
-              final String namaSeksiBaru = sectionController.text.trim();
-              if (namaSeksiBaru.isNotEmpty) {
-                _controller.addLocalMainSection(namaSeksiBaru);
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Seksi "$namaSeksiBaru" berhasil dibuat! Tekan tombol + di kanannya untuk menambah group.',
-                    ),
-                    backgroundColor: _themeColor,
-                  ),
-                );
-              }
-            },
-            child: const Text('Simpan'),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () {
+                  final String namaSeksiBaru = sectionController.text.trim();
+                  if (namaSeksiBaru.isNotEmpty) {
+                    _controller.addLocalMainSection(namaSeksiBaru);
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Seksi "$namaSeksiBaru" berhasil dibuat! Tekan tombol + di kanannya untuk menambah group.',
+                        ),
+                        backgroundColor: _themeColor,
+                      ),
+                    );
+                  }
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: _themeColor),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -389,62 +415,79 @@ class _DailyScreenState extends State<DailyScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => BasePopupDialog(
+        themeColor: _themeColor,
+        titleColor: Colors.white,
         title: Text(
           _controller.allGroupRaw.isEmpty
-              ? 'Langkah 2: Buat Group Baru di $targetMainSection'
-              : 'Buat Group Baru di $targetMainSection',
+              ? 'Langkah 2: Buat Checklist Group Baru di $targetMainSection'
+              : 'Buat Checklist Group Baru di $targetMainSection',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: nameController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Group Checklist',
-                  hintText: 'Contoh: Pekerjaan, Olahraga, Belajar...',
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: nameController,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama Group Checklist',
+                    hintText: 'Contoh: Pekerjaan, Olahraga, Belajar...',
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Nama group tidak boleh kosong'
+                      : null,
                 ),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Nama group tidak boleh kosong'
-                    : null,
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: iconController,
+                  decoration: const InputDecoration(labelText: 'Ikon Emoji'),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Ikon tidak boleh kosong'
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: iconController,
-                decoration: const InputDecoration(labelText: 'Ikon Emoji'),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Ikon tidak boleh kosong'
-                    : null,
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () async {
+                  if (formKey.currentState!.validate()) {
+                    await _controller.createGroupAtSection(
+                      nameController.text.trim(),
+                      iconController.text.trim(),
+                      targetMainSection,
+                    );
+                    if (mounted) Navigator.pop(context);
+                  }
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: _themeColor),
+                child: const Text(
+                  'Buat Group & Selesai',
+                  style: TextStyle(color: Colors.white),
+                ),
               ),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (formKey.currentState!.validate()) {
-                await _controller.createGroupAtSection(
-                  nameController.text.trim(),
-                  iconController.text.trim(),
-                  targetMainSection,
-                );
-                if (mounted) Navigator.pop(context);
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: _themeColor),
-            child: const Text(
-              'Buat Group & Selesai',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -455,74 +498,79 @@ class _DailyScreenState extends State<DailyScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah Checklist Group'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: 'Nama Group'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: iconController,
-              decoration: const InputDecoration(labelText: 'Ikon Emoji'),
-            ),
-          ],
+      builder: (context) => BasePopupDialog(
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        title: const Text(
+          'Ubah Checklist Group',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Nama Group'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: iconController,
+                decoration: const InputDecoration(labelText: 'Ikon Emoji'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.isNotEmpty) {
-                await _controller.updateGroup(
-                  group,
-                  nameController.text.trim(),
-                  iconController.text.trim(),
-                );
-                if (mounted) Navigator.pop(context);
-              }
-            },
-            child: const Text('Simpan'),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () async {
+                  if (nameController.text.isNotEmpty) {
+                    await _controller.updateGroup(
+                      group,
+                      nameController.text.trim(),
+                      iconController.text.trim(),
+                    );
+                    if (mounted) Navigator.pop(context);
+                  }
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: _themeColor),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   void _deleteGroup(ChecklistGroup group) async {
-    final bool confirm =
-        await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(
-              group.id.startsWith("CORRUPTED_")
-                  ? 'Hapus Berkas Rusak?'
-                  : 'Hapus Checklist Group?',
-            ),
-            content: Text(
-              group.id.startsWith("CORRUPTED_")
-                  ? 'Apakah Anda yakin ingin menghapus berkas rusak "${group.groupName}" secara permanen?'
-                  : 'Apakah Anda yakin ingin menghapus Group "${group.groupName}" secara permanen beserta seluruh isinya?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                child: const Text('Hapus'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final bool isCorrupted = group.id.startsWith("CORRUPTED_");
+    final bool confirm = await ConfirmDialog.show(
+      context: context,
+      title: isCorrupted ? 'Hapus Berkas Rusak?' : 'Hapus Checklist Group?',
+      message: isCorrupted
+          ? 'Apakah Anda yakin ingin menghapus berkas rusak "${group.groupName}" secara permanen?'
+          : 'Apakah Anda yakin ingin menghapus Group "${group.groupName}" secara permanen beserta seluruh isinya?',
+      confirmText: 'Hapus',
+      themeColor: Colors.red,
+    );
 
     if (confirm) {
       await _controller.deleteGroup(group);
@@ -544,62 +592,29 @@ class _DailyScreenState extends State<DailyScreen> {
       availableSections.add("Lainnya");
     }
 
-    showDialog(
+    final targetSections = availableSections
+        .where((s) => s != group.sectionCategory)
+        .toList();
+
+    MoveTargetPickerDialog.showSingleLevel<String>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text('Pindahkan "${group.groupName}" ke Seksi...'),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: availableSections.length,
-              itemBuilder: (context, index) {
-                final sectionName = availableSections[index];
-                final bool isCurrentSection =
-                    group.sectionCategory == sectionName;
-
-                return ListTile(
-                  title: Text(sectionName.toUpperCase()),
-                  leading: Icon(
-                    isCurrentSection ? Icons.folder_special : Icons.folder_open,
-                    color: isCurrentSection ? _themeColor : Colors.grey,
-                  ),
-                  trailing: isCurrentSection
-                      ? Icon(Icons.check_circle, color: _themeColor)
-                      : null,
-                  selected: isCurrentSection,
-                  onTap: isCurrentSection
-                      ? null
-                      : () async {
-                          // PERBAIKAN SEPERTI NOTES: Dapatkan referensi messenger sebelum pop
-                          final messenger = ScaffoldMessenger.of(context);
-                          Navigator.pop(context);
-
-                          await _controller.moveGroupToAnotherSection(
-                            group,
-                            sectionName,
-                          );
-
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Group "${group.groupName}" berhasil dipindahkan ke seksi "$sectionName"',
-                              ),
-                              backgroundColor: _themeColor,
-                            ),
-                          );
-                        },
-                );
-              },
+      title: 'Pindah Seksi',
+      subtitleLabel: 'Pindahkan "${group.groupName}" ke Seksi:',
+      themeColor: _themeColor,
+      items: targetSections,
+      itemTitle: (sectionName) => sectionName.toUpperCase(),
+      itemSubtitle: (_) => 'Seksi Checklist',
+      itemIcon: Icons.folder_open,
+      onSelect: (sectionName) async {
+        final messenger = ScaffoldMessenger.of(context);
+        await _controller.moveGroupToAnotherSection(group, sectionName);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Group "${group.groupName}" berhasil dipindahkan ke seksi "$sectionName"',
             ),
+            backgroundColor: _themeColor,
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal'),
-            ),
-          ],
         );
       },
     );
@@ -610,32 +625,55 @@ class _DailyScreenState extends State<DailyScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah Nama Seksi Kategori'),
-        content: TextField(
-          controller: editController,
-          decoration: const InputDecoration(labelText: 'Nama Seksi Baru'),
+      builder: (context) => BasePopupDialog(
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        title: const Text(
+          'Ubah Nama Seksi',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: editController,
+            decoration: const InputDecoration(labelText: 'Nama Seksi Baru'),
           ),
-          ElevatedButton(
-            onPressed: () async {
-              final String newSectionName = editController.text.trim();
-              if (newSectionName.isNotEmpty &&
-                  newSectionName != oldSectionName) {
-                await _controller.updateMainSectionName(
-                  oldSectionName,
-                  newSectionName,
-                );
-                if (mounted) Navigator.pop(context);
-              }
-            },
-            child: const Text('Simpan'),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () async {
+                  final String newSectionName = editController.text.trim();
+                  if (newSectionName.isNotEmpty &&
+                      newSectionName != oldSectionName) {
+                    await _controller.updateMainSectionName(
+                      oldSectionName,
+                      newSectionName,
+                    );
+                    if (mounted) Navigator.pop(context);
+                  }
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: _themeColor),
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -644,29 +682,15 @@ class _DailyScreenState extends State<DailyScreen> {
     final listGroupDiSeksiIni =
         _controller.groupedVisibleGroup[sectionName] ?? [];
 
-    final bool confirm =
-        await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Hapus Seksi Kategori?'),
-            content: Text(
-              'Apakah Anda yakin ingin menghapus seksi "$sectionName"?\n\n'
-              'Peringatan: Tindakan ini juga akan menghapus ${listGroupDiSeksiIni.length} Hub di dalamnya secara permanen!',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                child: const Text('Hapus'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final bool confirm = await ConfirmDialog.show(
+      context: context,
+      title: 'Hapus Seksi?',
+      message:
+          'Apakah Anda yakin ingin menghapus seksi "$sectionName"?\n\n'
+          'Peringatan: Tindakan ini juga akan menghapus ${listGroupDiSeksiIni.length} Hub di dalamnya secara permanen!',
+      confirmText: 'Hapus',
+      themeColor: Colors.red,
+    );
 
     if (confirm) {
       await _controller.deleteMainSection(sectionName);
