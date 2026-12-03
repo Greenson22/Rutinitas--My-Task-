@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
 import '../../../../core/presentation/widgets/base_popup_dialog.dart';
 import '../../domain/entities/daily_progress.dart';
@@ -32,6 +33,8 @@ class TaskFormDialog extends StatefulWidget {
     required bool isActive,
     required TodayVisibility todayVisibility,
     String note,
+    int? titleColorValue,
+    bool clearTitleColor,
     int? countToday,
     String? countDate,
     int? totalCount,
@@ -54,6 +57,7 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
   late TaskKind _kind;
   late bool _isActive;
   late TodayVisibility _todayVisibility;
+  Color? _selectedTitleColor;
   bool _submitting = false;
   String? _submitError;
 
@@ -66,6 +70,8 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
     _kind = task?.kind ?? TaskKind.habit;
     _isActive = task?.isActive ?? true;
     _todayVisibility = task?.todayVisibility ?? TodayVisibility.auto;
+    _selectedTitleColor =
+        task?.titleColorValue != null ? Color(task!.titleColorValue!) : null;
     _nameController = TextEditingController(text: task?.name ?? '');
     _noteController = TextEditingController(text: task?.note ?? '');
     _targetDailyController = TextEditingController(
@@ -190,6 +196,8 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
                 ),
                 maxLines: 2,
               ),
+              const SizedBox(height: 14),
+              _buildTitleColorSection(),
               const SizedBox(height: 8),
               DropdownButtonFormField<TaskKind>(
                 key: const Key('taskKindField'),
@@ -380,6 +388,146 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
     return int.tryParse(trimmed) ?? 0;
   }
 
+  Widget _buildTitleColorSection() {
+    final palette = <Color>[
+      Colors.black87,
+      Colors.indigo,
+      Colors.teal,
+      Colors.deepPurple,
+      Colors.blue[700]!,
+      Colors.green[700]!,
+      Colors.amber[800]!,
+      Colors.redAccent,
+      Colors.brown,
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Warna Tulisan Tugas',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Colors.blueGrey[700],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final color in palette)
+              GestureDetector(
+                onTap: () => setState(
+                  () => _selectedTitleColor =
+                      color == Colors.black87 ? null : color,
+                ),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: (_selectedTitleColor == null &&
+                                  color == Colors.black87) ||
+                              _selectedTitleColor?.toARGB32() ==
+                                  color.toARGB32()
+                          ? Colors.indigo
+                          : Colors.grey.shade300,
+                      width: 2.5,
+                    ),
+                  ),
+                ),
+              ),
+            ActionChip(
+              avatar: const Icon(Icons.auto_awesome_rounded, size: 16),
+              label: const Text('Otomatis', style: TextStyle(fontSize: 12)),
+              onPressed: () {
+                setState(() {
+                  _selectedTitleColor = _autoColorFromName(
+                    _nameController.text.trim(),
+                  );
+                });
+              },
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.color_lens_rounded, size: 16),
+              label: const Text('Bola Warna', style: TextStyle(fontSize: 12)),
+              onPressed: _openColorWheelPicker,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Color _autoColorFromName(String name) {
+    final source = name.isEmpty ? 'Tugas' : name.toUpperCase();
+    var hash = 0;
+    for (final code in source.codeUnits) {
+      hash = (hash * 31 + code) & 0x7FFFFFFF;
+    }
+    final hue = (hash % 360).toDouble();
+    return HSLColor.fromAHSL(1.0, hue, 0.65, 0.38).toColor();
+  }
+
+  Future<void> _openColorWheelPicker() async {
+    var tempColor = _selectedTitleColor ?? Colors.indigo;
+    final picked = await showDialog<Color>(
+      context: context,
+      builder: (dialogContext) => BasePopupDialog(
+        title: const Text(
+          'Pilih Warna Tulisan',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: SingleChildScrollView(
+            child: ColorPicker(
+              pickerColor: tempColor,
+              onColorChanged: (color) => tempColor = color,
+              enableAlpha: false,
+              pickerAreaHeightPercent: 0.7,
+            ),
+          ),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () => Navigator.of(dialogContext).pop(tempColor),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.indigo,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Pilih'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedTitleColor = picked);
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() {
@@ -412,6 +560,8 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
       isActive: _isActive,
       todayVisibility: _todayVisibility,
       note: _noteController.text.trim(),
+      titleColorValue: _selectedTitleColor?.toARGB32(),
+      clearTitleColor: _selectedTitleColor == null,
       countToday: countToday,
       countDate: countDate,
       totalCount: totalCount,

@@ -4,6 +4,7 @@ import '../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_kind.dart';
 import '../../domain/entities/today_visibility.dart';
+import '../../domain/operations/dashboard_summary.dart';
 
 enum TaskAction { edit, toggleActive, moveToCategory, delete }
 
@@ -83,6 +84,7 @@ class _TaskTileState extends State<TaskTile> {
   Widget build(BuildContext context) {
     final countToday = task.countOn(widget.todayKey);
     final isInactive = !task.isActive;
+    final targetMet = isTaskTargetMetToday(task, widget.todayKey);
     final kindColor = _iconColor(task.kind, widget.isJournalLinked);
 
     return Opacity(
@@ -146,11 +148,13 @@ class _TaskTileState extends State<TaskTile> {
                               fontWeight: FontWeight.w600,
                               color: isInactive
                                   ? Colors.grey[700]
-                                  : Colors.black87,
+                                  : (task.titleColorValue != null
+                                      ? Color(task.titleColorValue!)
+                                      : Colors.black87),
                             ),
                           ),
                           const SizedBox(height: 2),
-                          _buildSubtitle(countToday, kindColor),
+                          _buildSubtitle(countToday, targetMet, kindColor),
                           if (task.note.trim().isNotEmpty) ...[
                             const SizedBox(height: 2),
                             Text(
@@ -270,7 +274,8 @@ class _TaskTileState extends State<TaskTile> {
     );
   }
 
-  Widget _buildSubtitle(int countToday, Color kindColor) {
+  Widget _buildSubtitle(int countToday, bool targetMet, Color kindColor) {
+    final dailyColor = targetMet ? Colors.green[700]! : kindColor;
     final dailyText = _dailyText(countToday);
     final totalTarget = task.targetTotal > 0 ? ' / ${task.targetTotal}' : '';
 
@@ -282,7 +287,7 @@ class _TaskTileState extends State<TaskTile> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: kindColor,
+              color: dailyColor,
             ),
           ),
           TextSpan(

@@ -78,6 +78,7 @@ TaskMasterData addTaskTo(
   required bool isActive,
   TodayVisibility todayVisibility = TodayVisibility.auto,
   String note = '',
+  int? titleColorValue,
   required DateTime now,
 }) {
   final error = validateTaskName(name);
@@ -113,6 +114,7 @@ TaskMasterData addTaskTo(
     updatedAt: now,
     todayVisibility: todayVisibility,
     note: note.trim(),
+    titleColorValue: titleColorValue,
   );
 
   final categories = [...data.categories];
@@ -135,6 +137,8 @@ TaskMasterData updateTaskIn(
   required bool isActive,
   TodayVisibility? todayVisibility,
   String? note,
+  int? titleColorValue,
+  bool clearTitleColor = false,
   int? countToday,
   String? countDate,
   int? totalCount,
@@ -191,6 +195,9 @@ TaskMasterData updateTaskIn(
         isActive: isActive,
         todayVisibility: todayVisibility ?? task.todayVisibility,
         note: note != null ? note.trim() : task.note,
+        titleColorValue: clearTitleColor
+            ? null
+            : (titleColorValue ?? task.titleColorValue),
         updatedAt: now,
       );
     },

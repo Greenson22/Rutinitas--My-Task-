@@ -218,6 +218,7 @@ class TaskMasterMapper {
       updatedAt: updatedAt,
       todayVisibility: todayVisibility,
       note: (json['note'] as String?) ?? '',
+      titleColorValue: (json['titleColorValue'] as num?)?.toInt(),
       history: history,
     );
   }
@@ -327,6 +328,7 @@ class TaskMasterMapper {
       'sortOrder': task.sortOrder,
       'todayVisibility': task.todayVisibility.jsonValue,
       if (task.note.isNotEmpty) 'note': task.note,
+      if (task.titleColorValue != null) 'titleColorValue': task.titleColorValue,
       'count': task.totalCount,
       'countToday': countToday,
       'targetCountToday': task.targetDaily,

@@ -614,6 +614,8 @@ class CategoryDetailScreenState extends State<CategoryDetailScreen> {
               required bool isActive,
               required todayVisibility,
               note = '',
+              titleColorValue,
+              clearTitleColor = false,
               countToday,
               countDate,
               totalCount,
@@ -628,6 +630,7 @@ class CategoryDetailScreenState extends State<CategoryDetailScreen> {
                   isActive: isActive,
                   todayVisibility: todayVisibility,
                   note: note,
+                  titleColorValue: titleColorValue,
                 );
               }
               return controller.updateTask(
@@ -640,6 +643,8 @@ class CategoryDetailScreenState extends State<CategoryDetailScreen> {
                 isActive: isActive,
                 todayVisibility: todayVisibility,
                 note: note,
+                titleColorValue: titleColorValue,
+                clearTitleColor: clearTitleColor,
                 countToday: countToday,
                 countDate: countDate,
                 totalCount: totalCount,
