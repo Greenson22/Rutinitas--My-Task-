@@ -189,127 +189,56 @@ class _TaskTileState extends State<TaskTile> {
                         ),
                       ),
                     if (widget.onAction != null && _showMenu)
-                      PopupMenuButton<dynamic>(
+                      AppPopupMenuButton<String>(
                         key: Key('taskMenu_${task.id}'),
                         tooltip: 'Aksi tugas ${task.name}',
+                        icon: Icons.more_vert,
+                        iconColor: Colors.blueGrey,
                         onSelected: (value) {
-                          if (value is TaskAction) {
-                            widget.onAction!(value);
-                          } else if (value is TodayVisibility) {
-                            widget.onChangeVisibility?.call(value);
+                          if (value == 'history') {
+                            widget.onShowHistory?.call();
+                          } else if (value == 'edit') {
+                            widget.onAction!(TaskAction.edit);
+                          } else if (value == 'toggleActive') {
+                            widget.onAction!(TaskAction.toggleActive);
+                          } else if (value == 'moveToCategory') {
+                            widget.onAction!(TaskAction.moveToCategory);
+                          } else if (value == 'delete') {
+                            widget.onAction!(TaskAction.delete);
                           }
                         },
-                        itemBuilder: (context) => [
-                          const PopupMenuItem(
-                            value: TaskAction.edit,
-                            child: ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(Icons.edit_outlined),
-                              title: Text('Ubah'),
+                        items: [
+                          if (widget.onShowHistory != null)
+                            const AppPopupMenuItemData<String>(
+                              value: 'history',
+                              label: 'Riwayat',
+                              icon: Icons.history_rounded,
+                              color: Colors.blueGrey,
                             ),
+                          const AppPopupMenuItemData<String>(
+                            value: 'edit',
+                            label: 'Ubah',
+                            icon: Icons.edit_outlined,
                           ),
-                          if (widget.onChangeVisibility != null)
-                            PopupMenuItem<dynamic>(
-                              enabled: false,
-                              child: PopupMenuButton<TodayVisibility>(
-                                tooltip: 'Pilih visibilitas',
-                                onSelected: (visibility) {
-                                  Navigator.of(context).pop();
-                                  widget.onChangeVisibility?.call(visibility);
-                                },
-                                itemBuilder: (context) => [
-                                  PopupMenuItem(
-                                    key: Key('visibilityOption_auto_${task.id}'),
-                                    value: TodayVisibility.auto,
-                                    child: Row(
-                                      children: [
-                                        if (task.todayVisibility == TodayVisibility.auto)
-                                          const Icon(Icons.check, size: 18, color: Colors.indigo)
-                                        else
-                                          const SizedBox(width: 18),
-                                        const SizedBox(width: 8),
-                                        const Text('Otomatis'),
-                                      ],
-                                    ),
-                                  ),
-                                  PopupMenuItem(
-                                    key: Key('visibilityOption_always_${task.id}'),
-                                    value: TodayVisibility.always,
-                                    child: Row(
-                                      children: [
-                                        if (task.todayVisibility == TodayVisibility.always)
-                                          const Icon(Icons.check, size: 18, color: Colors.indigo)
-                                        else
-                                          const SizedBox(width: 18),
-                                        const SizedBox(width: 8),
-                                        const Text('Selalu'),
-                                      ],
-                                    ),
-                                  ),
-                                  PopupMenuItem(
-                                    key: Key('visibilityOption_never_${task.id}'),
-                                    value: TodayVisibility.never,
-                                    child: Row(
-                                      children: [
-                                        if (task.todayVisibility == TodayVisibility.never)
-                                          const Icon(Icons.check, size: 18, color: Colors.indigo)
-                                        else
-                                          const SizedBox(width: 18),
-                                        const SizedBox(width: 8),
-                                        const Text('Sembunyikan'),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                                child: ListTile(
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  leading: const Icon(Icons.visibility_outlined),
-                                  title: const Text('Tampil di Hari Ini'),
-                                  trailing: const Icon(Icons.arrow_right, size: 20),
-                                ),
-                              ),
-                            ),
-                          PopupMenuItem(
-                            value: TaskAction.toggleActive,
-                            child: ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                task.isActive
-                                    ? Icons.pause_circle_outline
-                                    : Icons.play_circle_outline,
-                              ),
-                              title: Text(
-                                task.isActive ? 'Nonaktifkan' : 'Aktifkan',
-                              ),
-                            ),
+                          AppPopupMenuItemData<String>(
+                            value: 'toggleActive',
+                            label: task.isActive ? 'Nonaktifkan' : 'Aktifkan',
+                            icon: task.isActive
+                                ? Icons.pause_circle_outline
+                                : Icons.play_circle_outline,
                           ),
                           if (widget.onMoveToCategory != null)
-                            const PopupMenuItem(
-                              value: TaskAction.moveToCategory,
-                              child: ListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                leading: Icon(Icons.drive_file_move_outline),
-                                title: Text('Pindahkan'),
-                              ),
+                            const AppPopupMenuItemData<String>(
+                              value: 'moveToCategory',
+                              label: 'Pindahkan',
+                              icon: Icons.drive_file_move_outline,
                             ),
-                          const PopupMenuItem(
-                            value: TaskAction.delete,
-                            child: ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.delete_outline,
-                                color: Colors.red,
-                              ),
-                              title: Text(
-                                'Hapus',
-                                style: TextStyle(color: Colors.red),
-                              ),
-                            ),
+                          const AppPopupMenuItemData<String>(
+                            value: 'delete',
+                            label: 'Hapus',
+                            icon: Icons.delete_outline,
+                            isDestructive: true,
+                            showDividerBefore: true,
                           ),
                         ],
                       ),
