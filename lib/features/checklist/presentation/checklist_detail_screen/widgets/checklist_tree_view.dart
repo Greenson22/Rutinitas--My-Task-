@@ -120,12 +120,13 @@ class ChecklistTreeView extends StatelessWidget {
 
               // ====================================================
               if (isEditMode) ...[
-                Checkbox(
-                  value: isCurrentlySelected,
-                  activeColor: Colors.indigo,
-                  onChanged: (bool? checked) =>
-                      onSelectItem(item, checked == true),
-                ),
+                if (monitorSourceLabel == null)
+                  Checkbox(
+                    value: isCurrentlySelected,
+                    activeColor: Colors.indigo,
+                    onChanged: (bool? checked) =>
+                        onSelectItem(item, checked == true),
+                  ),
                 IconButton(
                   icon: const Icon(Icons.arrow_upward, size: 16),
                   color: isFirst ? Colors.grey[300] : Colors.indigo,
@@ -609,10 +610,14 @@ class ChecklistTreeView extends StatelessWidget {
                           color: Colors.deepOrange,
                         ),
                     ],
-                    const AppPopupMenuItemData<String>(
+                    AppPopupMenuItemData<String>(
                       value: 'delete',
-                      label: 'Hapus Item',
-                      icon: Icons.delete_outline,
+                      label: monitorSourceLabel != null
+                          ? 'Lepas Item'
+                          : 'Hapus Item',
+                      icon: monitorSourceLabel != null
+                          ? Icons.link_off_rounded
+                          : Icons.delete_outline,
                       isDestructive: true,
                       showDividerBefore: true,
                     ),

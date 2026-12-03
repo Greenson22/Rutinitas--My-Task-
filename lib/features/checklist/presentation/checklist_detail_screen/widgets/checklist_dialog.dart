@@ -14,7 +14,10 @@ import 'checklist_control_panel.dart';
 import 'checklist_tree_view.dart';
 import 'checklist_note_view.dart';
 import '../controllers/checklist_dialog_controller.dart';
+import '../../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../../../../core/presentation/widgets/base_popup_dialog.dart';
+import '../../../../../core/presentation/widgets/confirm_dialog.dart';
+import '../../../../../core/presentation/widgets/move_target_picker_dialog.dart';
 
 class DailyChecklistDialog extends StatefulWidget {
   final DailySubject subject;
@@ -508,6 +511,20 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
     return (sourceSubject: sourceSubject, item: sourceItem);
   }
 
+  void _moveMonitorEntryOrder(
+    List<MonitorItemRef> list,
+    int index,
+    int delta,
+  ) {
+    final newIndex = index + delta;
+    if (newIndex < 0 || newIndex >= list.length) return;
+    setState(() {
+      final item = list.removeAt(index);
+      list.insert(newIndex, item);
+    });
+    widget.onDataChanged();
+  }
+
   void _showAddMonitorParentDialog({
     MonitorItemRef? existingParent,
     List<MonitorItemRef>? targetList,
@@ -517,171 +534,189 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
     );
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => BasePopupDialog(
         title: Text(
           existingParent == null ? 'Tambah Parent Monitor' : 'Ubah Nama Parent',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Nama kelompok/parent...',
-            border: OutlineInputBorder(),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(
+              hintText: 'Nama kelompok/parent...',
+              border: OutlineInputBorder(),
+            ),
           ),
-          ElevatedButton(
-            onPressed: () {
-              final title = controller.text.trim();
-              if (title.isEmpty) return;
-              setState(() {
-                if (existingParent != null) {
-                  existingParent.parentTitle = title;
-                } else {
-                  (targetList ?? widget.subject.monitorItems).add(
-                    MonitorItemRef(
-                      isGroupParent: true,
-                      parentTitle: title,
-                    ),
-                  );
-                }
-              });
-              widget.onDataChanged();
-              Navigator.pop(ctx);
-            },
-            child: const Text('Simpan'),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.indigo,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () {
+                  final title = controller.text.trim();
+                  if (title.isEmpty) return;
+                  setState(() {
+                    if (existingParent != null) {
+                      existingParent.parentTitle = title;
+                    } else {
+                      (targetList ?? widget.subject.monitorItems).add(
+                        MonitorItemRef(
+                          isGroupParent: true,
+                          parentTitle: title,
+                        ),
+                      );
+                    }
+                  });
+                  widget.onDataChanged();
+                  Navigator.pop(ctx);
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  void _showMonitorParentActions(
+  Future<void> _showMonitorParentActions(
     MonitorItemRef entry,
     List<MonitorItemRef> containerList,
-  ) {
-    showModalBottomSheet(
+    Offset globalPosition,
+  ) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final selected = await showMenu<String>(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(globalPosition.dx, globalPosition.dy, 0, 0),
+        Offset.zero & overlay.size,
       ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: Row(
-                children: [
-                  const Icon(Icons.folder_outlined, color: Colors.indigo),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      entry.parentTitle ?? 'Parent',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.add_circle_outline, color: Colors.teal),
-              title: const Text('Tambah Item Monitor'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showAddMonitorItemDialog(targetParent: entry);
-              },
-            ),
-            ListTile(
-              leading: const Icon(
-                Icons.create_new_folder_outlined,
-                color: Colors.indigo,
-              ),
-              title: const Text('Tambah Sub-Parent'),
-              onTap: () {
-                Navigator.pop(ctx);
-                setState(() => entry.isExpanded = true);
-                _showAddMonitorParentDialog(targetList: entry.children);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined, color: Colors.blueGrey),
-              title: const Text('Ubah Nama Parent'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showAddMonitorParentDialog(existingParent: entry);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
-              title: const Text(
-                'Hapus Parent',
-                style: TextStyle(color: Colors.redAccent),
-              ),
-              onTap: () async {
-                Navigator.pop(ctx);
-                final confirm = await showDialog<bool>(
-                  context: context,
-                  builder: (dCtx) => AlertDialog(
-                    title: const Text('Hapus Parent Monitor?'),
-                    content: Text(
-                      'Hapus parent "${entry.parentTitle ?? 'Parent'}" beserta seluruh daftar bayangan di dalamnya?\n(Item asli di card sumber tidak akan terhapus.)',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(dCtx, false),
-                        child: const Text('Batal'),
-                      ),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.redAccent,
-                          foregroundColor: Colors.white,
-                        ),
-                        onPressed: () => Navigator.pop(dCtx, true),
-                        child: const Text('Hapus'),
-                      ),
-                    ],
-                  ),
-                );
-                if (confirm == true) {
-                  setState(() => containerList.remove(entry));
-                  widget.onDataChanged();
-                }
-              },
-            ),
-          ],
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      items: AppPopupMenuHelper.buildEntries<String>([
+        const AppPopupMenuItemData(
+          value: 'add_item',
+          label: 'Tambah Item Monitor',
+          icon: Icons.add_circle_outline,
+          color: Colors.teal,
         ),
-      ),
+        const AppPopupMenuItemData(
+          value: 'add_subparent',
+          label: 'Tambah Sub-Parent',
+          icon: Icons.create_new_folder_outlined,
+          color: Colors.indigo,
+        ),
+        const AppPopupMenuItemData(
+          value: 'rename',
+          label: 'Ubah Nama Parent',
+          icon: Icons.edit_outlined,
+          color: Colors.blueGrey,
+        ),
+        const AppPopupMenuItemData(
+          value: 'delete',
+          label: 'Hapus Parent',
+          icon: Icons.delete_outline,
+          isDestructive: true,
+          showDividerBefore: true,
+        ),
+      ]),
     );
+
+    if (!mounted || selected == null) return;
+    switch (selected) {
+      case 'add_item':
+        _showAddMonitorItemDialog(targetParent: entry);
+        break;
+      case 'add_subparent':
+        setState(() => entry.isExpanded = true);
+        _showAddMonitorParentDialog(targetList: entry.children);
+        break;
+      case 'rename':
+        _showAddMonitorParentDialog(existingParent: entry);
+        break;
+      case 'delete':
+        final confirm = await ConfirmDialog.show(
+          context: context,
+          title: 'Hapus Parent Monitor?',
+          message:
+              'Hapus parent "${entry.parentTitle ?? 'Parent'}" beserta seluruh daftar bayangan di dalamnya?\n(Item asli di card sumber tidak akan terhapus.)',
+          confirmText: 'Hapus',
+        );
+        if (confirm) {
+          setState(() => containerList.remove(entry));
+          widget.onDataChanged();
+        }
+        break;
+    }
   }
 
   Widget _buildMonitorParentNode(
     MonitorItemRef entry,
     List<MonitorItemRef> containerList,
+    int index,
+    int total,
   ) {
+    final isFirst = index == 0;
+    final isLast = index == total - 1;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InkWell(
-          onTap: () {
-            setState(() => entry.isExpanded = !entry.isExpanded);
-            widget.onDataChanged();
-          },
-          onLongPress: () => _showMonitorParentActions(entry, containerList),
-          child: Padding(
+        GestureDetector(
+          onLongPressStart: (details) => _showMonitorParentActions(
+            entry,
+            containerList,
+            details.globalPosition,
+          ),
+          child: InkWell(
+            onTap: () {
+              setState(() => entry.isExpanded = !entry.isExpanded);
+              widget.onDataChanged();
+            },
+            child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             child: Row(
               children: [
+                if (isEditMode) ...[
+                  IconButton(
+                    icon: const Icon(Icons.arrow_upward, size: 16),
+                    color: isFirst ? Colors.grey[300] : Colors.indigo,
+                    onPressed: isFirst
+                        ? null
+                        : () => _moveMonitorEntryOrder(containerList, index, -1),
+                    constraints: const BoxConstraints(),
+                    padding: const EdgeInsets.all(2),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.arrow_downward, size: 16),
+                    color: isLast ? Colors.grey[300] : Colors.indigo,
+                    onPressed: isLast
+                        ? null
+                        : () => _moveMonitorEntryOrder(containerList, index, 1),
+                    constraints: const BoxConstraints(),
+                    padding: const EdgeInsets.all(2),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 Icon(
                   entry.isExpanded
                       ? Icons.keyboard_arrow_down_rounded
@@ -710,6 +745,7 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
             ),
           ),
         ),
+        ),
         if (entry.isExpanded)
           Padding(
             padding: const EdgeInsets.only(left: 18.0),
@@ -729,7 +765,12 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                     children: List.generate(entry.children.length, (cIdx) {
                       final child = entry.children[cIdx];
                       if (child.isGroupParent) {
-                        return _buildMonitorParentNode(child, entry.children);
+                        return _buildMonitorParentNode(
+                          child,
+                          entry.children,
+                          cIdx,
+                          entry.children.length,
+                        );
                       }
                       return _buildMonitorShadowRow(
                         child,
@@ -744,6 +785,29 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
     );
   }
 
+  Future<void> _confirmRemoveMonitorItem(
+    List<MonitorItemRef> containerList,
+    int index,
+    String itemName,
+    String sourceSubjectName,
+  ) async {
+    final confirm = await ConfirmDialog.show(
+      context: context,
+      title: 'Lepas Item Bayangan?',
+      message:
+          'Lepaskan "$itemName" dari daftar monitor?\n(Item asli di "$sourceSubjectName" tidak akan terhapus.)',
+      confirmText: 'Lepaskan',
+    );
+    if (confirm) {
+      setState(() {
+        if (index >= 0 && index < containerList.length) {
+          containerList.removeAt(index);
+        }
+      });
+      widget.onDataChanged();
+    }
+  }
+
   Widget _buildMonitorShadowRow(
     MonitorItemRef ref,
     List<MonitorItemRef> containerList,
@@ -755,23 +819,20 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
     final sourceItem = resolved.item;
     final sourceSubject = resolved.sourceSubject;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: ChecklistTreeView(
+    return ChecklistTreeView(
             item: sourceItem,
             depth: 0,
-            isEditMode: false,
+            isEditMode: isEditMode,
             selectedItems: const [],
             highlightedItem: null,
             isFirst: index == 0,
             isLast: index == total - 1,
             monitorSourceLabel: 'Bayangan • Dari: ${sourceSubject.subjectName}',
             onSelectItem: (_, __) {},
-            onMoveOrder: (_, __) {},
+            onMoveOrder: (_, delta) =>
+                _moveMonitorEntryOrder(containerList, index, delta),
             onEditName: (target) => showEditNameDialogView(target),
-            onLongPressToggle: () {},
+            onLongPressToggle: () => setState(() => isEditMode = !isEditMode),
             onCheckStatusChanged: (target, val) {
               setState(() {
                 target.progress = (val == true) ? 'selesai' : 'belum';
@@ -784,7 +845,12 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
               handleTapToggleStatusView(target);
             },
             onAddChild: (_) {},
-            onDeleteItem: (_) {},
+            onDeleteItem: (_) => _confirmRemoveMonitorItem(
+              containerList,
+              index,
+              sourceItem.subjectName,
+              sourceSubject.subjectName,
+            ),
             onToggleItemType: handleToggleItemTypeView,
             onUpdateProgressValue: showUpdateProgressValueDialogView,
             sessionFilledProgressValues: _sessionFilledProgressValues,
@@ -795,47 +861,7 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
             onToggleExpansion: (target) {
               setState(() => target.isExpanded = !target.isExpanded);
             },
-          ),
-        ),
-        IconButton(
-          tooltip: 'Lepas dari Monitor',
-          icon: const Icon(
-            Icons.link_off_rounded,
-            size: 18,
-            color: Colors.redAccent,
-          ),
-          constraints: const BoxConstraints(),
-          padding: const EdgeInsets.all(6),
-          onPressed: () async {
-            final confirm = await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Lepas Item Bayangan?'),
-                content: Text(
-                  'Lepaskan "${sourceItem.subjectName}" dari daftar monitor?\n(Item asli di "${sourceSubject.subjectName}" tidak akan terhapus.)',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('Batal'),
-                  ),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Lepaskan'),
-                  ),
-                ],
-              ),
-            );
-            if (confirm == true) {
-              setState(() {
-                containerList.remove(ref);
-              });
-              widget.onDataChanged();
-            }
-          },
-        ),
-      ],
-    );
+          );
   }
 
   Widget _buildMonitorListView() {
@@ -908,7 +934,12 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
               itemBuilder: (context, index) {
                 final entry = items[index];
                 if (entry.isGroupParent) {
-                  return _buildMonitorParentNode(entry, items);
+                  return _buildMonitorParentNode(
+                    entry,
+                    items,
+                    index,
+                    items.length,
+                  );
                 }
 
                 return _buildMonitorShadowRow(
@@ -937,10 +968,48 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
         )
         .toList();
 
-    final sections = otherSubjects.map((s) => s.section).toSet().toList();
-    String? selectedSection = sections.length == 1 ? sections.first : null;
-    DailySubject? selectedSubject;
+    if (otherSubjects.isEmpty) {
+      showDialog(
+        context: context,
+        builder: (ctx) => BasePopupDialog(
+          title: const Text(
+            'Pilih Item untuk Dimonitor',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          themeColor: Colors.indigo,
+          titleColor: Colors.white,
+          content: const Padding(
+            padding: EdgeInsets.all(20.0),
+            child: Text('Tidak ada card list lain di grup ini.'),
+          ),
+        ),
+      );
+      return;
+    }
 
+    MoveTargetPickerDialog.showGrouped<DailySubject>(
+      context: context,
+      title: 'Pilih Card untuk Dimonitor',
+      themeColor: Colors.indigo,
+      items: otherSubjects,
+      sectionOf: (s) => s.section,
+      itemTitle: (s) => s.subjectName,
+      itemSubtitle: (s) => '${s.subMateri.length} item',
+      itemIconEmoji: (s) => s.icon,
+      onSelect: (selectedSubject) {
+        _showPickMonitorItemFromSubjectDialog(selectedSubject, targetList);
+      },
+    );
+  }
+
+  void _showPickMonitorItemFromSubjectDialog(
+    DailySubject selectedSubject,
+    List<MonitorItemRef> targetList,
+  ) {
     List<({SubSubjectItem item, int depth})> flattenWithDepth(
       List<SubSubjectItem> list, [
       int depth = 0,
@@ -955,174 +1024,133 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
       return result;
     }
 
+    final flatItems = flattenWithDepth(selectedSubject.subMateri);
+
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          Widget body;
-          String titleText = 'Pilih Seksi';
-
-          if (otherSubjects.isEmpty) {
-            titleText = 'Pilih Item untuk Dimonitor';
-            body = const Text('Tidak ada card list lain di grup ini.');
-          } else if (selectedSection == null) {
-            titleText = '1. Pilih Seksi';
-            body = ListView.builder(
-              shrinkWrap: true,
-              itemCount: sections.length,
-              itemBuilder: (context, idx) {
-                final sec = sections[idx];
-                final count = otherSubjects
-                    .where((s) => s.section == sec)
-                    .length;
-                return ListTile(
-                  leading: const Icon(Icons.folder_outlined, color: Colors.indigo),
-                  title: Text(sec),
-                  subtitle: Text('$count card checklist'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    setDialogState(() => selectedSection = sec);
-                  },
-                );
-              },
-            );
-          } else if (selectedSubject == null) {
-            titleText = '2. Pilih Card ($selectedSection)';
-            final cardsInSection = otherSubjects
-                .where((s) => s.section == selectedSection)
-                .toList();
-            body = ListView.builder(
-              shrinkWrap: true,
-              itemCount: cardsInSection.length,
-              itemBuilder: (context, idx) {
-                final card = cardsInSection[idx];
-                return ListTile(
-                  leading: Text(card.icon, style: const TextStyle(fontSize: 18)),
-                  title: Text(card.subjectName),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    setDialogState(() => selectedSubject = card);
-                  },
-                );
-              },
-            );
-          } else {
-            titleText = '3. Pilih Item (${selectedSubject!.subjectName})';
-            final flatItems = flattenWithDepth(selectedSubject!.subMateri);
-            body = ListView.builder(
-              shrinkWrap: true,
-              itemCount: flatItems.length,
-              itemBuilder: (context, idx) {
-                final entry = flatItems[idx];
-                final it = entry.item;
-                final depth = entry.depth;
-                final alreadyAdded = targetList.any(
-                  (m) =>
-                      !m.isGroupParent &&
-                      m.sourceSubjectName == selectedSubject!.subjectName &&
-                      m.sourceItemId == it.id,
-                );
-                return ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.only(
-                    left: 12.0 + (depth * 18.0),
-                    right: 8.0,
-                  ),
-                  leading: depth > 0
-                      ? const Icon(
-                          Icons.subdirectory_arrow_right,
-                          size: 16,
-                          color: Colors.grey,
-                        )
-                      : null,
-                  title: Text(
-                    it.subjectName,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: depth == 0 ? FontWeight.w600 : FontWeight.normal,
-                    ),
-                  ),
-                  trailing: alreadyAdded
-                      ? const Icon(
-                          Icons.check_circle,
-                          color: Colors.teal,
-                          size: 20,
-                        )
-                      : const Icon(
-                          Icons.add_circle_outline,
-                          color: Colors.indigo,
-                          size: 20,
-                        ),
-                  onTap: () {
-                    setState(() {
-                      if (alreadyAdded) {
-                        targetList.removeWhere(
-                          (m) =>
-                              !m.isGroupParent &&
-                              m.sourceSubjectName == selectedSubject!.subjectName &&
-                              m.sourceItemId == it.id,
-                        );
-                      } else {
-                        targetList.add(
-                          MonitorItemRef(
-                            sourceSubjectName: selectedSubject!.subjectName,
-                            sourceItemId: it.id,
-                          ),
-                        );
-                      }
-                    });
-                    setDialogState(() {});
-                    widget.onDataChanged();
-                  },
-                );
-              },
-            );
-          }
-
-          return AlertDialog(
-            title: Row(
-              children: [
-                if (selectedSubject != null ||
-                    (selectedSection != null && sections.length > 1))
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, size: 20),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () {
-                      setDialogState(() {
-                        if (selectedSubject != null) {
-                          selectedSubject = null;
-                        } else {
-                          selectedSection = null;
-                        }
-                      });
-                    },
-                  ),
-                if (selectedSubject != null ||
-                    (selectedSection != null && sections.length > 1))
-                  const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    titleText,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
+          return BasePopupDialog(
+            title: Text(
+              'Pilih Item (${selectedSubject.subjectName})',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
             ),
+            themeColor: Colors.indigo,
+            titleColor: Colors.white,
             content: SizedBox(
               width: double.maxFinite,
-              child: body,
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Selesai'),
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                itemCount: flatItems.length,
+                itemBuilder: (context, idx) {
+                  final entry = flatItems[idx];
+                  final it = entry.item;
+                  final depth = entry.depth;
+                  final alreadyAdded = targetList.any(
+                    (m) =>
+                        !m.isGroupParent &&
+                        m.sourceSubjectName == selectedSubject.subjectName &&
+                        m.sourceItemId == it.id,
+                  );
+
+                  String? numericInfo;
+                  if (it.itemType == 'progress') {
+                    numericInfo = 'Progress: ${it.currentValue} / ${it.targetValue}';
+                  } else if (it.itemType == 'countdown') {
+                    numericInfo = 'Hitung Mundur: ${it.currentValue} / ${it.targetValue}';
+                  }
+
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.only(
+                      left: 16.0 + (depth * 18.0),
+                      right: 12.0,
+                    ),
+                    leading: depth > 0
+                        ? const Icon(
+                            Icons.subdirectory_arrow_right,
+                            size: 16,
+                            color: Colors.grey,
+                          )
+                        : null,
+                    title: Text(
+                      it.subjectName,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: depth == 0 ? FontWeight.w600 : FontWeight.normal,
+                      ),
+                    ),
+                    subtitle: numericInfo != null
+                        ? Text(
+                            numericInfo,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: it.itemType == 'progress'
+                                  ? Colors.teal
+                                  : Colors.deepOrange,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          )
+                        : null,
+                    trailing: alreadyAdded
+                        ? const Icon(
+                            Icons.check_circle,
+                            color: Colors.teal,
+                            size: 20,
+                          )
+                        : const Icon(
+                            Icons.add_circle_outline,
+                            color: Colors.indigo,
+                            size: 20,
+                          ),
+                    onTap: () {
+                      setState(() {
+                        if (alreadyAdded) {
+                          targetList.removeWhere(
+                            (m) =>
+                                !m.isGroupParent &&
+                                m.sourceSubjectName == selectedSubject.subjectName &&
+                                m.sourceItemId == it.id,
+                          );
+                        } else {
+                          targetList.add(
+                            MonitorItemRef(
+                              sourceSubjectName: selectedSubject.subjectName,
+                              sourceItemId: it.id,
+                            ),
+                          );
+                        }
+                      });
+                      setDialogState(() {});
+                      widget.onDataChanged();
+                    },
+                  );
+                },
               ),
-            ],
+            ),
+            footer: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.indigo,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Selesai'),
+                  ),
+                ],
+              ),
+            ),
           );
         },
       ),
