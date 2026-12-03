@@ -2,6 +2,7 @@
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:rutinitasku/features/documents/data/services/document_file_service.dart';
 import 'package:rutinitasku/features/documents/presentation/controllers/documents_controller.dart';
@@ -559,14 +560,63 @@ class ChecklistTreeView extends StatelessWidget {
                       ),
               ),
               if (isEditMode) ...[
-                PopupMenuButton<String>(
-                  icon: const Icon(
-                    Icons.more_vert,
-                    color: Colors.blueGrey,
-                    size: 20,
-                  ),
-                  constraints: const BoxConstraints(),
-                  padding: const EdgeInsets.all(4),
+                AppPopupMenuButton<String>(
+                  iconColor: Colors.blueGrey,
+                  items: [
+                    if (item.hasLinkedDocument)
+                      const AppPopupMenuItemData<String>(
+                        value: 'open_linked_file',
+                        label: 'Buka Berkas',
+                        icon: Icons.open_in_new,
+                        color: Colors.indigo,
+                      ),
+                    const AppPopupMenuItemData<String>(
+                      value: 'add_child',
+                      label: 'Tambah Anak',
+                      icon: Icons.add_circle_outline,
+                      color: Colors.teal,
+                    ),
+                    AppPopupMenuItemData<String>(
+                      value: 'toggle_disable',
+                      label: item.isDisabled
+                          ? 'Aktifkan Kembali'
+                          : 'Nonaktifkan List',
+                      icon: item.isDisabled
+                          ? Icons.check_circle_outline
+                          : Icons.block_flipped,
+                      color: item.isDisabled ? Colors.green : Colors.red,
+                    ),
+                    if (item.subMateri.isEmpty && !item.isDisabled) ...[
+                      if (item.itemType != 'normal')
+                        const AppPopupMenuItemData<String>(
+                          value: 'type_normal',
+                          label: 'Ubah ke Tipe Normal',
+                          icon: Icons.toggle_off_outlined,
+                          color: Colors.grey,
+                        ),
+                      if (item.itemType != 'progress')
+                        const AppPopupMenuItemData<String>(
+                          value: 'type_progress',
+                          label: 'Ubah ke Tipe Progress',
+                          icon: Icons.toggle_on_rounded,
+                          color: Colors.deepOrange,
+                        ),
+                      if (item.itemType != 'countdown')
+                        const AppPopupMenuItemData<String>(
+                          value: 'type_countdown',
+                          label: 'Ubah ke Tipe Hitung Mundur',
+                          icon: Icons.exposure_minus_1_rounded,
+                          color: Colors.deepOrange,
+                        ),
+                    ],
+                    const AppPopupMenuItemData<String>(
+                      value: 'delete',
+                      label: 'Hapus Item',
+                      icon: Icons.delete_outline,
+                      isDestructive: true,
+                      showDividerBefore: true,
+                    ),
+                  ],
                   onSelected: (String value) async {
                     if (value == 'open_linked_file') {
                       final baseDir = await StorageService().getBaseDirSetting();
@@ -636,135 +686,6 @@ class ChecklistTreeView extends StatelessWidget {
                       onDeleteItem(item);
                     }
                   },
-                  itemBuilder: (BuildContext context) => [
-                    if (item.hasLinkedDocument)
-                      const PopupMenuItem<String>(
-                        value: 'open_linked_file',
-                        child: Row(
-                          children: [
-                            Icon(Icons.open_in_new, size: 18, color: Colors.indigo),
-                            SizedBox(width: 8),
-                            Text('Buka Berkas'),
-                          ],
-                        ),
-                      ),
-                    PopupMenuItem<String>(
-                      value: 'add_child',
-                      child: Row(
-                        children: const [
-                          Icon(
-                            Icons.add_circle_outline,
-                            color: Colors.teal,
-                            size: 18,
-                          ),
-                          SizedBox(width: 8),
-                          Text('Tambah Anak', style: TextStyle(fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem<String>(
-                      value: 'toggle_disable',
-                      child: Row(
-                        children: [
-                          Icon(
-                            item.isDisabled
-                                ? Icons.check_circle_outline
-                                : Icons.block_flipped,
-                            color: item.isDisabled ? Colors.green : Colors.red,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            item.isDisabled
-                                ? 'Aktifkan Kembali'
-                                : 'Nonaktifkan List',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // =========================================================
-                    // OPSIONAL RUANG KONFIGURASI TIPE DI BAWAH UBAH TIPE PROGRESS
-                    // =========================================================
-                    if (item.subMateri.isEmpty && !item.isDisabled) ...[
-                      if (item.itemType != 'normal')
-                        PopupMenuItem<String>(
-                          value: 'type_normal',
-                          child: Row(
-                            children: const [
-                              Icon(
-                                Icons.toggle_off_outlined,
-                                color: Colors.grey,
-                                size: 18,
-                              ),
-                              SizedBox(width: 8),
-                              Text(
-                                'Ubah ke Tipe Normal',
-                                style: TextStyle(fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                      if (item.itemType != 'progress')
-                        PopupMenuItem<String>(
-                          value: 'type_progress',
-                          child: Row(
-                            children: const [
-                              Icon(
-                                Icons.toggle_on_rounded,
-                                color: Colors.deepOrange,
-                                size: 18,
-                              ),
-                              SizedBox(width: 8),
-                              Text(
-                                'Ubah ke Tipe Progress',
-                                style: TextStyle(fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                      if (item.itemType != 'countdown')
-                        PopupMenuItem<String>(
-                          value: 'type_countdown',
-                          child: Row(
-                            children: const [
-                              Icon(
-                                Icons.exposure_minus_1_rounded,
-                                color: Colors.deepOrange,
-                                size: 18,
-                              ),
-                              SizedBox(width: 8),
-                              Text(
-                                'Ubah ke Tipe Hitung Mundur',
-                                style: TextStyle(fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                    const PopupMenuDivider(),
-                    PopupMenuItem<String>(
-                      value: 'delete',
-                      child: Row(
-                        children: const [
-                          Icon(
-                            Icons.delete_outline,
-                            color: Colors.redAccent,
-                            size: 18,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            'Hapus Item',
-                            style: TextStyle(
-                              color: Colors.redAccent,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ),
               ],
               if (!isEditMode && item.subMateri.isNotEmpty)
