@@ -136,9 +136,27 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
                 controller: _nameController,
                 autofocus: true,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Nama Tugas',
+                  labelStyle: TextStyle(
+                    color: Colors.indigo[700],
+                    fontWeight: FontWeight.w600,
+                  ),
                   hintText: 'Contoh: Push up',
+                  filled: true,
+                  fillColor: Colors.indigo.withValues(alpha: 0.05),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: Colors.indigo.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: Colors.indigo.withValues(alpha: 0.2),
+                    ),
+                  ),
                 ),
                 maxLength: maxTaskNameLength,
                 validator: (value) => widget.onValidateName(value ?? ''),
@@ -148,9 +166,27 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
                 key: const Key('taskNoteField'),
                 controller: _noteController,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Catatan (opsional)',
+                  labelStyle: TextStyle(
+                    color: Colors.amber[800],
+                    fontWeight: FontWeight.w600,
+                  ),
                   hintText: 'Contoh: Minimal 15 menit setelah subuh',
+                  filled: true,
+                  fillColor: Colors.amber.withValues(alpha: 0.06),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: Colors.amber.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: Colors.amber.withValues(alpha: 0.25),
+                    ),
+                  ),
                 ),
                 maxLines: 2,
               ),
