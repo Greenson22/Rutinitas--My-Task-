@@ -179,6 +179,126 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
     );
   }
 
+  Future<void> _openManualReorderDialog() async {
+    final reordered = List<PromptItem>.from(_currentGroup.prompts);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => BasePopupDialog(
+          themeColor: Colors.indigo,
+          titleColor: Colors.white,
+          title: const Row(
+            children: [
+              Icon(Icons.drag_indicator_rounded, color: Colors.white, size: 22),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Atur Urutan Manual',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Padding(
+            padding: const EdgeInsets.all(12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 360),
+              child: ReorderableListView.builder(
+                shrinkWrap: true,
+                itemCount: reordered.length,
+                onReorder: (oldIndex, newIndex) {
+                  setDialogState(() {
+                    if (newIndex > oldIndex) newIndex -= 1;
+                    final item = reordered.removeAt(oldIndex);
+                    reordered.insert(newIndex, item);
+                  });
+                },
+                itemBuilder: (context, index) {
+                  final item = reordered[index];
+                  return Card(
+                    key: ValueKey(item.id),
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 6),
+                    color: Colors.grey.shade50,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(color: Colors.grey.shade200),
+                    ),
+                    child: ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 13,
+                        backgroundColor: Colors.indigo.withValues(alpha: 0.12),
+                        child: Text(
+                          '${index + 1}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.indigo,
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        item.actAs,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.drag_handle_rounded,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Batal'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.indigo,
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text(
+                    'Simpan Urutan',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      await _controller.reorderPromptItems(
+        group: _currentGroup,
+        reorderedPrompts: reordered,
+      );
+      if (mounted) setState(() {});
+    }
+  }
+
   Future<void> _showDeleteSingleDialog(PromptItem item) async {
     final confirmed = await ConfirmDialog.show(
       context: context,
@@ -756,11 +876,13 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
               iconColor: Colors.white,
               tooltip: 'Urutkan Prompt',
               onSelected: (String sortType) async {
-                final sortLabel = switch (sortType) {
-                  'az' => 'Abjad: A ➔ Z',
-                  'za' => 'Abjad: Z ➔ A',
-                  _ => 'Urutan Manual',
-                };
+                if (sortType == 'manual') {
+                  await _openManualReorderDialog();
+                  return;
+                }
+                final sortLabel = sortType == 'az'
+                    ? 'Abjad: A ➔ Z'
+                    : 'Abjad: Z ➔ A';
                 final confirmed = await ConfirmDialog.show(
                   context: context,
                   title: 'Urutkan Prompt?',
@@ -771,19 +893,19 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
                   icon: Icons.sort_rounded,
                 );
                 if (!confirmed || !mounted) return;
-                _controller.sortPromptItems(
+                await _controller.sortPromptItems(
                   group: _currentGroup,
                   sortType: sortType,
                   context: context,
                 );
-                setState(() {});
+                if (mounted) setState(() {});
               },
               items: [
                 AppPopupMenuItemData<String>(
                   value: 'manual',
-                  label: 'Urutan Manual',
+                  label: 'Urutan Manual (Atur Posisi)',
                   icon: Icons.tune_rounded,
-                  color: _controller.currentSortType == 'manual'
+                  color: _currentGroup.sortType == 'manual'
                       ? Colors.indigo
                       : Colors.grey,
                 ),
@@ -791,7 +913,7 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
                   value: 'az',
                   label: 'Abjad: A ➔ Z',
                   icon: Icons.sort_by_alpha_rounded,
-                  color: _controller.currentSortType == 'az'
+                  color: _currentGroup.sortType == 'az'
                       ? Colors.indigo
                       : Colors.grey,
                 ),
@@ -799,7 +921,7 @@ class _PromptDetailScreenState extends State<PromptDetailScreen> {
                   value: 'za',
                   label: 'Abjad: Z ➔ A',
                   icon: Icons.sort_by_alpha_rounded,
-                  color: _controller.currentSortType == 'za'
+                  color: _currentGroup.sortType == 'za'
                       ? Colors.indigo
                       : Colors.grey,
                 ),

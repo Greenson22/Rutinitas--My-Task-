@@ -10,6 +10,7 @@ class PromptGroup {
   final int orderIndex; // PROPERTI BARU UNTUK MENYIMPAN URUTAN POSISI
   final List<PromptItem> prompts;
   bool isHidden;
+  String sortType;
 
   PromptGroup({
     required this.id,
@@ -20,6 +21,7 @@ class PromptGroup {
         '', // PERUBAHAN: Diberi default value string kosong untuk mock data
     this.orderIndex = 0, // DEFAULT VALUE
     this.isHidden = false,
+    this.sortType = 'manual',
     required this.prompts,
   });
 
@@ -37,6 +39,7 @@ class PromptGroup {
       lastUpdated: json['last_updated'] ?? '', //
       orderIndex: json['order_index'] ?? 0, // AMBIL DATA URUTAN DARI JSON
       isHidden: json['isHidden'] ?? false, //
+      sortType: json['sort_type'] ?? 'manual',
       prompts: promptList, //
     );
   }
@@ -50,6 +53,7 @@ class PromptGroup {
       'last_updated': lastUpdated, //
       'order_index': orderIndex, // SIMPAN KE JSON
       'isHidden': isHidden, //
+      'sort_type': sortType,
       'prompts': prompts.map((e) => e.toJson()).toList(), //
     };
   }

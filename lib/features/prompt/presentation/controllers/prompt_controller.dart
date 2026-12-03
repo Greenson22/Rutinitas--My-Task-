@@ -1429,12 +1429,13 @@ class PromptController extends ChangeNotifier {
   // =========================================================================
   // FITUR BARU: LOGIKA PROSES PENGURUTAN ITEM PROMPT
   // =========================================================================
-  void sortPromptItems({
+  Future<void> sortPromptItems({
     required PromptGroup group,
     required String sortType,
     required BuildContext context,
   }) async {
     currentSortType = sortType;
+    group.sortType = sortType;
 
     if (sortType == 'az') {
       group.prompts.sort(
@@ -1444,24 +1445,23 @@ class PromptController extends ChangeNotifier {
       group.prompts.sort(
         (a, b) => b.actAs.toLowerCase().compareTo(a.actAs.toLowerCase()),
       );
-    } else {
-      // Mode Manual: Diurutkan kembali berdasarkan ID/Waktu pembuatan item prompt
-      group.prompts.sort((a, b) => a.id.compareTo(b.id));
     }
 
     notifyListeners();
+    await saveGroupDataToFile(group);
+  }
 
-    try {
-      final baseDir = await _storageService.getBaseDirSetting();
-      final String jsonString = _storageService.formatJsonPretty(
-        group.toJson(),
-      );
-
-      // MENGGUNAKAN ATOMIC WRITE HELPER
-      await _saveGroupAtomic(baseDir, group.id, jsonString);
-    } catch (e) {
-      debugPrint("Gagal menyimpan urutan prompt group: $e");
-    }
+  Future<void> reorderPromptItems({
+    required PromptGroup group,
+    required List<PromptItem> reorderedPrompts,
+  }) async {
+    group.prompts
+      ..clear()
+      ..addAll(reorderedPrompts);
+    group.sortType = 'manual';
+    currentSortType = 'manual';
+    notifyListeners();
+    await saveGroupDataToFile(group);
   }
 
   // =========================================================================
