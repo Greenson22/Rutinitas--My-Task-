@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/entities/task_kind.dart';
 import '../../domain/entities/today_visibility.dart';
-import '../../domain/operations/streak_calculator.dart';
-import 'task_kind_label.dart';
 
 enum TaskAction { edit, toggleActive, moveToCategory, delete }
 
@@ -13,7 +11,7 @@ enum TaskAction { edit, toggleActive, moveToCategory, delete }
 /// Bila [onAction] diberikan, tombol menu untuk ubah, aktif/nonaktif, pindah
 /// kategori, dan hapus ikut ditampilkan. Mode seleksi diaktifkan lewat
 /// [selectionMode] dan long press pada baris.
-class TaskTile extends StatelessWidget {
+class TaskTile extends StatefulWidget {
   const TaskTile({
     super.key,
     required this.task,
@@ -71,102 +69,91 @@ class TaskTile extends StatelessWidget {
   /// Menandai tugas yang tertaut ke aktivitas Jurnal.
   final bool isJournalLinked;
 
-  bool get _isReorderMode => dragHandle != null || onMoveUp != null;
+  @override
+  State<TaskTile> createState() => _TaskTileState();
+}
+
+class _TaskTileState extends State<TaskTile> {
+  bool _showMenu = false;
+
+  Task get task => widget.task;
 
   @override
   Widget build(BuildContext context) {
-    final countToday = task.countOn(todayKey);
+    final countToday = task.countOn(widget.todayKey);
     final isInactive = !task.isActive;
-    final streak = _streakFor(todayKey);
+    final kindColor = _iconColor(task.kind, widget.isJournalLinked);
 
     return Opacity(
       opacity: isInactive ? 0.62 : 1,
       child: Material(
-        color: isSelected
+        color: widget.isSelected
             ? Colors.indigo.withValues(alpha: 0.08)
             : Colors.transparent,
         child: InkWell(
-          onLongPress: onLongPress,
-          onTap: selectionMode ? onToggleSelection : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          onLongPress: () => setState(() => _showMenu = !_showMenu),
+          onTap: widget.selectionMode ? widget.onToggleSelection : null,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    if (dragHandle != null)
+                    if (widget.dragHandle != null)
                       Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: dragHandle,
+                        padding: const EdgeInsets.only(right: 4),
+                        child: widget.dragHandle,
                       ),
-                    if (selectionMode)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 1),
-                        child: Icon(
-                          isSelected
-                              ? Icons.check_circle_rounded
-                              : Icons.radio_button_unchecked_rounded,
-                          key: Key('taskSelectCheck_${task.id}'),
-                          size: 20,
-                          color: isSelected ? Colors.indigo : Colors.blueGrey,
-                        ),
+                    if (widget.selectionMode)
+                      Icon(
+                        widget.isSelected
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        key: Key('taskSelectCheck_${task.id}'),
+                        size: 20,
+                        color:
+                            widget.isSelected ? Colors.indigo : Colors.blueGrey,
                       )
                     else
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: _kindIcon(task.kind),
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: kindColor,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          _kindIconData(task.kind),
+                          size: 18,
+                          color: Colors.white,
+                        ),
                       ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                task.name,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: isInactive
-                                      ? Colors.grey[700]
-                                      : Colors.black87,
-                                ),
-                              ),
-                              _KindBadge(kind: task.kind),
-                              if (isJournalLinked)
-                                _Pill(
-                                  key: Key('journalLinkBadge_${task.id}'),
-                                  label: 'Jurnal',
-                                  color: Colors.deepPurple,
-                                ),
-                              if (!task.isActive || showActiveStatus)
-                                _StatusBadge(isActive: task.isActive),
-                              if (streak > 0)
-                                _Pill(
-                                  key: Key('taskStreak_${task.id}'),
-                                  label: '🔥 $streak hari',
-                                  color: Colors.orange,
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
                           Text(
-                            _progressText(countToday),
+                            task.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.blueGrey[700],
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: isInactive
+                                  ? Colors.grey[700]
+                                  : Colors.black87,
                             ),
                           ),
+                          const SizedBox(height: 2),
+                          _buildSubtitle(countToday, kindColor),
                         ],
                       ),
                     ),
-                    if (onShowHistory != null)
+                    if (widget.onShowHistory != null)
                       Padding(
                         padding: const EdgeInsets.only(left: 4),
                         child: Semantics(
@@ -174,17 +161,17 @@ class TaskTile extends StatelessWidget {
                           child: IconButton(
                             key: Key('taskHistory_${task.id}'),
                             tooltip: 'Riwayat ${task.name}',
-                            onPressed: onShowHistory,
+                            onPressed: widget.onShowHistory,
                             style: IconButton.styleFrom(
                               foregroundColor: Colors.blueGrey,
                               minimumSize: const Size(48, 48),
                               tapTargetSize: MaterialTapTargetSize.padded,
                             ),
-                            icon: const Icon(Icons.history_rounded),
+                            icon: const Icon(Icons.history_rounded, size: 20),
                           ),
                         ),
                       ),
-                    if (onIncrement != null)
+                    if (widget.onIncrement != null)
                       Padding(
                         padding: const EdgeInsets.only(left: 4),
                         child: Semantics(
@@ -192,48 +179,29 @@ class TaskTile extends StatelessWidget {
                           child: IconButton(
                             key: Key('incrementTask_${task.id}'),
                             tooltip: 'Tambah hitungan ${task.name}',
-                            onPressed: onIncrement,
+                            onPressed: widget.onIncrement,
                             style: IconButton.styleFrom(
-                              backgroundColor: Colors.teal.withValues(
-                                alpha: 0.12,
+                              backgroundColor: kindColor.withValues(alpha: 0.12),
+                              foregroundColor: kindColor,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              foregroundColor: Colors.teal,
+                              minimumSize: const Size(38, 38),
+                              tapTargetSize: MaterialTapTargetSize.padded,
                             ),
-                            icon: const Icon(Icons.add_rounded),
+                            icon: const Icon(Icons.add_rounded, size: 20),
                           ),
                         ),
                       ),
-                    if (_isReorderMode)
-                      IconButton(
-                        key: Key('moveTaskUp_${task.id}'),
-                        tooltip: 'Naikkan ${task.name}',
-                        onPressed: onMoveUp,
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          tapTargetSize: MaterialTapTargetSize.padded,
-                        ),
-                        icon: const Icon(Icons.keyboard_arrow_up_rounded),
-                      ),
-                    if (_isReorderMode)
-                      IconButton(
-                        key: Key('moveTaskDown_${task.id}'),
-                        tooltip: 'Turunkan ${task.name}',
-                        onPressed: onMoveDown,
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          tapTargetSize: MaterialTapTargetSize.padded,
-                        ),
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                      ),
-                    if (onAction != null)
+                    if (widget.onAction != null && _showMenu)
                       PopupMenuButton<dynamic>(
                         key: Key('taskMenu_${task.id}'),
                         tooltip: 'Aksi tugas ${task.name}',
                         onSelected: (value) {
                           if (value is TaskAction) {
-                            onAction!(value);
+                            widget.onAction!(value);
                           } else if (value is TodayVisibility) {
-                            onChangeVisibility?.call(value);
+                            widget.onChangeVisibility?.call(value);
                           }
                         },
                         itemBuilder: (context) => [
@@ -246,14 +214,14 @@ class TaskTile extends StatelessWidget {
                               title: Text('Ubah'),
                             ),
                           ),
-                          if (onChangeVisibility != null)
+                          if (widget.onChangeVisibility != null)
                             PopupMenuItem<dynamic>(
                               enabled: false,
                               child: PopupMenuButton<TodayVisibility>(
                                 tooltip: 'Pilih visibilitas',
                                 onSelected: (visibility) {
                                   Navigator.of(context).pop();
-                                  onChangeVisibility?.call(visibility);
+                                  widget.onChangeVisibility?.call(visibility);
                                 },
                                 itemBuilder: (context) => [
                                   PopupMenuItem(
@@ -323,7 +291,7 @@ class TaskTile extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (onMoveToCategory != null)
+                          if (widget.onMoveToCategory != null)
                             const PopupMenuItem(
                               value: TaskAction.moveToCategory,
                               child: ListTile(
@@ -352,134 +320,115 @@ class TaskTile extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (task.kind == TaskKind.progress && task.targetTotal > 0) ...[
-                  const SizedBox(height: 10),
-                  Semantics(
-                    label:
-                        'Progres ${task.name}: ${task.totalCount} dari '
-                        '${task.targetTotal}',
-                    value: '${(task.progressFraction * 100).round()} persen',
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: task.progressFraction,
-                        minHeight: 7,
-                        backgroundColor: Colors.indigo.withValues(alpha: 0.12),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          Colors.teal,
-                        ),
+              ),
+              if (task.kind == TaskKind.progress && task.targetTotal > 0)
+                Semantics(
+                  label:
+                      'Progres ${task.name}: ${task.totalCount} dari '
+                      '${task.targetTotal}',
+                  value: '${(task.progressFraction * 100).round()} persen',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: task.progressFraction,
+                      minHeight: 3.5,
+                      backgroundColor: Colors.grey.withValues(alpha: 0.15),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        _progressColor(task.progressFraction),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${task.totalCount} / ${task.targetTotal}',
-                    style: TextStyle(fontSize: 11, color: Colors.blueGrey[600]),
-                  ),
-                ],
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  int _streakFor(String todayKey) {
-    final today = DateTime.tryParse(todayKey);
-    if (today == null) return 0;
-    return calculateStreak(task, today);
+  Widget _buildSubtitle(int countToday, Color kindColor) {
+    final dailyText = _dailyText(countToday);
+    final totalTarget = task.targetTotal > 0 ? ' / ${task.targetTotal}' : '';
+
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: dailyText,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: kindColor,
+            ),
+          ),
+          TextSpan(
+            text: ' • ${task.totalCount}$totalTarget',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Colors.amber[800],
+            ),
+          ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
   }
 
-  String _progressText(int countToday) {
+  String _dailyText(int countToday) {
     switch (task.kind) {
       case TaskKind.habit:
-        final target = task.targetDaily > 0
-            ? '${task.targetDaily}'
-            : 'tanpa target';
-        return 'Hari ini $countToday / $target • Total ${task.totalCount}';
+        final target = task.targetDaily > 0 ? '${task.targetDaily}' : '∞';
+        return 'Hari ini $countToday / $target';
       case TaskKind.counter:
-        return 'Hari ini $countToday • Total ${task.totalCount}';
+        return task.targetDaily > 0
+            ? 'Hari ini $countToday / ${task.targetDaily}'
+            : 'Hari ini $countToday';
       case TaskKind.progress:
-        final total = task.targetTotal > 0 ? ' / ${task.targetTotal}' : '';
-        return 'Hari ini $countToday • Total ${task.totalCount}$total';
+        final daily = task.targetDaily > 0
+            ? '$countToday / ${task.targetDaily}'
+            : '$countToday';
+        return 'Hari ini $daily';
     }
   }
 
-  Widget _kindIcon(TaskKind kind) {
+  Color _progressColor(double fraction) {
+    if (fraction >= 1.0) return Colors.green.shade600;
+    if (fraction < 0.5) {
+      return Color.lerp(
+        Colors.red.shade400,
+        Colors.orange.shade500,
+        fraction * 2,
+      )!;
+    }
+    return Color.lerp(
+      Colors.orange.shade500,
+      Colors.amber.shade600,
+      (fraction - 0.5) * 2,
+    )!;
+  }
+
+  Color _iconColor(TaskKind kind, bool isJournalLinked) {
+    if (isJournalLinked) return Colors.deepPurple;
     switch (kind) {
       case TaskKind.habit:
-        return const Icon(Icons.repeat_rounded, size: 18, color: Colors.teal);
+        return Colors.teal;
       case TaskKind.counter:
-        return const Icon(
-          Icons.add_circle_outline_rounded,
-          size: 18,
-          color: Colors.blueGrey,
-        );
+        return Colors.blueGrey;
       case TaskKind.progress:
-        return const Icon(
-          Icons.trending_up_rounded,
-          size: 18,
-          color: Colors.indigo,
-        );
+        return Colors.indigo;
     }
   }
-}
 
-class _KindBadge extends StatelessWidget {
-  const _KindBadge({required this.kind});
-
-  final TaskKind kind;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = switch (kind) {
-      TaskKind.habit => Colors.teal,
-      TaskKind.counter => Colors.blueGrey,
-      TaskKind.progress => Colors.indigo,
-    };
-
-    return _Pill(label: taskKindLabel(kind), color: color);
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.isActive});
-
-  final bool isActive;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Pill(
-      label: isActive ? 'Aktif' : 'Nonaktif',
-      color: isActive ? Colors.green : Colors.grey,
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({super.key, required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
-      ),
-    );
+  IconData _kindIconData(TaskKind kind) {
+    switch (kind) {
+      case TaskKind.habit:
+        return Icons.repeat_rounded;
+      case TaskKind.counter:
+        return Icons.add_circle_outline_rounded;
+      case TaskKind.progress:
+        return Icons.trending_up_rounded;
+    }
   }
 }

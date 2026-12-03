@@ -5,6 +5,8 @@ import '../../../../core/services/assistive_ball_service.dart';
 
 import '../../../../core/presentation/widgets/adaptive_banner_ad.dart';
 import '../../../../core/presentation/widgets/drawer_menu.dart';
+import '../../../../core/presentation/widgets/raw_json_editor_dialog.dart'
+    as core_json;
 import '../../data/repositories/journal_gateway_factory.dart';
 import '../../data/repositories/task_repository_factory.dart';
 import '../../domain/entities/category.dart';
@@ -23,13 +25,10 @@ import '../widgets/action_message_banner.dart';
 import '../widgets/category_card.dart' show CategoryAction;
 import '../widgets/category_delete_dialog.dart';
 import '../widgets/category_form_dialog.dart';
-import '../widgets/category_reorder_sheet.dart';
 import '../widgets/category_summary_card.dart';
 import '../widgets/dashboard_summary_cards.dart';
-import '../widgets/raw_json_editor_dialog.dart';
 import '../widgets/recovery_dialogs.dart';
 import '../widgets/status_views.dart';
-import '../widgets/task_master_advanced_sheet.dart';
 import '../widgets/task_master_shortcuts.dart';
 import '../widgets/task_search_toolbar.dart';
 import '../widgets/task_tile.dart';
@@ -69,6 +68,7 @@ class _TaskMasterNewScreenState extends State<TaskMasterNewScreen> {
 
   /// Pengurutan tugas di Hari Ini.
   bool _todayReorderMode = false;
+  bool _categoryReorderMode = false;
 
   final FocusNode _searchFocusNode = FocusNode(debugLabel: 'taskSearch');
   final GlobalKey<CategoryDetailScreenState> _desktopDetailKey =
@@ -170,18 +170,6 @@ class _TaskMasterNewScreenState extends State<TaskMasterNewScreen> {
                           ? Icons.search_off_rounded
                           : Icons.search_rounded,
                     ),
-                  ),
-                  IconButton(
-                    key: const Key('reorderCategoriesButton'),
-                    tooltip: 'Urutkan kategori',
-                    onPressed: state.data == null ? null : _openCategoryReorder,
-                    icon: const Icon(Icons.swap_vert_rounded),
-                  ),
-                  IconButton(
-                    key: const Key('advancedButton'),
-                    tooltip: 'Advanced',
-                    onPressed: _openAdvanced,
-                    icon: const Icon(Icons.science_outlined),
                   ),
                 ],
               ),
@@ -309,6 +297,11 @@ class _TaskMasterNewScreenState extends State<TaskMasterNewScreen> {
                   const SizedBox(height: 20),
                   _CategorySectionHeader(
                     showHidden: _showHidden,
+                    isReorderMode: _categoryReorderMode,
+                    onReorderCategories: () {
+                      setState(() => _categoryReorderMode = !_categoryReorderMode);
+                    },
+                    onEditRawJson: _openRawJsonEditor,
                     onToggleHidden: () {
                       setState(() => _showHidden = !_showHidden);
                     },
@@ -317,6 +310,47 @@ class _TaskMasterNewScreenState extends State<TaskMasterNewScreen> {
                   if (visible.isEmpty)
                     HiddenCategoriesView(
                       onShowHidden: () => setState(() => _showHidden = true),
+                    )
+                  else if (_categoryReorderMode)
+                    ReorderableListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      buildDefaultDragHandles: false,
+                      itemCount: visible.length,
+                      onReorder: (oldIndex, newIndex) {
+                        var targetIndex = newIndex;
+                        if (oldIndex < targetIndex) targetIndex -= 1;
+                        _controller.reorderCategory(
+                          categoryId: visible[oldIndex].id,
+                          newIndex: targetIndex,
+                        );
+                      },
+                      itemBuilder: (context, i) {
+                        final category = visible[i];
+                        return Container(
+                          key: Key('reorderCategoryItem_${category.id}'),
+                          child: CategorySummaryCard(
+                            category: category,
+                            todayKey: todayKey,
+                            dragHandle: ReorderableDragStartListener(
+                              index: i,
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 8,
+                                ),
+                                child: Icon(
+                                  Icons.drag_indicator_rounded,
+                                  color: Colors.blueGrey,
+                                ),
+                              ),
+                            ),
+                            onAction: (action) =>
+                                _handleCategoryAction(category, action),
+                            onOpen: () => _openCategoryDetail(category),
+                          ),
+                        );
+                      },
                     )
                   else
                     for (final category in visible)
@@ -892,42 +926,16 @@ class _TaskMasterNewScreenState extends State<TaskMasterNewScreen> {
     );
   }
 
-  Future<void> _openCategoryReorder() {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => CategoryReorderSheet(controller: _controller),
-    );
-  }
-
-  Future<void> _openAdvanced() async {
-    final action = await showModalBottomSheet<_AdvancedAction>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => TaskMasterAdvancedSheet(
-        onOpenRawJsonEditor: () =>
-            Navigator.of(sheetContext).pop(_AdvancedAction.rawJson),
-      ),
-    );
-    if (!mounted) return;
-    switch (action) {
-      case _AdvancedAction.rawJson:
-        await _openRawJsonEditor();
-      case null:
-        break;
-    }
-  }
-
   Future<void> _openRawJsonEditor() async {
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (_) => RawJsonEditorDialog(
-        loadContent: _controller.readRawJson,
-        onSave: _controller.saveRawJson,
-      ),
+    final initialJson = await _controller.readRawJson();
+    if (!mounted) return;
+    final edited = await core_json.RawJsonEditorDialog.show(
+      context,
+      initialJson: initialJson,
     );
-    if (!mounted || saved != true) return;
+    if (!mounted || edited == null) return;
+    final saved = await _controller.saveRawJson(edited);
+    if (!mounted || !saved) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('JSON berhasil disimpan dengan atomic write.'),
@@ -1124,15 +1132,30 @@ class _TodaySectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
+        Container(
+          width: 4,
+          height: 16,
+          decoration: BoxDecoration(
+            color: Colors.indigo,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          'Hari Ini',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: Colors.blueGrey[900],
+            letterSpacing: 0.2,
+          ),
+        ),
         Expanded(
-          child: Text(
-            'Hari Ini',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: Colors.blueGrey[800],
-              letterSpacing: 0.2,
-            ),
+          child: Divider(
+            color: Colors.blueGrey.withValues(alpha: 0.18),
+            thickness: 1,
+            indent: 12,
+            endIndent: taskCount > 0 ? 6 : 0,
           ),
         ),
         if (taskCount > 0) ...[
@@ -1265,56 +1288,84 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-enum _AdvancedAction { rawJson }
-
 class _CategorySectionHeader extends StatelessWidget {
   const _CategorySectionHeader({
     required this.showHidden,
     required this.onToggleHidden,
+    this.isReorderMode = false,
+    this.onReorderCategories,
+    this.onEditRawJson,
   });
 
   final bool showHidden;
   final VoidCallback onToggleHidden;
+  final bool isReorderMode;
+  final VoidCallback? onReorderCategories;
+  final VoidCallback? onEditRawJson;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(
-          child: Text(
-            'Kategori',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: Colors.blueGrey[800],
-              letterSpacing: 0.2,
-            ),
+        Container(
+          width: 4,
+          height: 16,
+          decoration: BoxDecoration(
+            color: Colors.teal,
+            borderRadius: BorderRadius.circular(2),
           ),
         ),
-        Flexible(
-          child: TextButton.icon(
-            key: const Key('showHiddenToggle'),
-            onPressed: onToggleHidden,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              tapTargetSize: MaterialTapTargetSize.padded,
-              foregroundColor: showHidden ? Colors.indigo : Colors.blueGrey,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ),
-            icon: Icon(
-              showHidden ? Icons.visibility : Icons.visibility_off_outlined,
-              size: 17,
-            ),
-            label: Text(
-              'Tampilkan tersembunyi',
-              textAlign: TextAlign.end,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: showHidden ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
+        const SizedBox(width: 8),
+        Text(
+          'Kategori',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: Colors.blueGrey[900],
+            letterSpacing: 0.2,
+          ),
+        ),
+        Expanded(
+          child: Divider(
+            color: Colors.blueGrey.withValues(alpha: 0.18),
+            thickness: 1,
+            indent: 12,
+            endIndent: 6,
+          ),
+        ),
+        IconButton(
+          key: const Key('reorderCategoriesButton'),
+          tooltip: isReorderMode ? 'Selesai atur urutan' : 'Urutkan kategori',
+          onPressed: onReorderCategories,
+          visualDensity: VisualDensity.compact,
+          icon: Icon(
+            isReorderMode ? Icons.check_rounded : Icons.swap_vert_rounded,
+            size: 20,
+            color: isReorderMode ? Colors.indigo : Colors.blueGrey,
+          ),
+        ),
+        IconButton(
+          key: const Key('advancedButton'),
+          tooltip: 'Edit Raw JSON',
+          onPressed: onEditRawJson,
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(
+            Icons.data_object_rounded,
+            size: 20,
+            color: Colors.blueGrey,
+          ),
+        ),
+        IconButton(
+          key: const Key('showHiddenToggle'),
+          tooltip: showHidden
+              ? 'Sembunyikan kategori tersembunyi'
+              : 'Tampilkan kategori tersembunyi',
+          onPressed: onToggleHidden,
+          visualDensity: VisualDensity.compact,
+          icon: Icon(
+            showHidden ? Icons.visibility_rounded : Icons.visibility_off_outlined,
+            size: 20,
+            color: showHidden ? Colors.indigo : Colors.blueGrey,
           ),
         ),
       ],

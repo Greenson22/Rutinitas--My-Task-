@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../domain/entities/category.dart';
 import '../../domain/operations/dashboard_summary.dart';
 import 'category_card.dart' show CategoryAction;
@@ -15,12 +16,14 @@ class CategorySummaryCard extends StatelessWidget {
     required this.todayKey,
     required this.onAction,
     required this.onOpen,
+    this.dragHandle,
   });
 
   final Category category;
   final String todayKey;
   final void Function(CategoryAction action) onAction;
   final VoidCallback onOpen;
+  final Widget? dragHandle;
 
   @override
   Widget build(BuildContext context) {
@@ -29,9 +32,12 @@ class CategorySummaryCard extends StatelessWidget {
     final completedTargets = categoryCompletedTargetCount(category, todayKey);
     final activeToday = categoryActiveTodayCount(category, todayKey);
 
-    return Card(
-      key: Key('categoryCard_${category.id}'),
-      elevation: 1.5,
+    return Opacity(
+      opacity: category.isHidden ? 0.62 : 1,
+      child: Card(
+        key: Key('categoryCard_${category.id}'),
+        color: category.isHidden ? Colors.grey[100] : null,
+        elevation: 1.5,
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -44,12 +50,23 @@ class CategorySummaryCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 21,
-                    backgroundColor: Colors.indigo.withValues(alpha: 0.08),
+                  if (dragHandle != null) ...[
+                    dragHandle!,
+                    const SizedBox(width: 4),
+                  ],
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: category.isHidden
+                          ? Colors.grey.withValues(alpha: 0.16)
+                          : Colors.indigo.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.center,
                     child: Text(
                       category.icon,
-                      style: const TextStyle(fontSize: 19),
+                      style: const TextStyle(fontSize: 20),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -75,7 +92,7 @@ class CategorySummaryCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '$activeTasks tugas aktif',
+                          '$activeTasks tugas aktif • $activeToday aktif hari ini',
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.blueGrey[600],
@@ -84,49 +101,29 @@ class CategorySummaryCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  PopupMenuButton<CategoryAction>(
+                  AppPopupMenuButton<CategoryAction>(
                     key: Key('categoryMenu_${category.id}'),
                     tooltip: 'Aksi kategori',
                     onSelected: onAction,
-                    itemBuilder: (context) => [
-                      const PopupMenuItem(
+                    items: [
+                      const AppPopupMenuItemData<CategoryAction>(
                         value: CategoryAction.edit,
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.edit_outlined),
-                          title: Text('Ubah'),
-                        ),
+                        label: 'Ubah',
+                        icon: Icons.edit_outlined,
                       ),
-                      PopupMenuItem(
+                      AppPopupMenuItemData<CategoryAction>(
                         value: CategoryAction.toggleHidden,
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            category.isHidden
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                          title: Text(
-                            category.isHidden ? 'Tampilkan' : 'Sembunyikan',
-                          ),
-                        ),
+                        label: category.isHidden ? 'Tampilkan' : 'Sembunyikan',
+                        icon: category.isHidden
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
                       ),
-                      const PopupMenuItem(
+                      const AppPopupMenuItemData<CategoryAction>(
                         value: CategoryAction.delete,
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Icons.delete_outline,
-                            color: Colors.red,
-                          ),
-                          title: Text(
-                            'Hapus',
-                            style: TextStyle(color: Colors.red),
-                          ),
-                        ),
+                        label: 'Hapus',
+                        icon: Icons.delete_outline,
+                        isDestructive: true,
+                        showDividerBefore: true,
                       ),
                     ],
                   ),
@@ -149,8 +146,12 @@ class CategorySummaryCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '$activeToday aktif hari ini',
-                    style: TextStyle(fontSize: 11, color: Colors.blueGrey[500]),
+                    'Kelola tugas ›',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.indigo[600],
+                    ),
                   ),
                 ],
               ),
@@ -176,23 +177,12 @@ class CategorySummaryCard extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: 2),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: onOpen,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                  ),
-                  icon: const Icon(Icons.tune, size: 18),
-                  label: const Text('Kelola tugas'),
-                ),
-              ),
+              const SizedBox(height: 4),
             ],
           ),
         ),
       ),
+    ),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/presentation/widgets/base_popup_dialog.dart';
 import '../../domain/entities/category.dart';
 import '../../domain/operations/category_operations.dart';
 
@@ -22,25 +23,6 @@ class CategoryFormDialog extends StatefulWidget {
 }
 
 class _CategoryFormDialogState extends State<CategoryFormDialog> {
-  static const _emojiPresets = [
-    '📌',
-    '🏃',
-    '📚',
-    '💪',
-    '🧘',
-    '💧',
-    '🥗',
-    '😴',
-    '💻',
-    '🎯',
-    '🎨',
-    '🎵',
-    '🧹',
-    '💰',
-    '🙏',
-    '🌱',
-  ];
-
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _iconController;
@@ -67,10 +49,35 @@ class _CategoryFormDialogState extends State<CategoryFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(_isEditing ? 'Ubah Kategori' : 'Tambah Kategori Baru'),
-      content: SingleChildScrollView(
-        child: Form(
+    return BasePopupDialog(
+      title: Row(
+        children: [
+          Icon(
+            _isEditing
+                ? Icons.edit_rounded
+                : Icons.create_new_folder_rounded,
+            color: Colors.white,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _isEditing ? 'Ubah Kategori' : 'Tambah Kategori Baru',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+      themeColor: Colors.indigo,
+      titleColor: Colors.white,
+      content: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+        child: SingleChildScrollView(
+          child: Form(
           key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -103,22 +110,6 @@ class _CategoryFormDialogState extends State<CategoryFormDialog> {
                 },
                 onChanged: (_) => setState(() {}),
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final emoji in _emojiPresets)
-                    _EmojiChoice(
-                      emoji: emoji,
-                      selected: _iconController.text.trim() == emoji,
-                      onTap: () {
-                        _iconController.text = emoji;
-                        setState(() {});
-                      },
-                    ),
-                ],
-              ),
               if (_submitError != null) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -130,7 +121,12 @@ class _CategoryFormDialogState extends State<CategoryFormDialog> {
           ),
         ),
       ),
-      actions: [
+      ),
+      footer: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
         TextButton(
           key: const Key('categoryCancelButton'),
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
@@ -154,7 +150,9 @@ class _CategoryFormDialogState extends State<CategoryFormDialog> {
                 )
               : const Text('Simpan'),
         ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 
