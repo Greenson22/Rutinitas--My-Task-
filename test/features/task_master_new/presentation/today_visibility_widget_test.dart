@@ -139,7 +139,6 @@ void main() {
 
     // Sekarang task_1 muncul di daftar Hari Ini langsung!
     expect(find.byKey(const Key('todayTask_task_1')), findsOneWidget);
-    expect(find.text('Tanpa target'), findsOneWidget);
   });
 
   testWidgets('menu baris di daftar Hari Ini mengubah visibilitas dan langsung menghilang bila never', (tester) async {
@@ -151,6 +150,8 @@ void main() {
     expect(find.byKey(const Key('todayTask_task_2')), findsOneWidget);
 
     // Buka menu di TodayTaskTile
+    await tester.longPress(find.byKey(const Key('todayTask_task_2')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('todayTaskMenu_task_2')));
     await tester.pumpAndSettle();
 

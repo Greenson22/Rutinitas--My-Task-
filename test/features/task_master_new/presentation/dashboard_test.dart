@@ -192,23 +192,12 @@ void main() {
     expect(find.byKey(const Key('todayTask_task_4')), findsNothing);
     expect(find.text('Minum air'), findsNothing);
 
-    // Setiap baris menampilkan kategori, progres harian, dan status target.
-    expect(find.text('🏃 Olahraga'), findsNWidgets(2));
+    // Setiap baris menampilkan progres harian.
     expect(find.textContaining('Hari ini 15 / 20'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('taskTargetStatus_task_2')),
-        matching: find.text('Target tercapai'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('taskTargetStatus_task_1')),
-        matching: find.text('Belum tercapai'),
-      ),
-      findsOneWidget,
-    );
+    await tester.longPress(find.byKey(const Key('todayTask_task_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('todayTaskMenu_task_1')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('journalLinkBadge_task_1')), findsOneWidget);
 
     await tester.scrollUntilVisible(

@@ -83,6 +83,10 @@ void main() {
     await tester.pumpWidget(app(repository, journal));
     await tester.pumpAndSettle();
 
+    await tester.longPress(find.byKey(const Key('todayTask_task_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('todayTaskMenu_task_1')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('journalLinkBadge_task_1')), findsOneWidget);
     expect(find.byKey(const Key('journalLinkBadge_task_2')), findsNothing);
   });

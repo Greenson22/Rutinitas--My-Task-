@@ -279,7 +279,9 @@ void main() {
 
     expectTouchTarget('openSearchButton');
     expectTouchTarget('dashboardIncrement_task_1');
-    expectTouchTarget('taskHistory_task_1');
+    await tester.longPress(find.byKey(const Key('todayTask_task_1')));
+    await tester.pumpAndSettle();
+    expectTouchTarget('todayTaskMenu_task_1');
 
     await tester.tap(find.byKey(const Key('openSearchButton')));
     await tester.pumpAndSettle();

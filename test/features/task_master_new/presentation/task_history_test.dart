@@ -83,10 +83,13 @@ void main() {
     await tester.pumpWidget(app(repository));
     await tester.pumpAndSettle();
 
+    await tester.longPress(find.byKey(const Key('todayTask_task_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('todayTaskMenu_task_1')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('taskStreak_task_1')), findsOneWidget);
     expect(find.text('🔥 2 hari'), findsOneWidget);
 
-    await openDetail(tester);
     await tester.tap(find.byKey(const Key('taskHistory_task_1')));
     await tester.pumpAndSettle();
 
