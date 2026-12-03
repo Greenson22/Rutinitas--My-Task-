@@ -83,31 +83,73 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
   }
 
   // Fungsi menyimpan khusus ke file JSON milik Hub ini saja (Menghormati status isEncrypted)
-  Future<void> saveGroupData() async {
-    final Map<String, dynamic> updatedMap = currentGroup.toJson();
+  Future<void> _writeGroupFile(ChecklistGroup group) async {
+    final Map<String, dynamic> updatedMap = group.toJson();
     String jsonString = const JsonEncoder.withIndent('  ').convert(updatedMap);
 
     try {
       File jsonFile = await storageService.getSpecificGroupFile(
         widget.baseDir,
-        currentGroup.id,
+        group.id,
       );
 
-      if (currentGroup.isEncrypted) {
+      if (group.isEncrypted) {
         String? password = await storageService.getEncryptionPassword();
         if (password != null && password.isNotEmpty) {
-          // PERBAIKAN: Ubah decrypt menjadi encrypt
           jsonString = CryptoHelper.encrypt(jsonString, password);
         }
       }
 
-      // PANGGIL HELPER DI SINI
       await AtomicWriteHelper.writeSafe(
         targetFile: jsonFile,
         content: jsonString,
       );
     } catch (e) {
-      debugPrint("Error saving group data: $e");
+      debugPrint("Error saving group data (${group.id}): $e");
+    }
+  }
+
+  Future<void> saveGroupData() async {
+    await _writeGroupFile(currentGroup);
+
+    if (widget.allAvailableGroups != null &&
+        widget.allAvailableGroups!.isNotEmpty) {
+      final Set<String> externalGroupIds = {};
+      void collectGroupIds(List<MonitorItemRef> refs) {
+        for (final r in refs) {
+          if (r.sourceGroupId != null &&
+              r.sourceGroupId!.isNotEmpty &&
+              r.sourceGroupId != currentGroup.id) {
+            externalGroupIds.add(r.sourceGroupId!);
+          }
+          if (r.children.isNotEmpty) {
+            collectGroupIds(r.children);
+          }
+        }
+      }
+
+      for (final sec in currentGroup.allList) {
+        for (final subj in sec.items) {
+          if (subj.isMonitorMode && subj.monitorItems.isNotEmpty) {
+            collectGroupIds(subj.monitorItems);
+          }
+        }
+      }
+
+      for (final extId in externalGroupIds) {
+        final extGroup = widget.allAvailableGroups!.firstWhere(
+          (g) => g.id == extId,
+          orElse: () => ChecklistGroup(
+            id: '',
+            groupName: '',
+            icon: '',
+            allList: [],
+          ),
+        );
+        if (extGroup.id.isNotEmpty) {
+          await _writeGroupFile(extGroup);
+        }
+      }
     }
   }
 
