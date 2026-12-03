@@ -102,10 +102,12 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
                           task.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: Colors.black87,
+                            color: task.titleColorValue != null
+                                ? Color(task.titleColorValue!)
+                                : Colors.black87,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -163,7 +165,10 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
                     minHeight: 3.5,
                     backgroundColor: Colors.grey.withValues(alpha: 0.15),
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      _progressColor(task.progressFraction),
+                      _progressColor(
+                        task.progressFraction,
+                        isOverTarget: task.totalCount > task.targetTotal,
+                      ),
                     ),
                   ),
                 ),
@@ -222,7 +227,8 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
     }
   }
 
-  Color _progressColor(double fraction) {
+  Color _progressColor(double fraction, {bool isOverTarget = false}) {
+    if (isOverTarget) return Colors.deepPurple.shade500;
     if (fraction >= 1.0) return Colors.green.shade600;
     if (fraction < 0.5) {
       return Color.lerp(
