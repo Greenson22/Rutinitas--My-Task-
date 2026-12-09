@@ -842,7 +842,11 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
     final sourceItem = resolved.item;
     final sourceSubject = resolved.sourceSubject;
 
-    return ChecklistTreeView(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: ChecklistTreeView(
             item: sourceItem,
             depth: 0,
             isEditMode: isEditMode,
@@ -918,7 +922,26 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
             onToggleExpansion: (target) {
               setState(() => target.isExpanded = !target.isExpanded);
             },
-          );
+          ),
+        ),
+        IconButton(
+          icon: const Icon(
+            Icons.link_off,
+            size: 18,
+            color: Colors.redAccent,
+          ),
+          tooltip: 'Lepas dari monitor',
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          constraints: const BoxConstraints(),
+          onPressed: () => _confirmRemoveMonitorItem(
+            containerList,
+            index,
+            sourceItem.subjectName,
+            sourceSubject.subjectName,
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildMonitorListView() {
