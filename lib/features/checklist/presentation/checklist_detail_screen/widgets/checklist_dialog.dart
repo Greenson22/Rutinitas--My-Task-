@@ -1255,6 +1255,13 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                     numericInfo = 'Hitung Mundur: ${it.currentValue} / ${it.targetValue}';
                   }
 
+                  final bool isCompleted =
+                      it.progress == 'selesai' ||
+                      (it.itemType == 'progress' &&
+                          it.targetValue > 0 &&
+                          it.currentValue >= it.targetValue) ||
+                      (it.itemType == 'countdown' && it.currentValue <= 0);
+
                   return ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.only(
@@ -1273,6 +1280,10 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: depth == 0 ? FontWeight.w600 : FontWeight.normal,
+                        decoration: isCompleted
+                            ? TextDecoration.lineThrough
+                            : null,
+                        color: isCompleted ? Colors.grey : null,
                       ),
                     ),
                     subtitle: numericInfo != null
