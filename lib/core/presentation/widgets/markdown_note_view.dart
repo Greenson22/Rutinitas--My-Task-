@@ -31,7 +31,10 @@ class MarkdownNoteView extends StatelessWidget {
           padding: const EdgeInsets.all(16.0),
           data: controller.text.isEmpty
               ? '*Catatan kosong.*'
-              : controller.text,
+              : controller.text.replaceAllMapped(RegExp(r'\n{3,}'), (m) {
+                  final extra = m.group(0)!.length - 2;
+                  return '\n\n${'\u200B\n\n' * extra}';
+                }),
           selectable: true,
           softLineBreak: true,
           builders: {'pre': MarkdownCodeBlockBuilder()},
