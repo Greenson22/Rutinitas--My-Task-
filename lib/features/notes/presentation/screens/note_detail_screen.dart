@@ -240,12 +240,10 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
                           ],
                         ),
                       ),
-                      PopupMenuButton<String>(
-                        icon: Icon(
-                          Icons.more_vert,
-                          color: Colors.grey[600],
-                          size: 20,
-                        ),
+                      AppPopupMenuButton<String>(
+                        icon: Icons.more_vert,
+                        iconColor: Colors.grey[600],
+                        iconSize: 20,
                         onSelected: (val) async {
                           if (val == 'edit') {
                             _showSubFolderDialog(existingFolder: folder);
@@ -262,21 +260,25 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
                             }
                           }
                         },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
+                        items: const [
+                          AppPopupMenuItemData<String>(
                             value: 'edit',
-                            child: Text('Edit Folder'),
+                            label: 'Edit Folder',
+                            icon: Icons.edit_outlined,
+                            color: Colors.indigo,
                           ),
-                          PopupMenuItem(
+                          AppPopupMenuItemData<String>(
                             value: 'move',
-                            child: Text('Pindah Folder'),
+                            label: 'Pindah Folder',
+                            icon: Icons.drive_file_move_outlined,
+                            color: Colors.teal,
                           ),
-                          PopupMenuItem(
+                          AppPopupMenuItemData<String>(
                             value: 'delete',
-                            child: Text(
-                              'Hapus Folder',
-                              style: TextStyle(color: Colors.red),
-                            ),
+                            label: 'Hapus Folder',
+                            icon: Icons.delete_outline,
+                            color: Colors.red,
+                            showDividerBefore: true,
                           ),
                         ],
                       ),

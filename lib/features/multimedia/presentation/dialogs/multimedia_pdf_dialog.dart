@@ -12,6 +12,7 @@ class MultimediaPdfDialog extends StatefulWidget {
   static Future<void> show(BuildContext context, File file) {
     return showDialog(
       context: context,
+      useSafeArea: false,
       builder: (_) => MultimediaPdfDialog(file: file),
     );
   }
@@ -32,11 +33,9 @@ class _MultimediaPdfDialogState extends State<MultimediaPdfDialog> {
         ? widget.file.uri.pathSegments.last
         : 'Dokumen PDF';
 
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
+    return Dialog.fullscreen(
+      child: SafeArea(
+        child: Column(
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
@@ -164,6 +163,7 @@ class _MultimediaPdfDialogState extends State<MultimediaPdfDialog> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
