@@ -559,6 +559,7 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
           return InteractiveSectionHeader(
             sectionName: section.sectionName,
             themeColor: Colors.teal[800]!,
+            itemCount: section.items.length,
             isEditMode: isLayoutEditMode ? true : _isSectionEditMode,
             isUpperCase: false,
             isFirst: index == 0,
