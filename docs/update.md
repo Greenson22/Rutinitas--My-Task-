@@ -14,3 +14,5 @@
 - **Pertahankan Baris Kosong Berulang di Mode Markdown**: Memperbarui `MarkdownNoteView` agar baris kosong berturut-turut (2, 3, atau lebih baris baru) tetap dipertahankan saat dirender dalam mode Markdown menggunakan karakter *zero-width space* (`\u200B`), berlaku untuk Checklist Note maupun MyNotes.
 
 - **Tampilan & Aturan Streak Langsung di Task Master New**: Menampilkan badge streak beserta ikon api (`Icons.local_fire_department_rounded`) secara langsung pada baris tugas di daftar **Hari Ini** (`TodayTaskTile`) maupun daftar tugas di dalam kategori (`TaskTile`), serta memperbarui `calculateStreak` agar langsung menghitung hari ini (+1) ketika target harian terpenuhi (atau minimal 1 hitungan jika tanpa target harian) dan mereset ke 0 jika bolong 1 hari.
+
+- **Info Waktu Penambahan Terakhir di Task Master New**: Menampilkan tanggal dan waktu terakhir kali penambahan dilakukan (`dd/MM/yyyy HH:mm` dengan ikon jam `Icons.access_time_rounded`) pada baris tugas di daftar **Hari Ini** (`TodayTaskTile`) maupun daftar tugas di kategori (`TaskTile`) ketika `countToday > 0`, menggunakan `task.history[todayKey]?.updatedAt`.

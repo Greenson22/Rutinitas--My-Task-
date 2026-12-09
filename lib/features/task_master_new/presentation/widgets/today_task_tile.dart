@@ -52,6 +52,7 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
   @override
   Widget build(BuildContext context) {
     final countToday = task.countOn(widget.todayKey);
+    final lastUpdated = task.history[widget.todayKey]?.updatedAt;
     final streak = _streakFor(widget.todayKey);
     final targetMet = isTaskTargetMetToday(task, widget.todayKey);
     final kindColor = _iconColor(task.kind, widget.isJournalLinked);
@@ -112,6 +113,47 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
                         ),
                         const SizedBox(height: 2),
                         _buildSubtitle(countToday, targetMet, kindColor),
+                        if (countToday > 0 && lastUpdated != null) ...[
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.access_time_rounded,
+                                size: 12,
+                                color: Colors.teal[600],
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: _formatDate(lastUpdated),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.teal[700],
+                                        ),
+                                      ),
+                                      const TextSpan(text: '  '),
+                                      TextSpan(
+                                        text: _formatTime(lastUpdated),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.indigo[700],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  key: Key('todayTaskLastUpdated_${task.id}'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                         if (task.note.trim().isNotEmpty) ...[
                           const SizedBox(height: 2),
                           Text(
@@ -357,6 +399,18 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
       ],
       icon: const Icon(Icons.more_vert, size: 20, color: Colors.blueGrey),
     );
+  }
+
+  String _formatDate(DateTime dt) {
+    final local = dt.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(local.day)}/${two(local.month)}/${local.year}';
+  }
+
+  String _formatTime(DateTime dt) {
+    final local = dt.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(local.hour)}:${two(local.minute)}';
   }
 
   Widget _buildStreakBadge(int streak) {
