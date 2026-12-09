@@ -35,6 +35,18 @@ class DailySubject {
   bool isMonitorMode;
   List<MonitorItemRef> monitorItems;
 
+  // Referensi ke Note di MyNotes yang terhubung dengan checklist note ini
+  String? linkedNoteGroupId;
+  String? linkedNoteId;
+  String? linkedNoteTitle;
+  String? linkedNoteGroupName;
+
+  // Backup isi catatan lokal sebelum dihubungkan ke MyNotes
+  String? backupNoteContent;
+  List<String>? backupNotePages;
+  int? backupCurrentNotePage;
+  bool? backupIsMarkdownEnabled;
+
   // Palet warna standar yang estetis untuk memudahkan pengguna memilih warna kustom
   static const List<Map<String, dynamic>> customPalletColor = [
     {'nama': 'Teal', 'bg': 4281166415, 'text': 4294967295},
@@ -89,6 +101,14 @@ class DailySubject {
     Map<String, List<DailyLogEntry>>? dailyLogs,
     this.isMonitorMode = false,
     List<MonitorItemRef>? monitorItems,
+    this.linkedNoteGroupId,
+    this.linkedNoteId,
+    this.linkedNoteTitle,
+    this.linkedNoteGroupName,
+    this.backupNoteContent,
+    this.backupNotePages,
+    this.backupCurrentNotePage,
+    this.backupIsMarkdownEnabled,
   }) : dailyLogs = dailyLogs ?? {},
        monitorItems = monitorItems ?? [];
 
@@ -141,6 +161,16 @@ class DailySubject {
       monitorItems: (json['monitorItems'] as List? ?? [])
           .map((e) => MonitorItemRef.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
+      linkedNoteGroupId: json['linkedNoteGroupId'],
+      linkedNoteId: json['linkedNoteId'],
+      linkedNoteTitle: json['linkedNoteTitle'],
+      linkedNoteGroupName: json['linkedNoteGroupName'],
+      backupNoteContent: json['backupNoteContent'],
+      backupNotePages: json['backupNotePages'] != null
+          ? List<String>.from(json['backupNotePages'])
+          : null,
+      backupCurrentNotePage: json['backupCurrentNotePage'],
+      backupIsMarkdownEnabled: json['backupIsMarkdownEnabled'],
     );
   }
 
@@ -174,6 +204,14 @@ class DailySubject {
       ),
       'isMonitorMode': isMonitorMode,
       'monitorItems': monitorItems.map((e) => e.toJson()).toList(),
+      'linkedNoteGroupId': linkedNoteGroupId,
+      'linkedNoteId': linkedNoteId,
+      'linkedNoteTitle': linkedNoteTitle,
+      'linkedNoteGroupName': linkedNoteGroupName,
+      'backupNoteContent': backupNoteContent,
+      'backupNotePages': backupNotePages,
+      'backupCurrentNotePage': backupCurrentNotePage,
+      'backupIsMarkdownEnabled': backupIsMarkdownEnabled,
     };
   }
 

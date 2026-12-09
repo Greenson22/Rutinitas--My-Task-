@@ -3,7 +3,13 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/note_target_picker_dialog.dart';
 import 'package:rutinitasku/core/utils/atomic_write_helper.dart'; // <--- IMPORT BARU UNTUK ATOMIC WRITE
+import 'package:rutinitasku/core/utils/crypto_helper.dart';
+import 'package:rutinitasku/features/notes/models/note_model.dart';
+import 'package:rutinitasku/features/notes/presentation/controllers/note_detail_controller.dart';
 import '../../../data/models/daily_model.dart';
 import '../../../utils/checklist_calculation_helper.dart';
 import '../widgets/checklist_dialog.dart';
@@ -32,6 +38,20 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
   // =========================================================================
   int currentNotePage = 0;
   List<String> notePages = [];
+  bool isLinkedNoteMissing = false;
+  bool isSyncingLinkedNote = false;
+
+  // State untuk linked note bertipe 'field' (tabel)
+  NoteGroup? linkedNoteGroup;
+  NoteModel? linkedNoteModel;
+  NoteDetailController? linkedNoteController;
+  List<String> linkedFieldKeys = [];
+  Map<String, String> linkedFieldTypes = {};
+  List<Map<String, TextEditingController>> linkedTableRows = [];
+  Map<String, TextEditingController> linkedFormControllers = {};
+  int? linkedSortColumnIndex;
+  bool linkedIsAscending = true;
+  bool isLinkedCopyMode = false;
 
   bool get isNoteModifiedExternal => isNoteModified;
   void saveManualNoteExternal() => saveManualNote();
@@ -64,12 +84,19 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
       widget.subject.subMateri,
       widget.subject.defaultExpanded,
     );
+
+    if (widget.subject.type == 'note' &&
+        widget.subject.linkedNoteId != null &&
+        widget.subject.linkedNoteGroupId != null) {
+      _loadLinkedNoteIfAny();
+    }
   }
 
   @override
   void dispose() {
     singleInputController.dispose();
     noteController.dispose();
+    _disposeLinkedFieldControllers();
     super.dispose();
   }
 
@@ -142,6 +169,555 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
       widget.subject.isMarkdownEnabled = isMarkdownEnabled;
     });
     widget.onDataChanged();
+    _syncToLinkedNote();
+  }
+
+  void _disposeLinkedFieldControllers() {
+    for (final row in linkedTableRows) {
+      for (final ctrl in row.values) {
+        ctrl.dispose();
+      }
+    }
+    linkedTableRows.clear();
+    for (final ctrl in linkedFormControllers.values) {
+      ctrl.dispose();
+    }
+    linkedFormControllers.clear();
+  }
+
+  void _initLinkedFieldNoteState(NoteGroup group, NoteModel note) {
+    _disposeLinkedFieldControllers();
+    linkedNoteGroup = group;
+    linkedNoteModel = note;
+    linkedNoteController = NoteDetailController(
+      context: context,
+      noteGroup: group,
+      onStateChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    linkedFieldKeys = note.fieldKeys.isNotEmpty
+        ? List<String>.from(note.fieldKeys)
+        : group.fields.keys.toList();
+    linkedFieldTypes = Map<String, String>.from(note.fieldTypes);
+    for (final entry in group.fields.entries) {
+      linkedFieldTypes.putIfAbsent(entry.key, () => entry.value);
+    }
+
+    for (final key in linkedFieldKeys) {
+      linkedFormControllers[key] = TextEditingController();
+    }
+
+    for (final rowData in note.tableData) {
+      final Map<String, TextEditingController> rowCtrls = {};
+      for (final key in linkedFieldKeys) {
+        rowCtrls[key] = TextEditingController(text: rowData[key] ?? '');
+      }
+      linkedTableRows.add(rowCtrls);
+    }
+  }
+
+  Future<void> syncLinkedFieldNoteToStorage() async {
+    final group = linkedNoteGroup;
+    final oldNote = linkedNoteModel;
+    if (group == null || oldNote == null) return;
+
+    final List<Map<String, String>> updatedTableData = linkedTableRows.map((row) {
+      final Map<String, String> map = {};
+      for (final key in linkedFieldKeys) {
+        map[key] = row[key]?.text ?? '';
+      }
+      return map;
+    }).toList();
+
+    final updatedNote = NoteModel(
+      id: oldNote.id,
+      title: oldNote.title,
+      content: oldNote.content,
+      backContent: oldNote.backContent,
+      createdAt: oldNote.createdAt,
+      updatedAt: DateTime.now(),
+      type: oldNote.type,
+      fieldKeys: List<String>.from(linkedFieldKeys),
+      fieldTypes: Map<String, String>.from(linkedFieldTypes),
+      tableData: updatedTableData,
+      isMarkdownEnabled: oldNote.isMarkdownEnabled,
+      notePages: oldNote.notePages,
+      currentNotePage: oldNote.currentNotePage,
+    );
+
+    linkedNoteModel = updatedNote;
+
+    try {
+      final storage = StorageService();
+      final baseDir = await _resolveBaseDir();
+      final files = await storage.getAllNoteGroups(baseDir);
+      final bool isEncrypted = await storage.isEncryptionEnabled();
+      final String? password = await storage.getEncryptionPassword();
+
+      for (final file in files) {
+        try {
+          String content = await file.readAsString();
+          if (isEncrypted && password != null && content.contains(':')) {
+            content = CryptoHelper.decrypt(content, password);
+          }
+          final freshGroup = NoteGroup.fromJson(
+            jsonDecode(content) as Map<String, dynamic>,
+          );
+          if (freshGroup.id == group.id) {
+            final idx = freshGroup.notes.indexWhere((n) => n.id == updatedNote.id);
+            if (idx != -1) {
+              freshGroup.notes[idx] = updatedNote;
+              await storage.saveNoteGroup(
+                baseDir,
+                freshGroup.id,
+                jsonEncode(freshGroup.toJson()),
+              );
+            }
+            break;
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  Future<void> showLinkedBackContentDialog() async {
+    final note = linkedNoteModel;
+    final group = linkedNoteGroup;
+    if (note == null || group == null) return;
+
+    final backCtrl = TextEditingController(text: note.backContent);
+    bool isEditing = false;
+    final themeColor = Color(widget.subject.backgroundColor);
+    final titleColor = Color(widget.subject.textColor);
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => BasePopupDialog(
+          themeColor: themeColor,
+          titleColor: titleColor,
+          title: Row(
+            children: [
+              Icon(Icons.flip_to_back, size: 20, color: titleColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Sisi Belakang: ${note.title.isNotEmpty ? note.title : '(Tanpa Judul)'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: titleColor,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: Icon(
+                  isEditing ? Icons.visibility : Icons.edit,
+                  size: 20,
+                  color: titleColor,
+                ),
+                tooltip: isEditing ? 'Mode Lihat' : 'Edit Sisi Belakang',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () {
+                  setDialogState(() {
+                    isEditing = !isEditing;
+                  });
+                },
+              ),
+            ],
+          ),
+          content: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320, minHeight: 120),
+              child: isEditing
+                  ? TextField(
+                      controller: backCtrl,
+                      maxLines: 10,
+                      minLines: 5,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        hintText: 'Tulis catatan sisi belakang...',
+                        border: OutlineInputBorder(),
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: SelectableText(
+                          backCtrl.text.trim().isNotEmpty
+                              ? backCtrl.text
+                              : 'Catatan sisi belakang masih kosong.',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            height: 1.5,
+                            color: backCtrl.text.trim().isNotEmpty
+                                ? Colors.black87
+                                : Colors.grey,
+                            fontStyle: backCtrl.text.trim().isNotEmpty
+                                ? FontStyle.normal
+                                : FontStyle.italic,
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+          footer: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Tutup'),
+              ),
+              if (isEditing) ...[
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: themeColor,
+                    foregroundColor: titleColor,
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Simpan'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      final updatedNote = NoteModel(
+        id: note.id,
+        title: note.title,
+        content: note.content,
+        backContent: backCtrl.text,
+        createdAt: note.createdAt,
+        updatedAt: DateTime.now(),
+        type: note.type,
+        fieldKeys: note.fieldKeys,
+        fieldTypes: note.fieldTypes,
+        tableData: note.tableData,
+        isMarkdownEnabled: note.isMarkdownEnabled,
+        notePages: note.notePages,
+        currentNotePage: note.currentNotePage,
+      );
+      linkedNoteModel = updatedNote;
+
+      try {
+        final storage = StorageService();
+        final baseDir = await _resolveBaseDir();
+        final files = await storage.getAllNoteGroups(baseDir);
+        final bool isEncrypted = await storage.isEncryptionEnabled();
+        final String? password = await storage.getEncryptionPassword();
+
+        for (final file in files) {
+          try {
+            String content = await file.readAsString();
+            if (isEncrypted && password != null && content.contains(':')) {
+              content = CryptoHelper.decrypt(content, password);
+            }
+            final freshGroup = NoteGroup.fromJson(
+              jsonDecode(content) as Map<String, dynamic>,
+            );
+            if (freshGroup.id == group.id) {
+              final idx = freshGroup.notes.indexWhere((n) => n.id == updatedNote.id);
+              if (idx != -1) {
+                freshGroup.notes[idx] = updatedNote;
+                await storage.saveNoteGroup(
+                  baseDir,
+                  freshGroup.id,
+                  jsonEncode(freshGroup.toJson()),
+                );
+              }
+              break;
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
+    backCtrl.dispose();
+  }
+
+  Future<String> _resolveBaseDir() async {
+    if (widget.baseDir != null && widget.baseDir!.isNotEmpty) {
+      return widget.baseDir!;
+    }
+    return StorageService().getBaseDirSetting();
+  }
+
+  Future<void> _loadLinkedNoteIfAny() async {
+    final groupId = widget.subject.linkedNoteGroupId;
+    final noteId = widget.subject.linkedNoteId;
+    if (groupId == null || noteId == null) return;
+
+    setState(() {
+      isSyncingLinkedNote = true;
+      _disposeLinkedFieldControllers();
+      linkedNoteGroup = null;
+      linkedNoteModel = null;
+      linkedNoteController = null;
+      isLinkedNoteMissing = false;
+    });
+
+    try {
+      final storage = StorageService();
+      final baseDir = await _resolveBaseDir();
+      final files = await storage.getAllNoteGroups(baseDir);
+      final bool isEncrypted = await storage.isEncryptionEnabled();
+      final String? password = await storage.getEncryptionPassword();
+
+      NoteGroup? foundGroup;
+      NoteModel? foundNote;
+
+      for (final file in files) {
+        try {
+          String content = await file.readAsString();
+          if (isEncrypted && password != null && content.contains(':')) {
+            content = CryptoHelper.decrypt(content, password);
+          }
+          final group = NoteGroup.fromJson(
+            jsonDecode(content) as Map<String, dynamic>,
+          );
+          if (group.id == groupId) {
+            foundGroup = group;
+            final idx = group.notes.indexWhere((n) => n.id == noteId);
+            if (idx != -1) {
+              foundNote = group.notes[idx];
+            }
+            break;
+          }
+        } catch (_) {}
+      }
+
+      if (!mounted) return;
+
+      if (foundGroup == null || foundNote == null) {
+        setState(() {
+          isLinkedNoteMissing = true;
+          isSyncingLinkedNote = false;
+        });
+        return;
+      }
+
+      final List<String> syncedPages =
+          (foundNote.notePages != null && foundNote.notePages!.isNotEmpty)
+              ? List<String>.from(foundNote.notePages!)
+              : [foundNote.content];
+
+      int syncedPageIdx = foundNote.currentNotePage ?? 0;
+      if (syncedPageIdx < 0 || syncedPageIdx >= syncedPages.length) {
+        syncedPageIdx = 0;
+      }
+
+      setState(() {
+        widget.subject.linkedNoteGroupName = foundGroup!.groupName;
+        widget.subject.linkedNoteTitle = foundNote!.title;
+        widget.subject.isMarkdownEnabled = foundNote.isMarkdownEnabled;
+
+        if (foundNote.type == 'field' ||
+            foundGroup.type == 'field' ||
+            foundNote.fieldKeys.isNotEmpty) {
+          _initLinkedFieldNoteState(foundGroup, foundNote);
+        } else {
+          _disposeLinkedFieldControllers();
+          linkedNoteGroup = foundGroup;
+          linkedNoteModel = foundNote;
+          linkedNoteController = null;
+        }
+
+        notePages = syncedPages;
+        currentNotePage = syncedPageIdx;
+        isMarkdownEnabled = foundNote.isMarkdownEnabled;
+        noteController.text = notePages[currentNotePage];
+        isNoteModified = false;
+        isNoteViewMode = noteController.text.isNotEmpty;
+        isLinkedNoteMissing = false;
+        isSyncingLinkedNote = false;
+      });
+      _syncNoteDataToModel();
+    } catch (_) {
+      if (mounted) {
+        setState(() => isSyncingLinkedNote = false);
+      }
+    }
+  }
+
+  Future<void> linkToNote() async {
+    final selection = await NoteTargetPickerDialog.show(context);
+    if (selection == null || !mounted) return;
+
+    final bool hasExistingContent =
+        notePages.any((page) => page.trim().isNotEmpty) ||
+            noteController.text.trim().isNotEmpty;
+
+    if (hasExistingContent) {
+      final confirmed = await ConfirmDialog.show(
+        context: context,
+        title: 'Ganti Isi Catatan?',
+        message:
+            'Menghubungkan dengan "${selection.note.title.isNotEmpty ? selection.note.title : '(Tanpa Judul)'}" akan mengganti seluruh isi checklist notes saat ini.',
+        confirmText: 'Hubungkan & Ganti',
+        themeColor: Color(widget.subject.backgroundColor),
+      );
+      if (!confirmed || !mounted) return;
+    }
+
+    final note = selection.note;
+    final List<String> newPages =
+        (note.notePages != null && note.notePages!.isNotEmpty)
+            ? List<String>.from(note.notePages!)
+            : [note.content];
+    int newPageIdx = note.currentNotePage ?? 0;
+    if (newPageIdx < 0 || newPageIdx >= newPages.length) {
+      newPageIdx = 0;
+    }
+
+    final bool wasAlreadyLinked = widget.subject.linkedNoteId != null;
+
+    setState(() {
+      if (!wasAlreadyLinked) {
+        widget.subject.backupNotePages = List<String>.from(notePages);
+        widget.subject.backupNoteContent =
+            notePages.isNotEmpty ? notePages[0] : '';
+        widget.subject.backupCurrentNotePage = currentNotePage;
+        widget.subject.backupIsMarkdownEnabled = isMarkdownEnabled;
+      }
+
+      widget.subject.linkedNoteGroupId = selection.group.id;
+      widget.subject.linkedNoteId = note.id;
+      widget.subject.linkedNoteGroupName = selection.group.groupName;
+      widget.subject.linkedNoteTitle = note.title;
+      widget.subject.isMarkdownEnabled = note.isMarkdownEnabled;
+
+      if (note.type == 'field' ||
+          selection.group.type == 'field' ||
+          note.fieldKeys.isNotEmpty) {
+        _initLinkedFieldNoteState(selection.group, note);
+      } else {
+        _disposeLinkedFieldControllers();
+        linkedNoteGroup = selection.group;
+        linkedNoteModel = note;
+        linkedNoteController = null;
+      }
+
+      notePages = newPages;
+      currentNotePage = newPageIdx;
+      isMarkdownEnabled = note.isMarkdownEnabled;
+      noteController.value = TextEditingValue(text: notePages[currentNotePage]);
+      isNoteModified = false;
+      isNoteViewMode = noteController.text.isNotEmpty;
+      _disposeLinkedFieldControllers();
+      linkedNoteGroup = null;
+      linkedNoteModel = null;
+      linkedNoteController = null;
+      isLinkedNoteMissing = false;
+    });
+
+    _syncNoteDataToModel();
+  }
+
+  Future<void> unlinkNote() async {
+    final confirmed = await ConfirmDialog.show(
+      context: context,
+      title: 'Putuskan Hubungan Note?',
+      message:
+          'Checklist notes ini akan dikembalikan ke isi catatan lokal sebelumnya dan tidak lagi tersinkron dengan MyNotes.',
+      confirmText: 'Putuskan',
+      themeColor: Colors.red,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() {
+      if (widget.subject.backupNotePages != null &&
+          widget.subject.backupNotePages!.isNotEmpty) {
+        notePages = List<String>.from(widget.subject.backupNotePages!);
+        currentNotePage = widget.subject.backupCurrentNotePage ?? 0;
+        if (currentNotePage < 0 || currentNotePage >= notePages.length) {
+          currentNotePage = 0;
+        }
+        isMarkdownEnabled = widget.subject.backupIsMarkdownEnabled ?? false;
+        widget.subject.isMarkdownEnabled = isMarkdownEnabled;
+        noteController.value = TextEditingValue(
+          text: notePages[currentNotePage],
+        );
+        isNoteViewMode = noteController.text.isNotEmpty;
+        isNoteModified = false;
+      }
+
+      widget.subject.linkedNoteGroupId = null;
+      widget.subject.linkedNoteId = null;
+      widget.subject.linkedNoteTitle = null;
+      widget.subject.linkedNoteGroupName = null;
+      widget.subject.backupNotePages = null;
+      widget.subject.backupNoteContent = null;
+      widget.subject.backupCurrentNotePage = null;
+      widget.subject.backupIsMarkdownEnabled = null;
+      _disposeLinkedFieldControllers();
+      linkedNoteGroup = null;
+      linkedNoteModel = null;
+      linkedNoteController = null;
+      isLinkedNoteMissing = false;
+    });
+    _syncNoteDataToModel();
+  }
+
+  Future<void> _syncToLinkedNote() async {
+    final groupId = widget.subject.linkedNoteGroupId;
+    final noteId = widget.subject.linkedNoteId;
+    if (groupId == null || noteId == null) return;
+
+    try {
+      final storage = StorageService();
+      final baseDir = await _resolveBaseDir();
+      final files = await storage.getAllNoteGroups(baseDir);
+      final bool isEncrypted = await storage.isEncryptionEnabled();
+      final String? password = await storage.getEncryptionPassword();
+
+      for (final file in files) {
+        try {
+          String content = await file.readAsString();
+          if (isEncrypted && password != null && content.contains(':')) {
+            content = CryptoHelper.decrypt(content, password);
+          }
+          final group = NoteGroup.fromJson(
+            jsonDecode(content) as Map<String, dynamic>,
+          );
+          if (group.id == groupId) {
+            final idx = group.notes.indexWhere((n) => n.id == noteId);
+            if (idx != -1) {
+              final oldNote = group.notes[idx];
+              group.notes[idx] = NoteModel(
+                id: oldNote.id,
+                title: oldNote.title,
+                content: notePages.isNotEmpty ? notePages[0] : '',
+                backContent: oldNote.backContent,
+                createdAt: oldNote.createdAt,
+                updatedAt: DateTime.now(),
+                type: oldNote.type,
+                fieldKeys: oldNote.fieldKeys,
+                fieldTypes: oldNote.fieldTypes,
+                tableData: oldNote.tableData,
+                isMarkdownEnabled: isMarkdownEnabled,
+                notePages: List<String>.from(notePages),
+                currentNotePage: currentNotePage,
+              );
+              await storage.saveNoteGroup(
+                baseDir,
+                group.id,
+                jsonEncode(group.toJson()),
+              );
+            }
+            break;
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
   }
 
   void _syncNoteDataToModel() {
@@ -1004,6 +1580,7 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
       isNoteViewMode = true;
     });
     _syncNoteDataToModel();
+    _syncToLinkedNote();
   }
 
   // =========================================================================

@@ -1,6 +1,7 @@
 // lib/features/daily/presentation/widgets/checklist_dialog.dart
 
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/features/notes/presentation/screens/widgets/note_table_data_view.dart';
 import 'package:flutter/services.dart';
 import 'package:rutinitasku/core/utils/string_helper.dart';
 import 'package:rutinitasku/features/checklist/presentation/checklist_detail_screen/widgets/edit_item_relations_dialog.dart';
@@ -1789,17 +1790,199 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
           ),
           Flexible(
             child: widget.subject.type == 'note'
-                ? ChecklistNoteView(
-                    noteController: noteController,
-                    isMarkdownEnabled: isMarkdownEnabled,
-                    isViewMode: isNoteViewMode,
-                    onChanged: (text) {
-                      // Modifikasi pelacakan perubahan teks agar sensitif terhadap halaman aktif saat ini
-                      final String orig = notePages.isNotEmpty
-                          ? notePages[currentNotePage]
-                          : '';
-                      setState(() => isNoteModified = text != orig);
-                    },
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.subject.linkedNoteId != null)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isLinkedNoteMissing
+                                ? Colors.amber.withValues(alpha: 0.15)
+                                : Color(widget.subject.backgroundColor)
+                                    .withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isLinkedNoteMissing
+                                  ? Colors.amber
+                                  : Color(widget.subject.backgroundColor)
+                                      .withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                isLinkedNoteMissing
+                                    ? Icons.warning_amber_rounded
+                                    : Icons.link,
+                                size: 16,
+                                color: isLinkedNoteMissing
+                                    ? Colors.amber[800]
+                                    : Color(widget.subject.backgroundColor),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  isLinkedNoteMissing
+                                      ? 'Note terhubung tidak ditemukan (${widget.subject.linkedNoteTitle ?? '-'})'
+                                      : 'Terhubung: ${widget.subject.linkedNoteGroupName ?? ''} • ${widget.subject.linkedNoteTitle?.isNotEmpty == true ? widget.subject.linkedNoteTitle! : '(Tanpa Judul)'}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: isLinkedNoteMissing
+                                        ? Colors.amber[900]
+                                        : null,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (isSyncingLinkedNote)
+                                const Padding(
+                                  padding: EdgeInsets.only(right: 6),
+                                  child: SizedBox(
+                                    width: 12,
+                                    height: 12,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                ),
+                              if (linkedNoteModel != null)
+                                InkWell(
+                                  onTap: showLinkedBackContentDialog,
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.flip_to_back,
+                                      size: 16,
+                                      color: Color(
+                                        widget.subject.backgroundColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (linkedNoteController != null &&
+                                  (linkedNoteModel?.type == 'field' ||
+                                      linkedNoteGroup?.type == 'field' ||
+                                      linkedFieldKeys.isNotEmpty))
+                                InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      isLinkedCopyMode = !isLinkedCopyMode;
+                                    });
+                                  },
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: isLinkedCopyMode
+                                          ? Color(
+                                              widget.subject.backgroundColor,
+                                            ).withValues(alpha: 0.2)
+                                          : null,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Icon(
+                                      Icons.content_copy,
+                                      size: 16,
+                                      color: isLinkedCopyMode
+                                          ? Color(
+                                              widget.subject.backgroundColor,
+                                            )
+                                          : Colors.grey[700],
+                                    ),
+                                  ),
+                                ),
+                              InkWell(
+                                onTap: linkToNote,
+                                borderRadius: BorderRadius.circular(4),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    'Ganti',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(
+                                        widget.subject.backgroundColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: unlinkNote,
+                                borderRadius: BorderRadius.circular(4),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(2),
+                                  child: Icon(
+                                    Icons.link_off,
+                                    size: 16,
+                                    color: Colors.redAccent,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Flexible(
+                        child: (widget.subject.linkedNoteId != null &&
+                                linkedNoteController != null &&
+                                (linkedNoteModel?.type == 'field' ||
+                                    linkedNoteGroup?.type == 'field' ||
+                                    linkedFieldKeys.isNotEmpty))
+                            ? SizedBox(
+                                height: (MediaQuery.of(context).size.height -
+                                        MediaQuery.of(context)
+                                            .viewInsets
+                                            .bottom) *
+                                    0.52,
+                                child: NoteTableDataView(
+                                  controller: linkedNoteController!,
+                                  currentFieldKeys: linkedFieldKeys,
+                                  currentFieldTypes: linkedFieldTypes,
+                                  tableRows: linkedTableRows,
+                                  formControllers: linkedFormControllers,
+                                  sortColumnIndex: linkedSortColumnIndex,
+                                  isAscending: linkedIsAscending,
+                                  isViewMode: isNoteViewMode,
+                                  isCopyMode: isLinkedCopyMode,
+                                  onSortChanged: (colIdx, asc) {
+                                    setState(() {
+                                      linkedSortColumnIndex = colIdx;
+                                      linkedIsAscending = asc;
+                                    });
+                                  },
+                                  onChanged: () {
+                                    setState(() {});
+                                    syncLinkedFieldNoteToStorage();
+                                  },
+                                ),
+                              )
+                            : ChecklistNoteView(
+                                noteController: noteController,
+                                isMarkdownEnabled: isMarkdownEnabled,
+                                isViewMode: isNoteViewMode,
+                                onChanged: (text) {
+                                  // Modifikasi pelacakan perubahan teks agar sensitif terhadap halaman aktif saat ini
+                                  final String orig = notePages.isNotEmpty
+                                      ? notePages[currentNotePage]
+                                      : '';
+                                  setState(() => isNoteModified = text != orig);
+                                },
+                              ),
+                      ),
+                    ],
                   )
                 : (widget.subject.isMonitorMode
                       ? _buildMonitorListView()
@@ -2127,6 +2310,17 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (widget.subject.type == 'note' &&
+                      widget.subject.linkedNoteId == null)
+                    IconButton(
+                      icon: Icon(
+                        Icons.link,
+                        color: Color(widget.subject.backgroundColor),
+                        size: 20,
+                      ),
+                      tooltip: 'Hubungkan dengan Note',
+                      onPressed: linkToNote,
+                    ),
                   // TOMBOL PINDAH HALAMAN: Hanya dirender apabila total halaman > 1
                   if (widget.subject.type == 'note' &&
                       notePages.length > 1) ...[

@@ -711,6 +711,8 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
             } else {
               notePreviewText = words.join(' ');
             }
+          } else if (subject.linkedNoteId != null) {
+            notePreviewText = 'Catatan terhubung';
           }
 
           final Color cardAccentColor = Color(subject.backgroundColor);
@@ -816,6 +818,50 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                   ],
                 ],
               ),
+              if (subject.linkedNoteId != null) ...[
+                const SizedBox(height: 4),
+                Container(
+                  key: const Key('linked_note_badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: readableAccentColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: readableAccentColor.withValues(alpha: 0.45),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.link,
+                        size: 11,
+                        color: readableAccentColor,
+                      ),
+                      const SizedBox(width: 3),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 120),
+                        child: Text(
+                          subject.linkedNoteTitle?.isNotEmpty == true
+                              ? subject.linkedNoteTitle!
+                              : 'Note',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: readableAccentColor,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (subject.isDateActive && subject.date != null) ...[
                 const SizedBox(height: 2),
                 Text.rich(
