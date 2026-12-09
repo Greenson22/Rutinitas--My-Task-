@@ -826,6 +826,30 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
   /// Jika sudah ada entri di hari yang sama, data akan di-overwrite.
   /// Mengembalikan string key tanggal yang berhasil disimpan (format yyyy-MM-dd).
   Future<String> saveTodayLog(DailySubject subject) async {
+    final List<DailyLogEntry> entries = subject.subMateri
+        .map((item) => DailyLogEntry.fromSubSubjectItem(item))
+        .toList();
+
+    if (subject.isDateActive &&
+        subject.dateType == 'range' &&
+        subject.date != null &&
+        subject.date!.isNotEmpty &&
+        subject.endDate != null &&
+        subject.endDate!.isNotEmpty) {
+      final start = DateTime.tryParse(subject.date!);
+      final end = DateTime.tryParse(subject.endDate!);
+      if (start != null && end != null && !end.isBefore(start)) {
+        final startKey =
+            '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}';
+        final endKey =
+            '${end.year.toString().padLeft(4, '0')}-${end.month.toString().padLeft(2, '0')}-${end.day.toString().padLeft(2, '0')}';
+        final rangeKey = '$startKey..$endKey';
+        subject.dailyLogs[rangeKey] = entries;
+        await saveGroupData();
+        return '$startKey s/d $endKey';
+      }
+    }
+
     DateTime targetDate = DateTime.now();
     if (subject.isDateActive &&
         subject.date != null &&
@@ -838,10 +862,6 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
 
     final String todayKey =
         '${targetDate.year.toString().padLeft(4, '0')}-${targetDate.month.toString().padLeft(2, '0')}-${targetDate.day.toString().padLeft(2, '0')}';
-
-    final List<DailyLogEntry> entries = subject.subMateri
-        .map((item) => DailyLogEntry.fromSubSubjectItem(item))
-        .toList();
 
     subject.dailyLogs[todayKey] = entries;
     await saveGroupData();

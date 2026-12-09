@@ -73,20 +73,39 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
     final allKeys = widget.subject.dailyLogs.keys.toList();
 
     return allKeys.where((key) {
-      final parsedDate = DateTime.tryParse(key);
-      if (parsedDate == null) return false;
+      DateTime? startDate;
+      DateTime? endDate;
+      if (key.contains('..')) {
+        final parts = key.split('..');
+        if (parts.length == 2) {
+          startDate = DateTime.tryParse(parts[0]);
+          endDate = DateTime.tryParse(parts[1]);
+        }
+      } else {
+        startDate = DateTime.tryParse(key);
+        endDate = startDate;
+      }
+      if (startDate == null || endDate == null) return false;
 
-      final keyDate = DateTime(parsedDate.year, parsedDate.month, parsedDate.day);
+      final rangeStart = DateTime(
+        startDate.year,
+        startDate.month,
+        startDate.day,
+      );
+      final rangeEnd = DateTime(endDate.year, endDate.month, endDate.day);
 
       switch (_selectedPreset) {
         case HistoryFilterPreset.thisMonth:
-          return keyDate.year == today.year && keyDate.month == today.month;
+          final monthStart = DateTime(today.year, today.month, 1);
+          final monthEnd = DateTime(today.year, today.month + 1, 0);
+          return !rangeEnd.isBefore(monthStart) &&
+              !rangeStart.isAfter(monthEnd);
         case HistoryFilterPreset.last7Days:
           final start7 = today.subtract(const Duration(days: 6));
-          return !keyDate.isBefore(start7) && !keyDate.isAfter(today);
+          return !rangeEnd.isBefore(start7) && !rangeStart.isAfter(today);
         case HistoryFilterPreset.last30Days:
           final start30 = today.subtract(const Duration(days: 29));
-          return !keyDate.isBefore(start30) && !keyDate.isAfter(today);
+          return !rangeEnd.isBefore(start30) && !rangeStart.isAfter(today);
         case HistoryFilterPreset.custom:
           if (_customRange == null) return true;
           final start = DateTime(
@@ -99,7 +118,7 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
             _customRange!.end.month,
             _customRange!.end.day,
           );
-          return !keyDate.isBefore(start) && !keyDate.isAfter(end);
+          return !rangeEnd.isBefore(start) && !rangeStart.isAfter(end);
       }
     }).toList();
   }

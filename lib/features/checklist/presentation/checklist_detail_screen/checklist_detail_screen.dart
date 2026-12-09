@@ -1055,15 +1055,20 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                               ),
                             );
                           },
-                          child: const Row(
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.save_rounded, size: 12),
-                              SizedBox(width: 3),
+                              const Icon(Icons.save_rounded, size: 12),
+                              const SizedBox(width: 3),
                               Flexible(
                                 child: Text(
-                                  'Simpan Hari Ini',
-                                  style: TextStyle(
+                                  (subject.isDateActive &&
+                                          subject.dateType == 'range' &&
+                                          subject.date != null &&
+                                          subject.endDate != null)
+                                      ? 'Simpan Periode'
+                                      : 'Simpan Hari Ini',
+                                  style: const TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
                                   ),
