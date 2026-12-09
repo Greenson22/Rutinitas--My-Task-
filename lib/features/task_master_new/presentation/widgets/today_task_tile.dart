@@ -127,6 +127,10 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
                       ],
                     ),
                   ),
+                  if (streak > 0) ...[
+                    const SizedBox(width: 8),
+                    _buildStreakBadge(streak),
+                  ],
                   if (!widget.isReorderMode) ...[
                     const SizedBox(width: 8),
                     Semantics(
@@ -352,6 +356,40 @@ class _TodayTaskTileState extends State<TodayTaskTile> {
         ...AppPopupMenuHelper.buildEntries<String>(menuItems),
       ],
       icon: const Icon(Icons.more_vert, size: 20, color: Colors.blueGrey),
+    );
+  }
+
+  Widget _buildStreakBadge(int streak) {
+    return Container(
+      key: Key('todayTaskStreak_${task.id}'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.orange.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: Colors.orange.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.local_fire_department_rounded,
+            size: 16,
+            color: Colors.orange,
+            semanticLabel: 'Streak',
+          ),
+          const SizedBox(width: 3),
+          Text(
+            '$streak',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Colors.orange[800],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

@@ -5,6 +5,7 @@ import '../../domain/entities/task.dart';
 import '../../domain/entities/task_kind.dart';
 import '../../domain/entities/today_visibility.dart';
 import '../../domain/operations/dashboard_summary.dart';
+import '../../domain/operations/streak_calculator.dart';
 
 enum TaskAction { edit, toggleActive, moveToCategory, delete }
 
@@ -83,6 +84,7 @@ class _TaskTileState extends State<TaskTile> {
   @override
   Widget build(BuildContext context) {
     final countToday = task.countOn(widget.todayKey);
+    final streak = _streakFor(widget.todayKey);
     final isInactive = !task.isActive;
     final targetMet = isTaskTargetMetToday(task, widget.todayKey);
     final kindColor = _iconColor(task.kind, widget.isJournalLinked);
@@ -170,6 +172,10 @@ class _TaskTileState extends State<TaskTile> {
                         ],
                       ),
                     ),
+                    if (streak > 0) ...[
+                      const SizedBox(width: 8),
+                      _buildStreakBadge(streak),
+                    ],
                     if (widget.onIncrement != null)
                       Padding(
                         padding: const EdgeInsets.only(left: 4),
@@ -340,6 +346,46 @@ class _TaskTileState extends State<TaskTile> {
       Colors.amber.shade600,
       (fraction - 0.5) * 2,
     )!;
+  }
+
+  Widget _buildStreakBadge(int streak) {
+    return Container(
+      key: Key('taskTileStreak_${task.id}'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.orange.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: Colors.orange.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.local_fire_department_rounded,
+            size: 16,
+            color: Colors.orange,
+            semanticLabel: 'Streak',
+          ),
+          const SizedBox(width: 3),
+          Text(
+            '$streak',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Colors.orange[800],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  int _streakFor(String todayKey) {
+    final today = DateTime.tryParse(todayKey);
+    if (today == null) return 0;
+    return calculateStreak(task, today);
   }
 
   Color _iconColor(TaskKind kind, bool isJournalLinked) {

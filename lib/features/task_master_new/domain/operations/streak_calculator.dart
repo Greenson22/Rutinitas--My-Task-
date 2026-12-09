@@ -31,15 +31,23 @@ Map<String, DailyProgress> pruneHistory(
   return pruned;
 }
 
-/// Menghitung streak dari hari kemarin ke belakang.
+/// Menghitung streak beruntun hingga [today].
 ///
-/// Hari ini tidak ikut dihitung dan tidak memutus streak ketika belum
-/// dikerjakan. Aturan berhasil per hari mengikuti
+/// Jika target hari ini sudah terpenuhi, hari ini langsung dihitung (+1) lalu
+/// dilanjutkan ke hari kemarin dan seterusnya ke belakang. Jika hari ini belum
+/// terpenuhi, streak tetap dihitung dari hari kemarin ke belakang (tidak
+/// langsung memutus streak selama hari ini masih berjalan), dan akan kembali
+/// menjadi 0 jika bolong pada hari kemarin. Aturan berhasil per hari mengikuti
 /// [Task.isDailyGoalMetOn]: target harian bila tersedia, atau aktivitas bila
 /// target harian nol.
 int calculateStreak(Task task, DateTime today) {
-  var cursor = DateTime(today.year, today.month, today.day - 1);
   var streak = 0;
+  final todayKey = DailyProgress.dateKey(today);
+  if (task.isDailyGoalMetOn(todayKey)) {
+    streak++;
+  }
+
+  var cursor = DateTime(today.year, today.month, today.day - 1);
 
   // Riwayat maksimal 365 hari, sehingga perulangan tidak perlu lebih panjang.
   for (var day = 0; day < historyRetentionDays; day++) {
