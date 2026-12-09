@@ -174,9 +174,29 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
                   ),
                   const Divider(),
                   Expanded(
-                    child: ListView(
-                      controller: scrollController,
-                      children: _buildRecursiveEntries(entries, 0),
+                    child: StatefulBuilder(
+                      builder: (ctx, setModalState) {
+                        final Set<String> struckItems = {};
+                        return StatefulBuilder(
+                          builder: (ctx2, setListState) => ListView(
+                            controller: scrollController,
+                            children: _buildRecursiveEntries(
+                              entries,
+                              0,
+                              struckItems: struckItems,
+                              onToggleStrike: (key) {
+                                setListState(() {
+                                  if (struckItems.contains(key)) {
+                                    struckItems.remove(key);
+                                  } else {
+                                    struckItems.add(key);
+                                  }
+                                });
+                              },
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -188,47 +208,67 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
     );
   }
 
-  List<Widget> _buildRecursiveEntries(List<DailyLogEntry> entries, int depth) {
+  List<Widget> _buildRecursiveEntries(
+    List<DailyLogEntry> entries,
+    int depth, {
+    Set<String>? struckItems,
+    void Function(String key)? onToggleStrike,
+  }) {
     final List<Widget> widgets = [];
-    for (var entry in entries) {
+    for (int i = 0; i < entries.length; i++) {
+      final entry = entries[i];
+      if (entry.isDisabled) continue;
       final isDone = entry.progress == 'selesai';
       final isProgressOrCountdown =
           entry.itemType == 'progress' || entry.itemType == 'countdown';
+      final entryKey = '${depth}_${i}_${entry.itemName}';
+      final isStruck = struckItems?.contains(entryKey) ?? false;
 
       widgets.add(
-        Padding(
-          padding: EdgeInsets.only(left: depth * 16.0, top: 4, bottom: 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                isDone
-                    ? Icons.check_circle_rounded
-                    : (entry.progress == 'sementara'
-                        ? Icons.timelapse_rounded
-                        : Icons.radio_button_unchecked_rounded),
-                key: Key(isDone ? 'status_icon_done' : 'status_icon_not_done'),
-                color: isDone
-                    ? Colors.teal
-                    : (entry.progress == 'sementara'
-                        ? Colors.amber.shade700
-                        : Colors.grey),
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        entry.itemName,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: isDone ? Colors.black87 : Colors.grey.shade700,
-                          decoration: isDone ? TextDecoration.lineThrough : null,
+        InkWell(
+          onTap: onToggleStrike != null
+              ? () => onToggleStrike(entryKey)
+              : null,
+          borderRadius: BorderRadius.circular(6),
+          child: Padding(
+            padding: EdgeInsets.only(left: depth * 16.0, top: 4, bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  isDone
+                      ? Icons.check_circle_rounded
+                      : (entry.progress == 'sementara'
+                          ? Icons.timelapse_rounded
+                          : Icons.radio_button_unchecked_rounded),
+                  key: Key(isDone ? 'status_icon_done' : 'status_icon_not_done'),
+                  color: isDone
+                      ? Colors.teal
+                      : (entry.progress == 'sementara'
+                          ? Colors.amber.shade700
+                          : Colors.grey),
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          entry.itemName,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: isStruck
+                                ? Colors.grey
+                                : (isDone
+                                      ? Colors.black87
+                                      : Colors.grey.shade700),
+                            decoration: (isDone || isStruck)
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
                         ),
                       ),
-                    ),
                     if (isProgressOrCountdown) ...[
                       const SizedBox(width: 6),
                       Text(
@@ -244,11 +284,19 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
                 ),
               ),
             ],
+            ),
           ),
         ),
       );
       if (entry.children.isNotEmpty) {
-        widgets.addAll(_buildRecursiveEntries(entry.children, depth + 1));
+        widgets.addAll(
+          _buildRecursiveEntries(
+            entry.children,
+            depth + 1,
+            struckItems: struckItems,
+            onToggleStrike: onToggleStrike,
+          ),
+        );
       }
     }
     return widgets;

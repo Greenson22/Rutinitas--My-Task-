@@ -73,33 +73,50 @@ class HistoryBarChart extends StatelessWidget {
       final finished = countFinished(entries);
       final double percentage = total > 0 ? (finished / total) * 100 : 0.0;
 
-      final finishedEntries = <dynamic>[];
-      void collectFinished(List<dynamic> list) {
+      final contributingEntries = <({dynamic entry, double weight})>[];
+      void collectContributing(List<dynamic> list) {
         for (final e in list) {
+          if (e.isDisabled) continue;
           if (e.children.isEmpty) {
             if (e.progress == 'selesai') {
-              finishedEntries.add(e);
+              contributingEntries.add((entry: e, weight: 1.0));
+            } else if ((e.itemType == 'progress' ||
+                    e.itemType == 'countdown') &&
+                e.targetValue > 0 &&
+                e.currentValue > 0) {
+              final double ratio =
+                  (e.currentValue / e.targetValue).clamp(0.0, 1.0).toDouble();
+              if (ratio > 0) {
+                contributingEntries.add((entry: e, weight: ratio));
+              }
             }
           } else {
-            collectFinished(e.children);
+            collectContributing(e.children);
           }
         }
       }
-      collectFinished(entries);
+      collectContributing(entries);
 
       final List<BarChartRodStackItem> stackItems = [];
-      if (finishedEntries.isNotEmpty && percentage > 0) {
-        final double segmentHeight = percentage / finishedEntries.length;
-        double currentY = 0;
-        for (final entry in finishedEntries) {
-          stackItems.add(
-            BarChartRodStackItem(
-              currentY,
-              currentY + segmentHeight,
-              colorFromItemName(entry.itemName),
-            ),
-          );
-          currentY += segmentHeight;
+      if (contributingEntries.isNotEmpty && percentage > 0) {
+        final double totalWeight = contributingEntries.fold<double>(
+          0.0,
+          (sum, item) => sum + item.weight,
+        );
+        if (totalWeight > 0) {
+          double currentY = 0;
+          for (final item in contributingEntries) {
+            final double segmentHeight =
+                percentage * (item.weight / totalWeight);
+            stackItems.add(
+              BarChartRodStackItem(
+                currentY,
+                currentY + segmentHeight,
+                colorFromItemName(item.entry.itemName),
+              ),
+            );
+            currentY += segmentHeight;
+          }
         }
       }
 

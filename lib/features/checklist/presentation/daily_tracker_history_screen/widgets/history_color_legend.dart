@@ -19,7 +19,12 @@ class HistoryColorLegend extends StatelessWidget {
 
     void collectFromEntries(List<DailyLogEntry> entries) {
       for (final entry in entries) {
-        if (entry.progress == 'selesai') {
+        if (entry.isDisabled) continue;
+        final bool hasPartialProgress =
+            (entry.itemType == 'progress' || entry.itemType == 'countdown') &&
+            entry.targetValue > 0 &&
+            entry.currentValue > 0;
+        if (entry.progress == 'selesai' || hasPartialProgress) {
           names.add(entry.itemName);
         }
         if (entry.children.isNotEmpty) {
