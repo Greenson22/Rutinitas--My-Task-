@@ -1508,25 +1508,62 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                   vertical: 4.0,
                   horizontal: 2.0,
                 ),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text.rich(
                       TextSpan(
-                        text: '${widget.subject.subjectName} ',
+                        children: [
+                          TextSpan(
+                            text: '${widget.subject.subjectName} ',
+                            style: TextStyle(
+                              color: Color(widget.subject.textColor),
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (widget.subject.isDateActive &&
+                              widget.subject.date != null)
+                            ...DailySubject.buildColoredDateSpans(
+                              widget.subject,
+                              inHeader: true,
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (widget.subject.type == 'note' &&
+                        notePages.length > 1) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        currentNotePage < notePageTitles.length
+                            ? notePageTitles[currentNotePage]
+                            : 'Halaman ${currentNotePage + 1}',
                         style: TextStyle(
-                          color: Color(widget.subject.textColor),
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                          color: Color(
+                            widget.subject.textColor,
+                          ).withValues(alpha: 0.85),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      if (widget.subject.isDateActive &&
-                          widget.subject.date != null)
-                        ...DailySubject.buildColoredDateSpans(
-                          widget.subject,
-                          inHeader: true,
+                    ] else if (widget.subject.type != 'note' &&
+                        itemPages.length > 1) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        currentItemPage < itemPageTitles.length
+                            ? itemPageTitles[currentItemPage]
+                            : 'Halaman ${currentItemPage + 1}',
+                        style: TextStyle(
+                          color: Color(
+                            widget.subject.textColor,
+                          ).withValues(alpha: 0.85),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
                         ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -1535,118 +1572,316 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.subject.type == 'note') ...[
-                PopupMenuButton<String>(
-                  icon: Icon(
-                    Icons.more_vert,
-                    color: Color(widget.subject.backgroundColor).computeLuminance() > 0.5
-                        ? Colors.black87
-                        : Colors.white,
-                    size: 22,
-                  ),
+                AppPopupMenuButton<String>(
+                  icon: Icons.more_vert,
+                  iconColor:
+                      Color(widget.subject.backgroundColor).computeLuminance() >
+                          0.5
+                      ? Colors.black87
+                      : Colors.white,
+                  iconSize: 22,
                   tooltip: 'Opsi Catatan',
-                  onSelected: (String value) {
+                  items: [
+                    AppPopupMenuItemData<String>(
+                      value: 'toggle_view',
+                      label: isNoteViewMode
+                          ? 'Edit Catatan'
+                          : 'Pratinjau Catatan',
+                      icon: isNoteViewMode
+                          ? Icons.edit
+                          : Icons.chrome_reader_mode,
+                      color: Colors.blueGrey,
+                    ),
+                    AppPopupMenuItemData<String>(
+                      value: 'toggle_md',
+                      label: isMarkdownEnabled
+                          ? 'Markdown: Aktif'
+                          : 'Markdown: Nonaktif',
+                      icon: isMarkdownEnabled
+                          ? Icons.toggle_on
+                          : Icons.toggle_off_outlined,
+                      color: isMarkdownEnabled ? Colors.teal : Colors.grey,
+                      showDividerBefore: true,
+                    ),
+                    const AppPopupMenuItemData<String>(
+                      value: 'add_page',
+                      label: 'Tambah Halaman',
+                      icon: Icons.note_add_outlined,
+                      color: Colors.indigo,
+                      showDividerBefore: true,
+                    ),
+                    if (notePages.length > 1) ...[
+                      const AppPopupMenuItemData<String>(
+                        value: 'rename_page',
+                        label: 'Ubah Judul Halaman',
+                        icon: Icons.edit_outlined,
+                        color: Colors.teal,
+                      ),
+                      const AppPopupMenuItemData<String>(
+                        value: 'delete_page',
+                        label: 'Hapus Halaman Ini',
+                        icon: Icons.delete_outline,
+                        isDestructive: true,
+                      ),
+                    ],
+                    const AppPopupMenuItemData<String>(
+                      value: 'change_color',
+                      label: 'Ganti Warna',
+                      icon: Icons.palette,
+                      color: Colors.deepOrange,
+                      showDividerBefore: true,
+                    ),
+                    const AppPopupMenuItemData<String>(
+                      value: 'switch_to_list',
+                      label: 'Ke Mode Daftar Item',
+                      icon: Icons.checklist,
+                      color: Colors.blueGrey,
+                    ),
+                  ],
+                  onSelected: (String value) async {
                     if (value == 'toggle_view') {
                       setState(() => isNoteViewMode = !isNoteViewMode);
                     } else if (value == 'toggle_md') {
                       toggleMarkdownEnabled();
                     } else if (value == 'add_page') {
                       addNewNotePage();
-                    } else if (value == 'delete_page') {
-                      deleteCurrentNotePageView();
-                    }
-                  },
-                  itemBuilder: (BuildContext context) => [
-                    PopupMenuItem<String>(
-                      value: 'toggle_view',
-                      child: Row(
-                        children: [
-                          Icon(
-                            isNoteViewMode
-                                ? Icons.edit
-                                : Icons.chrome_reader_mode,
-                            color: Colors.blueGrey,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            isNoteViewMode
-                                ? 'Edit Catatan'
-                                : 'Pratinjau Catatan',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem<String>(
-                      value: 'toggle_md',
-                      child: Row(
-                        children: [
-                          Icon(
-                            isMarkdownEnabled
-                                ? Icons.toggle_on
-                                : Icons.toggle_off_outlined,
-                            color: isMarkdownEnabled
-                                ? Colors.teal
-                                : Colors.grey,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              isMarkdownEnabled
-                                  ? 'Markdown: Aktif'
-                                  : 'Markdown: Nonaktif',
-                              style: const TextStyle(fontSize: 13),
+                    } else if (value == 'rename_page') {
+                      final controller = TextEditingController(
+                        text: currentNotePage < notePageTitles.length
+                            ? notePageTitles[currentNotePage]
+                            : 'Halaman ${currentNotePage + 1}',
+                      );
+                      final newTitle = await showDialog<String>(
+                        context: context,
+                        builder: (ctx) => BasePopupDialog(
+                          themeColor: Color(widget.subject.backgroundColor),
+                          titleColor: Color(widget.subject.textColor),
+                          title: const Text(
+                            'Ubah Judul Halaman',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem<String>(
-                      value: 'add_page',
-                      child: Row(
-                        children: const [
-                          Icon(
-                            Icons.note_add_outlined,
-                            color: Colors.indigo,
-                            size: 18,
-                          ),
-                          SizedBox(width: 10),
-                          Text(
-                            'Tambah Halaman',
-                            style: TextStyle(fontSize: 13),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (notePages.length > 1) ...[
-                      const PopupMenuDivider(),
-                      PopupMenuItem<String>(
-                        value: 'delete_page',
-                        child: Row(
-                          children: const [
-                            Icon(
-                              Icons.delete_forever_outlined,
-                              color: Colors.redAccent,
-                              size: 18,
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'Hapus Halaman Ini',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.redAccent,
+                          content: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: TextField(
+                              controller: controller,
+                              autofocus: true,
+                              decoration: const InputDecoration(
+                                hintText: 'Masukkan judul halaman...',
+                                border: OutlineInputBorder(),
                               ),
                             ),
-                          ],
+                          ),
+                          footer: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text('Batal'),
+                                ),
+                                const SizedBox(width: 8),
+                                ElevatedButton(
+                                  onPressed: () =>
+                                      Navigator.pop(ctx, controller.text),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Color(
+                                      widget.subject.backgroundColor,
+                                    ),
+                                    foregroundColor: Color(
+                                      widget.subject.textColor,
+                                    ),
+                                  ),
+                                  child: const Text('Simpan'),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ],
+                      );
+                      if (newTitle != null) {
+                        renameCurrentNotePage(newTitle);
+                      }
+                    } else if (value == 'delete_page') {
+                      final confirmed = await ConfirmDialog.show(
+                        context: context,
+                        title: 'Hapus Halaman',
+                        message:
+                            'Apakah Anda yakin ingin menghapus halaman catatan ini secara permanen?',
+                        confirmText: 'Hapus',
+                      );
+                      if (confirmed) {
+                        deleteCurrentNotePage();
+                      }
+                    } else if (value == 'change_color') {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => ChangeColorDialog(
+                          subject: widget.subject,
+                          onColorSaved: () {
+                            setState(() {});
+                            widget.onDataChanged();
+                          },
+                        ),
+                      );
+                    } else if (value == 'switch_to_list') {
+                      setState(() {
+                        widget.subject.type = 'list';
+                      });
+                      widget.onDataChanged();
+                    }
+                  },
                 ),
               ],
+
+              if (widget.subject.type != 'note')
+                AppPopupMenuButton<String>(
+                  icon: Icons.more_vert,
+                  iconColor:
+                      Color(widget.subject.backgroundColor).computeLuminance() >
+                          0.5
+                      ? Colors.black87
+                      : Colors.white,
+                  iconSize: 20,
+                  tooltip: 'Opsi Halaman Daftar Item',
+                  items: [
+                    const AppPopupMenuItemData<String>(
+                      value: 'add_page',
+                      label: 'Tambah Halaman',
+                      icon: Icons.note_add_outlined,
+                      color: Colors.indigo,
+                    ),
+                    if (itemPages.length > 1) ...[
+                      const AppPopupMenuItemData<String>(
+                        value: 'rename_page',
+                        label: 'Ubah Judul Halaman',
+                        icon: Icons.edit_outlined,
+                        color: Colors.teal,
+                      ),
+                      const AppPopupMenuItemData<String>(
+                        value: 'delete_page',
+                        label: 'Hapus Halaman Ini',
+                        icon: Icons.delete_outline,
+                        isDestructive: true,
+                      ),
+                    ],
+                    const AppPopupMenuItemData<String>(
+                      value: 'change_color',
+                      label: 'Ganti Warna',
+                      icon: Icons.palette,
+                      color: Colors.deepOrange,
+                      showDividerBefore: true,
+                    ),
+                    const AppPopupMenuItemData<String>(
+                      value: 'switch_to_note',
+                      label: 'Ke Mode Note',
+                      icon: Icons.notes,
+                      color: Colors.blueGrey,
+                    ),
+                  ],
+                  onSelected: (value) async {
+                    if (value == 'add_page') {
+                      addNewItemPage();
+                    } else if (value == 'rename_page') {
+                      final controller = TextEditingController(
+                        text: currentItemPage < itemPageTitles.length
+                            ? itemPageTitles[currentItemPage]
+                            : 'Halaman ${currentItemPage + 1}',
+                      );
+                      final newTitle = await showDialog<String>(
+                        context: context,
+                        builder: (ctx) => BasePopupDialog(
+                          themeColor: Color(widget.subject.backgroundColor),
+                          titleColor: Color(widget.subject.textColor),
+                          title: const Text(
+                            'Ubah Judul Halaman',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          content: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: TextField(
+                              controller: controller,
+                              autofocus: true,
+                              decoration: const InputDecoration(
+                                hintText: 'Masukkan judul halaman...',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                          footer: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text('Batal'),
+                                ),
+                                const SizedBox(width: 8),
+                                ElevatedButton(
+                                  onPressed: () =>
+                                      Navigator.pop(ctx, controller.text),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Color(
+                                      widget.subject.backgroundColor,
+                                    ),
+                                    foregroundColor: Color(
+                                      widget.subject.textColor,
+                                    ),
+                                  ),
+                                  child: const Text('Simpan'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                      if (newTitle != null) {
+                        renameCurrentItemPage(newTitle);
+                      }
+                    } else if (value == 'delete_page') {
+                      final confirmed = await ConfirmDialog.show(
+                        context: context,
+                        title: 'Hapus Halaman',
+                        message:
+                            'Apakah Anda yakin ingin menghapus halaman daftar item ini secara permanen?',
+                        confirmText: 'Hapus',
+                      );
+                      if (confirmed) {
+                        deleteCurrentItemPage();
+                      }
+                    } else if (value == 'change_color') {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => ChangeColorDialog(
+                          subject: widget.subject,
+                          onColorSaved: () {
+                            setState(() {});
+                            widget.onDataChanged();
+                          },
+                        ),
+                      );
+                    } else if (value == 'switch_to_note') {
+                      setState(() {
+                        widget.subject.type = 'note';
+                        showControlPanel = false;
+                      });
+                      widget.onDataChanged();
+                    }
+                  },
+                ),
 
               if (widget.subject.type == 'note' && isNoteModified)
                 IconButton(
@@ -1665,43 +1900,7 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                     );
                   },
                 ),
-              IconButton(
-                icon: Icon(
-                  Icons.palette,
-                  color: Color(widget.subject.backgroundColor).computeLuminance() > 0.5
-                      ? Colors.black87
-                      : Colors.white,
-                  size: 20,
-                ),
-                onPressed: () => showDialog(
-                  context: context,
-                  builder: (ctx) => ChangeColorDialog(
-                    subject: widget.subject,
-                    onColorSaved: () {
-                      setState(() {});
-                      widget.onDataChanged();
-                    },
-                  ),
-                ),
-              ),
-              IconButton(
-                icon: Icon(
-                  widget.subject.type == 'note' ? Icons.checklist : Icons.notes,
-                  color: Color(widget.subject.backgroundColor).computeLuminance() > 0.5
-                      ? Colors.black87
-                      : Colors.white,
-                  size: 20,
-                ),
-                onPressed: () {
-                  setState(() {
-                    widget.subject.type = widget.subject.type == 'note'
-                        ? 'list'
-                        : 'note';
-                    if (widget.subject.type == 'note') showControlPanel = false;
-                  });
-                  widget.onDataChanged();
-                },
-              ),
+
               if (widget.subject.type != 'note')
                 IconButton(
                   icon: Icon(
@@ -2345,8 +2544,10 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                       onPressed: linkToNote,
                     ),
                   // TOMBOL PINDAH HALAMAN: Hanya dirender apabila total halaman > 1
-                  if (widget.subject.type == 'note' &&
-                      notePages.length > 1) ...[
+                  if ((widget.subject.type == 'note' &&
+                          notePages.length > 1) ||
+                      (widget.subject.type != 'note' &&
+                          itemPages.length > 1)) ...[
                     IconButton(
                       icon: Icon(
                         Icons.chevron_left,
@@ -2354,14 +2555,20 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                       ),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
-                      onPressed: currentNotePage > 0
-                          ? () => switchNotePage(currentNotePage - 1)
-                          : null,
+                      onPressed: widget.subject.type == 'note'
+                          ? (currentNotePage > 0
+                                ? () => switchNotePage(currentNotePage - 1)
+                                : null)
+                          : (currentItemPage > 0
+                                ? () => switchItemPage(currentItemPage - 1)
+                                : null),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6.0),
                       child: Text(
-                        '${currentNotePage + 1} / ${notePages.length}',
+                        widget.subject.type == 'note'
+                            ? '${currentNotePage + 1} / ${notePages.length}'
+                            : '${currentItemPage + 1} / ${itemPages.length}',
                         style: TextStyle(
                           color: Color(widget.subject.backgroundColor),
                           fontSize: 12,
@@ -2376,9 +2583,13 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                       ),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
-                      onPressed: currentNotePage < notePages.length - 1
-                          ? () => switchNotePage(currentNotePage + 1)
-                          : null,
+                      onPressed: widget.subject.type == 'note'
+                          ? (currentNotePage < notePages.length - 1
+                                ? () => switchNotePage(currentNotePage + 1)
+                                : null)
+                          : (currentItemPage < itemPages.length - 1
+                                ? () => switchItemPage(currentItemPage + 1)
+                                : null),
                     ),
                     const SizedBox(width: 10),
                   ],

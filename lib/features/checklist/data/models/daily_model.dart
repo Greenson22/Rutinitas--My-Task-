@@ -16,7 +16,13 @@ class DailySubject {
 
   // === PROPERTI BARU UNTUK DUKUNGAN MULTI-HALAMAN CATATAN ===
   List<String>? notePages; // Menampung kumpulan daftar halaman catatan teks
+  List<String>? notePageTitles; // Judul masing-masing halaman catatan
   int? currentNotePage; // Melacak indeks halaman aktif/terakhir yang dibuka
+
+  // === PROPERTI BARU UNTUK DUKUNGAN MULTI-HALAMAN DAFTAR ITEM ===
+  List<List<SubSubjectItem>>? itemPages; // Menampung kumpulan halaman daftar item checklist
+  List<String>? itemPageTitles; // Judul masing-masing halaman daftar item
+  int? currentItemPage; // Melacak indeks halaman daftar item aktif/terakhir yang dibuka
 
   String? date;
   bool isDateActive;
@@ -90,7 +96,11 @@ class DailySubject {
     this.type = "list",
     this.noteContent,
     this.notePages,
+    this.notePageTitles,
     this.currentNotePage,
+    this.itemPages,
+    this.itemPageTitles,
+    this.currentItemPage,
     this.date,
     this.isDateActive = false,
     this.dateType = 'single',
@@ -147,7 +157,23 @@ class DailySubject {
       notePages: json['notePages'] != null
           ? List<String>.from(json['notePages'])
           : null,
+      notePageTitles: json['notePageTitles'] != null
+          ? List<String>.from(json['notePageTitles'])
+          : null,
       currentNotePage: json['currentNotePage'] ?? 0,
+      itemPages: json['itemPages'] != null
+          ? (json['itemPages'] as List)
+              .map(
+                (page) => (page as List)
+                    .map((i) => SubSubjectItem.fromJson(i))
+                    .toList(),
+              )
+              .toList()
+          : null,
+      itemPageTitles: json['itemPageTitles'] != null
+          ? List<String>.from(json['itemPageTitles'])
+          : null,
+      currentItemPage: json['currentItemPage'] ?? 0,
 
       date: json['date'],
       isDateActive: json['isDateActive'] ?? false,
@@ -190,7 +216,13 @@ class DailySubject {
 
       // KONVERSI BALIK STRUKTUR DATA HALAMAN KE FORMAT JSON
       'notePages': notePages,
+      'notePageTitles': notePageTitles,
       'currentNotePage': currentNotePage,
+      'itemPages': itemPages
+          ?.map((page) => page.map((i) => i.toJson()).toList())
+          .toList(),
+      'itemPageTitles': itemPageTitles,
+      'currentItemPage': currentItemPage,
 
       'date': date,
       'isDateActive': isDateActive,

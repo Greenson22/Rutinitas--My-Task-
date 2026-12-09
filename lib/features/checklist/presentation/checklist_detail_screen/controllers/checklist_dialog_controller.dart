@@ -38,6 +38,14 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
   // =========================================================================
   int currentNotePage = 0;
   List<String> notePages = [];
+  List<String> notePageTitles = [];
+
+  // =========================================================================
+  // STATE BARU: MANAJEMEN PAGING HALAMAN DAFTAR ITEM
+  // =========================================================================
+  int currentItemPage = 0;
+  List<List<SubSubjectItem>> itemPages = [];
+  List<String> itemPageTitles = [];
   bool isLinkedNoteMissing = false;
   bool isSyncingLinkedNote = false;
 
@@ -75,6 +83,16 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
       currentNotePage = 0;
     }
 
+    if (widget.subject.notePageTitles != null &&
+        widget.subject.notePageTitles!.isNotEmpty) {
+      notePageTitles = List<String>.from(widget.subject.notePageTitles!);
+    } else {
+      notePageTitles = [];
+    }
+    while (notePageTitles.length < notePages.length) {
+      notePageTitles.add('Halaman ${notePageTitles.length + 1}');
+    }
+
     noteController = TextEditingController(text: notePages[currentNotePage]);
 
     isMarkdownEnabled = widget.subject.isMarkdownEnabled;
@@ -84,6 +102,32 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
       widget.subject.subMateri,
       widget.subject.defaultExpanded,
     );
+
+    // Inisialisasi daftar halaman daftar item dinamis
+    if (widget.subject.itemPages != null &&
+        widget.subject.itemPages!.isNotEmpty) {
+      itemPages = widget.subject.itemPages!
+          .map((page) => List<SubSubjectItem>.from(page))
+          .toList();
+    } else {
+      itemPages = [List<SubSubjectItem>.from(widget.subject.subMateri)];
+    }
+
+    currentItemPage = widget.subject.currentItemPage ?? 0;
+    if (currentItemPage >= itemPages.length || currentItemPage < 0) {
+      currentItemPage = 0;
+    }
+    widget.subject.subMateri = itemPages[currentItemPage];
+
+    if (widget.subject.itemPageTitles != null &&
+        widget.subject.itemPageTitles!.isNotEmpty) {
+      itemPageTitles = List<String>.from(widget.subject.itemPageTitles!);
+    } else {
+      itemPageTitles = [];
+    }
+    while (itemPageTitles.length < itemPages.length) {
+      itemPageTitles.add('Halaman ${itemPageTitles.length + 1}');
+    }
 
     if (widget.subject.type == 'note' &&
         widget.subject.linkedNoteId != null &&
@@ -112,6 +156,7 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
 
     setState(() {
       notePages.add(''); // Alokasikan halaman string kosong baru
+      notePageTitles.add('Halaman ${notePages.length}');
       currentNotePage = notePages.length - 1;
       noteController.text = notePages[currentNotePage];
       isNoteViewMode = false; // Langsung arahkan fokus ke mode Edit
@@ -139,6 +184,98 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
     _syncNoteDataToModel();
   }
 
+  void renameCurrentNotePage(String newTitle) {
+    final trimmed = newTitle.trim();
+    if (trimmed.isEmpty) return;
+    if (currentNotePage < 0 || currentNotePage >= notePageTitles.length) return;
+    setState(() {
+      notePageTitles[currentNotePage] = trimmed;
+    });
+    _syncNoteDataToModel();
+  }
+
+  // =========================================================================
+  // FUNGSI KONTROL HALAMAN DAFTAR ITEM (MULTI-PAGE CHECKLIST)
+  // =========================================================================
+
+  void _syncItemPagesToModel() {
+    if (itemPages.isNotEmpty &&
+        currentItemPage >= 0 &&
+        currentItemPage < itemPages.length) {
+      itemPages[currentItemPage] = List<SubSubjectItem>.from(
+        widget.subject.subMateri,
+      );
+    }
+    widget.subject.itemPages = itemPages;
+    widget.subject.itemPageTitles = itemPageTitles;
+    widget.subject.currentItemPage = currentItemPage;
+    widget.onDataChanged();
+  }
+
+  void addNewItemPage() {
+    setState(() {
+      if (itemPages.isNotEmpty &&
+          currentItemPage >= 0 &&
+          currentItemPage < itemPages.length) {
+        itemPages[currentItemPage] = List<SubSubjectItem>.from(
+          widget.subject.subMateri,
+        );
+      }
+      itemPages.add([]);
+      itemPageTitles.add('Halaman ${itemPages.length}');
+      currentItemPage = itemPages.length - 1;
+      widget.subject.subMateri = itemPages[currentItemPage];
+      selectedItems.clear();
+    });
+    _syncItemPagesToModel();
+  }
+
+  void switchItemPage(int newIndex) {
+    if (newIndex < 0 || newIndex >= itemPages.length) return;
+    if (newIndex == currentItemPage) return;
+
+    setState(() {
+      itemPages[currentItemPage] = List<SubSubjectItem>.from(
+        widget.subject.subMateri,
+      );
+      currentItemPage = newIndex;
+      widget.subject.subMateri = itemPages[currentItemPage];
+      _applyDefaultExpansion(
+        widget.subject.subMateri,
+        widget.subject.defaultExpanded,
+      );
+      selectedItems.clear();
+    });
+    _syncItemPagesToModel();
+  }
+
+  void deleteCurrentItemPage() {
+    if (itemPages.length <= 1) return;
+
+    setState(() {
+      itemPages.removeAt(currentItemPage);
+      if (currentItemPage < itemPageTitles.length) {
+        itemPageTitles.removeAt(currentItemPage);
+      }
+      if (currentItemPage >= itemPages.length) {
+        currentItemPage = itemPages.length - 1;
+      }
+      widget.subject.subMateri = itemPages[currentItemPage];
+      selectedItems.clear();
+    });
+    _syncItemPagesToModel();
+  }
+
+  void renameCurrentItemPage(String newTitle) {
+    final trimmed = newTitle.trim();
+    if (trimmed.isEmpty) return;
+    if (currentItemPage < 0 || currentItemPage >= itemPageTitles.length) return;
+    setState(() {
+      itemPageTitles[currentItemPage] = trimmed;
+    });
+    _syncItemPagesToModel();
+  }
+
   void deleteCurrentNotePage() {
     if (notePages.length <= 1) {
       // Jika halaman tunggal, bersihkan konten teks ke bentuk dasar
@@ -153,6 +290,9 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
 
     setState(() {
       notePages.removeAt(currentNotePage);
+      if (currentNotePage < notePageTitles.length) {
+        notePageTitles.removeAt(currentNotePage);
+      }
       if (currentNotePage >= notePages.length) {
         currentNotePage = notePages.length - 1;
       }
@@ -722,6 +862,7 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
 
   void _syncNoteDataToModel() {
     widget.subject.notePages = notePages;
+    widget.subject.notePageTitles = notePageTitles;
     widget.subject.currentNotePage = currentNotePage;
     // Fallback sinkronisasi properti string tunggal versi lama agar card layout terluar tidak crash
     widget.subject.noteContent = notePages.isNotEmpty ? notePages[0] : '';
