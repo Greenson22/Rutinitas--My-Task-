@@ -184,7 +184,9 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
                                         : Colors.indigo,
                                     size: 20,
                                   ),
-                                  title: entry.ref.sourceSubjectName,
+                                  title: (entry.ref.parentTitle ?? '').isNotEmpty
+                                      ? entry.ref.parentTitle!
+                                      : 'Parent',
                                   trailing: const Icon(
                                     Icons.drive_file_move_rounded,
                                     color: Colors.indigo,
@@ -276,7 +278,12 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
                   const SizedBox(height: 8),
                   for (final subj
                       in _selectedSection!.items
-                          .where((s) => s != widget.currentSubject)
+                          .where(
+                            (s) =>
+                                s != widget.currentSubject &&
+                                (!widget.currentSubject.isMonitorMode ||
+                                    s.isMonitorMode),
+                          )
                           .toList()) ...[
                     _buildOptionCard(
                       leading: Text(
@@ -298,7 +305,12 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
                   ],
                 ] else ...[
                   for (final sec in widget.sections!.where(
-                    (s) => s.items.any((item) => item != widget.currentSubject),
+                    (s) => s.items.any(
+                      (item) =>
+                          item != widget.currentSubject &&
+                          (!widget.currentSubject.isMonitorMode ||
+                              item.isMonitorMode),
+                    ),
                   )) ...[
                     _buildOptionCard(
                       leading: const Icon(
