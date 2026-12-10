@@ -51,25 +51,15 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
   Future<bool> showConfirmDialogView({
     required String title,
     required String content,
+    Color themeColor = Colors.redAccent,
   }) async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(title),
-            content: Text(content),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Konfirmasi'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    return await ConfirmDialog.show(
+      context: context,
+      title: title,
+      message: content,
+      confirmText: 'Konfirmasi',
+      themeColor: themeColor,
+    );
   }
 
   void showEditSubjectNameDialogView() {
@@ -462,64 +452,76 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
       final targetController = TextEditingController();
       showDialog(
         context: context,
-        builder: (context) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+        builder: (ctx) => BasePopupDialog(
           title: Text(
             targetType == 'countdown'
                 ? 'Set Target Angka Awal Hitung Mundur'
                 : 'Set Target Angka Progres',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          content: TextField(
-            controller: targetController,
-            keyboardType: TextInputType.number,
-            autofocus: true,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(
-              labelText: 'Nil Value (Misal: 10, 1.000, 1.000.000)',
-              border: OutlineInputBorder(),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
             ),
-            onChanged: (val) {
-              if (val.isEmpty) return;
-              String cleanText = val.replaceAll('.', '');
-              String formattedText = StringHelper.formatRibuan(
-                int.tryParse(cleanText) ?? 0,
-              );
-              targetController.value = TextEditingValue(
-                text: formattedText,
-                selection: TextSelection.collapsed(
-                  offset: formattedText.length,
-                ),
-              );
-            },
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final String rawText = targetController.text
-                    .replaceAll('.', '')
-                    .trim();
-                final int? target = int.tryParse(rawText);
-                if (target != null && target > 0) {
-                  Navigator.pop(context);
-                  updateItemTypeData(item, targetType, target);
-                }
+          themeColor: Colors.deepOrange,
+          titleColor: Colors.white,
+          content: Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              controller: targetController,
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Nil Value (Misal: 10, 1.000, 1.000.000)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (val) {
+                if (val.isEmpty) return;
+                String cleanText = val.replaceAll('.', '');
+                String formattedText = StringHelper.formatRibuan(
+                  int.tryParse(cleanText) ?? 0,
+                );
+                targetController.value = TextEditingValue(
+                  text: formattedText,
+                  selection: TextSelection.collapsed(
+                    offset: formattedText.length,
+                  ),
+                );
               },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.deepOrange,
-              ),
-              child: const Text(
-                'Set Target',
-                style: TextStyle(color: Colors.white),
-              ),
             ),
-          ],
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Batal'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () {
+                    final String rawText = targetController.text
+                        .replaceAll('.', '')
+                        .trim();
+                    final int? target = int.tryParse(rawText);
+                    if (target != null && target > 0) {
+                      Navigator.pop(ctx);
+                      updateItemTypeData(item, targetType, target);
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.deepOrange,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Set Target'),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     }
@@ -2612,6 +2614,7 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                         title: 'Reset Progress',
                         content:
                             'Reset semua progress menjadi Belum Selesai? (List nonaktif akan diabaikan)',
+                        themeColor: Colors.amber.shade700,
                       );
                       if (confirm) resetProgressData(false);
                     },
@@ -2620,6 +2623,7 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                         title: 'Reset Total Checklist',
                         content:
                             'Apakah Anda yakin ingin mereset seluruh progress DAN mengaktifkan kembali semua list yang dinonaktifkan (tanda silang)?',
+                        themeColor: Colors.amber.shade700,
                       );
                       if (confirm) {
                         resetProgressData(true);
