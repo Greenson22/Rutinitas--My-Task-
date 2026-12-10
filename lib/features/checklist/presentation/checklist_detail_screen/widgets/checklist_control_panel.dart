@@ -83,61 +83,7 @@ class _ChecklistControlPanelState extends State<ChecklistControlPanel> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Input Tambah Sub-Materi + Aksi Cepat (Tambah, Paste, JSON)
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: widget.singleInputController,
-                  style: const TextStyle(fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'Tambah sub-materi baru...',
-                    hintStyle: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                    filled: true,
-                    fillColor: Colors.white,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      vertical: 10,
-                      horizontal: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                  ),
-                  onSubmitted: (_) => widget.onAddRootItem(),
-                ),
-              ),
-              const SizedBox(width: 6),
-              _buildActionIcon(
-                icon: Icons.add_rounded,
-                color: Colors.teal,
-                tooltip: 'Tambah Utama',
-                onTap: widget.onAddRootItem,
-              ),
-              const SizedBox(width: 4),
-              _buildActionIcon(
-                icon: Icons.assignment_returned_outlined,
-                color: Colors.indigo,
-                tooltip: 'Paste Banyak Baris dari Clipboard',
-                onTap: widget.onPasteFromClipboard,
-              ),
-              const SizedBox(width: 4),
-              _buildActionIcon(
-                icon: Icons.code_rounded,
-                color: Colors.deepOrange,
-                tooltip: 'Impor Data dari JSON',
-                onTap: widget.onImportJsonPressed,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // 2. Kartu Pengaturan (Mode Monitor, Default Anak Terbuka, Tanggal)
+          // 1. Kartu Pengaturan (Mode Monitor, Default Anak Terbuka, Tanggal)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(

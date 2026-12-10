@@ -3,6 +3,7 @@
 - **Checklist Detail (Multi-Halaman):**
   - Memperbaiki bug item baru tidak tersimpan setelah menambah atau menghapus halaman daftar item dengan menjaga sinkronisasi referensi `itemPages` dan `subMateri`.
   - Memperbaiki status ekspansi default (*Anak Terbuka*) agar langsung diterapkan saat checklist multi-halaman pertama kali dibuka.
+  - Memindahkan aksi **Tambah Sub-Materi Baru**, **Tambah dari Clipboard**, dan **Import dari JSON** ke menu titik tiga (**Opsi Halaman Daftar Item**).
 - **Riwayat Daily Tracker (Grafik Batang):**
   - Mengurutkan segmen warna stacked bar secara alfabetis (`A–Z`) beserta anak-anaknya di dalam parent agar warna setiap bar konsisten.
 - **Jurnal Aktivitas (Statistik):**

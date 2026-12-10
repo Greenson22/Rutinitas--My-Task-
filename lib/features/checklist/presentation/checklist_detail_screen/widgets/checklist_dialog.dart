@@ -1763,10 +1763,29 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                   tooltip: 'Opsi Halaman Daftar Item',
                   items: [
                     const AppPopupMenuItemData<String>(
+                      value: 'add_root_item',
+                      label: 'Tambah Sub-Materi Baru',
+                      icon: Icons.add_rounded,
+                      color: Colors.teal,
+                    ),
+                    const AppPopupMenuItemData<String>(
+                      value: 'paste_clipboard',
+                      label: 'Tambah dari Clipboard',
+                      icon: Icons.assignment_returned_outlined,
+                      color: Colors.indigo,
+                    ),
+                    const AppPopupMenuItemData<String>(
+                      value: 'import_json',
+                      label: 'Import dari JSON',
+                      icon: Icons.code_rounded,
+                      color: Colors.deepOrange,
+                    ),
+                    const AppPopupMenuItemData<String>(
                       value: 'add_page',
                       label: 'Tambah Halaman',
                       icon: Icons.note_add_outlined,
                       color: Colors.indigo,
+                      showDividerBefore: true,
                     ),
                     if (itemPages.length > 1) ...[
                       const AppPopupMenuItemData<String>(
@@ -1797,7 +1816,68 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                     ),
                   ],
                   onSelected: (value) async {
-                    if (value == 'add_page') {
+                    if (value == 'add_root_item') {
+                      singleInputController.clear();
+                      final added = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => BasePopupDialog(
+                          title: const Text(
+                            'Tambah Sub-Materi Baru',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          themeColor: Colors.teal,
+                          titleColor: Colors.white,
+                          content: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: TextField(
+                              controller: singleInputController,
+                              autofocus: true,
+                              decoration: const InputDecoration(
+                                hintText: 'Masukkan nama sub-materi...',
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                              onSubmitted: (_) => Navigator.pop(ctx, true),
+                            ),
+                          ),
+                          footer: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Batal'),
+                                ),
+                                const SizedBox(width: 8),
+                                ElevatedButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.teal,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  child: const Text('Tambah'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                      if (added == true) {
+                        addRootSubMateri();
+                      }
+                    } else if (value == 'paste_clipboard') {
+                      pasteFromClipboardView();
+                    } else if (value == 'import_json') {
+                      showImportJsonDialogView();
+                    } else if (value == 'add_page') {
                       addNewItemPage();
                     } else if (value == 'rename_page') {
                       final controller = TextEditingController(
