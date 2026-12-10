@@ -1,6 +1,7 @@
 // lib/features/daily/presentation/widgets/checklist_detail/checklist_control_panel.dart
 
 import 'package:flutter/material.dart';
+import '../../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../../data/models/daily_model.dart';
 
 class ChecklistControlPanel extends StatefulWidget {
@@ -317,26 +318,58 @@ class _ChecklistControlPanelState extends State<ChecklistControlPanel> {
                     ),
                     if (widget.subject.isDateActive) ...[
                       const Spacer(),
-                      DropdownButton<String>(
-                        value: widget.subject.dateType,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.black87,
-                          fontWeight: FontWeight.w500,
+                      PopupMenuButton<String>(
+                        color: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        isDense: true,
-                        underline: const SizedBox(),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'single',
-                            child: Text('Biasa'),
+                        onSelected: widget.onDateTypeChanged,
+                        itemBuilder: (context) =>
+                            AppPopupMenuHelper.buildEntries<String>([
+                              AppPopupMenuItemData<String>(
+                                value: 'single',
+                                label: 'Biasa',
+                                icon: Icons.event_outlined,
+                                color: widget.subject.dateType == 'single'
+                                    ? Colors.teal
+                                    : null,
+                              ),
+                              AppPopupMenuItemData<String>(
+                                value: 'range',
+                                label: 'Rentang',
+                                icon: Icons.date_range_outlined,
+                                color: widget.subject.dateType == 'range'
+                                    ? Colors.teal
+                                    : null,
+                              ),
+                            ]),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
                           ),
-                          DropdownMenuItem(
-                            value: 'range',
-                            child: Text('Rentang'),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                widget.subject.dateType == 'range'
+                                    ? 'Rentang'
+                                    : 'Biasa',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.black87,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              const Icon(
+                                Icons.arrow_drop_down,
+                                size: 18,
+                                color: Colors.black54,
+                              ),
+                            ],
                           ),
-                        ],
-                        onChanged: widget.onDateTypeChanged,
+                        ),
                       ),
                     ],
                   ],

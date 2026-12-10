@@ -2015,6 +2015,14 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                     onToggleDailyTracker: (val) {
                       setState(() {
                         widget.subject.isDailyTrackerEnabled = val;
+                        if (val && !widget.subject.isDateActive) {
+                          widget.subject.isDateActive = true;
+                          if ((widget.subject.date ?? '').isEmpty) {
+                            final now = DateTime.now();
+                            widget.subject.date =
+                                "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
+                          }
+                        }
                       });
                       widget.onDataChanged();
                     },
