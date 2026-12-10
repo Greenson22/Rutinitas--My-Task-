@@ -1,0 +1,266 @@
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import '../../../data/models/daily_model.dart';
+import '../../../utils/item_color_helper.dart';
+
+/// Menampilkan grafik garis kehadiran dan nilai item checklist terpilih
+/// sepanjang rentang tanggal aktif.
+class HistoryItemLineChart extends StatelessWidget {
+  final List<String> dateKeys;
+  final Map<String, List<DailyLogEntry>> dailyLogs;
+  final String itemName;
+
+  const HistoryItemLineChart({
+    super.key,
+    required this.dateKeys,
+    required this.dailyLogs,
+    required this.itemName,
+  });
+
+  double _getItemValueForDay(List<DailyLogEntry> entries, String targetName) {
+    double maxVal = 0.0;
+    void search(List<DailyLogEntry> list) {
+      for (final e in list) {
+        if (e.isDisabled) continue;
+        if (e.itemName == targetName) {
+          if (e.progress == 'selesai') {
+            if (100.0 > maxVal) maxVal = 100.0;
+          } else if ((e.itemType == 'progress' || e.itemType == 'countdown') &&
+              e.targetValue > 0 &&
+              e.currentValue > 0) {
+            final double pct =
+                (e.currentValue / e.targetValue).clamp(0.0, 1.0) * 100.0;
+            if (pct > maxVal) maxVal = pct;
+          }
+        }
+        if (e.children.isNotEmpty) {
+          search(e.children);
+        }
+      }
+    }
+
+    search(entries);
+    return maxVal;
+  }
+
+  List<String> _collectAllItemNames() {
+    final names = <String>{};
+    void collect(List<DailyLogEntry> entries) {
+      for (final entry in entries) {
+        if (entry.isDisabled) continue;
+        final bool hasPartialProgress =
+            (entry.itemType == 'progress' || entry.itemType == 'countdown') &&
+            entry.targetValue > 0 &&
+            entry.currentValue > 0;
+        if (entry.progress == 'selesai' || hasPartialProgress) {
+          names.add(entry.itemName);
+        }
+        if (entry.children.isNotEmpty) {
+          collect(entry.children);
+        }
+      }
+    }
+
+    for (final key in dateKeys) {
+      final entries = dailyLogs[key];
+      if (entries != null) collect(entries);
+    }
+    return names.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (dateKeys.isEmpty) return const SizedBox.shrink();
+
+    final bool isAll = itemName == '__ALL__';
+    final List<String> targetNames =
+        isAll ? _collectAllItemNames() : [itemName];
+    if (targetNames.isEmpty) return const SizedBox.shrink();
+
+    final Color itemColor = isAll ? Colors.teal : colorFromItemName(itemName);
+    final lineBarsData = <LineChartBarData>[];
+    int presentDays = 0;
+
+    for (final name in targetNames) {
+      final spots = <FlSpot>[];
+      int daysForThis = 0;
+      for (int i = 0; i < dateKeys.length; i++) {
+        final entries = dailyLogs[dateKeys[i]] ?? [];
+        final double val = _getItemValueForDay(entries, name);
+        if (val > 0) daysForThis++;
+        spots.add(FlSpot(i.toDouble(), val));
+      }
+      if (!isAll) presentDays = daysForThis;
+      final Color lineColor = colorFromItemName(name);
+      lineBarsData.add(
+        LineChartBarData(
+          spots: spots,
+          isCurved: true,
+          preventCurveOverShooting: true,
+          color: lineColor,
+          barWidth: isAll ? 2.0 : 2.5,
+          dotData: FlDotData(show: dateKeys.length <= 14),
+          belowBarData: BarAreaData(
+            show: !isAll,
+            color: lineColor.withValues(alpha: 0.15),
+          ),
+        ),
+      );
+    }
+
+    final double presencePercent = (presentDays / dateKeys.length) * 100.0;
+    final bool showMonth = dateKeys.length > 14;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: itemColor,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  isAll ? 'Semua Item (${targetNames.length})' : itemName,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (!isAll)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: itemColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${presencePercent.toStringAsFixed(0)}% ($presentDays/${dateKeys.length} hari)',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: itemColor,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 120,
+            child: LineChart(
+              LineChartData(
+                minY: 0,
+                maxY: 100,
+                minX: 0,
+                maxX: (dateKeys.length - 1).toDouble().clamp(0, double.infinity),
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: 50,
+                  getDrawingHorizontalLine: (value) => FlLine(
+                    color: Colors.grey.shade200,
+                    strokeWidth: 1,
+                  ),
+                ),
+                borderData: FlBorderData(
+                  show: true,
+                  border: Border(
+                    bottom: BorderSide(color: Colors.grey.shade300, width: 1),
+                    left: BorderSide(color: Colors.grey.shade300, width: 1),
+                  ),
+                ),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 36,
+                      interval: 50,
+                      getTitlesWidget: (value, meta) {
+                        if (value == 0) {
+                          return const Text(
+                            '0%',
+                            style: TextStyle(fontSize: 10, color: Colors.grey),
+                          );
+                        }
+                        if (value == 50) {
+                          return const Text(
+                            '50%',
+                            style: TextStyle(fontSize: 10, color: Colors.grey),
+                          );
+                        }
+                        if (value == 100) {
+                          return const Text(
+                            '100%',
+                            style: TextStyle(fontSize: 10, color: Colors.grey),
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      },
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 22,
+                      interval: 1,
+                      getTitlesWidget: (value, meta) {
+                        final idx = value.toInt();
+                        if (idx < 0 || idx >= dateKeys.length) {
+                          return const SizedBox.shrink();
+                        }
+                        if (dateKeys.length > 10 &&
+                            idx % (dateKeys.length > 20 ? 5 : 2) != 0 &&
+                            idx != dateKeys.length - 1) {
+                          return const SizedBox.shrink();
+                        }
+                        final parts = dateKeys[idx].split('-');
+                        final label = parts.length == 3
+                            ? (showMonth
+                                ? '${parts[2]}/${parts[1]}'
+                                : parts[2])
+                            : dateKeys[idx];
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 4.0),
+                          child: Text(
+                            label,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                lineBarsData: lineBarsData,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

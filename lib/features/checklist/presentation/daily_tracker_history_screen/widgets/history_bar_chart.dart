@@ -9,6 +9,7 @@ class HistoryBarChart extends StatelessWidget {
   final Map<String, List<DailyLogEntry>> dailyLogs;
   final double Function(List<DailyLogEntry>) countTotal;
   final double Function(List<DailyLogEntry>) countFinished;
+  final String? selectedItemName;
 
   const HistoryBarChart({
     super.key,
@@ -16,6 +17,7 @@ class HistoryBarChart extends StatelessWidget {
     required this.dailyLogs,
     required this.countTotal,
     required this.countFinished,
+    this.selectedItemName,
   });
 
   String _formatBottomTitle(String dateKey, bool showMonth) {
@@ -114,11 +116,18 @@ class HistoryBarChart extends StatelessWidget {
           for (final item in contributingEntries) {
             final double segmentHeight =
                 percentage * (item.weight / totalWeight);
+            final Color baseColor = colorFromItemName(item.entry.itemName);
+            final Color effectiveColor =
+                selectedItemName != null &&
+                        selectedItemName != '__ALL__' &&
+                        item.entry.itemName != selectedItemName
+                    ? baseColor.withValues(alpha: 0.18)
+                    : baseColor;
             stackItems.add(
               BarChartRodStackItem(
                 currentY,
                 currentY + segmentHeight,
-                colorFromItemName(item.entry.itemName),
+                effectiveColor,
               ),
             );
             currentY += segmentHeight;

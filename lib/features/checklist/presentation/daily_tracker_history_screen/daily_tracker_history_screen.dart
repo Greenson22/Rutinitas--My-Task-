@@ -5,6 +5,7 @@ import 'widgets/edit_history_entry_sheet.dart';
 import 'widgets/history_bar_chart.dart';
 import 'widgets/history_color_legend.dart';
 import 'widgets/history_filter_chips.dart';
+import 'widgets/history_item_line_chart.dart';
 
 class DailyTrackerHistoryScreen extends StatefulWidget {
   final DailySubject subject;
@@ -30,6 +31,7 @@ class DailyTrackerHistoryScreen extends StatefulWidget {
 class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
   HistoryFilterPreset _selectedPreset = HistoryFilterPreset.thisMonth;
   DateTimeRange? _customRange;
+  String? _selectedLegendItem;
 
   double _countTotal(List<DailyLogEntry> entries) =>
       ChecklistCalculationHelper.countTotalFromLog(entries);
@@ -640,11 +642,25 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
                         dailyLogs: widget.subject.dailyLogs,
                         countTotal: _countTotal,
                         countFinished: _countFinished,
+                        selectedItemName: _selectedLegendItem,
                       ),
                       HistoryColorLegend(
                         dateKeys: chartDateKeys,
                         dailyLogs: widget.subject.dailyLogs,
+                        selectedItemName: _selectedLegendItem,
+                        onItemSelected: (name) {
+                          setState(() {
+                            _selectedLegendItem =
+                                _selectedLegendItem == name ? null : name;
+                          });
+                        },
                       ),
+                      if (_selectedLegendItem != null)
+                        HistoryItemLineChart(
+                          dateKeys: chartDateKeys,
+                          dailyLogs: widget.subject.dailyLogs,
+                          itemName: _selectedLegendItem!,
+                        ),
                       const SizedBox(height: 8),
                     ],
                   ),
