@@ -89,31 +89,63 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
     final childController = TextEditingController();
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Tambah Anak di bawah "${parentItem.subjectName}"'),
-        content: TextField(
-          controller: childController,
-          decoration: const InputDecoration(
-            hintText: 'Nama anak sub-materi...',
-            border: OutlineInputBorder(),
+      builder: (ctx) => BasePopupDialog(
+        title: Text(
+          'Tambah Anak di bawah "${parentItem.subjectName}"',
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
+        themeColor: Colors.teal,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: childController,
+            autofocus: true,
+            decoration: const InputDecoration(
+              hintText: 'Nama anak sub-materi...',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            onSubmitted: (_) {
               final text = childController.text.trim();
               if (text.isNotEmpty) {
                 addChildSubMateriData(parentItem, text);
               }
-              Navigator.pop(context);
+              Navigator.pop(ctx);
             },
-            child: const Text('Tambah'),
           ),
-        ],
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () {
+                  final text = childController.text.trim();
+                  if (text.isNotEmpty) {
+                    addChildSubMateriData(parentItem, text);
+                  }
+                  Navigator.pop(ctx);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.teal,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Tambah'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
