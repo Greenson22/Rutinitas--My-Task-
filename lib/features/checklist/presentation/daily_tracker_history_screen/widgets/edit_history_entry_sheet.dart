@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../../core/presentation/widgets/base_popup_dialog.dart';
 import '../../../data/models/daily_model.dart';
 
 class EditHistoryEntrySheet extends StatefulWidget {
@@ -20,10 +21,8 @@ class EditHistoryEntrySheet extends StatefulWidget {
     required List<DailyLogEntry> entries,
     required Future<void> Function(List<DailyLogEntry> updated) onSave,
   }) {
-    return showModalBottomSheet(
+    return showDialog(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) => EditHistoryEntrySheet(
         dateKey: dateKey,
         entries: entries,
@@ -161,108 +160,71 @@ class _EditHistoryEntrySheetState extends State<EditHistoryEntrySheet> {
 
   @override
   Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.75,
-      minChildSize: 0.5,
-      maxChildSize: 0.95,
-      expand: false,
-      builder: (context, scrollController) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    return BasePopupDialog(
+      title: Row(
+        children: [
+          const Icon(Icons.edit_calendar_rounded, color: Colors.white, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _formatDisplayDate(widget.dateKey),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-          child: Column(
-            children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+        ],
+      ),
+      themeColor: Colors.teal,
+      titleColor: Colors.white,
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.6,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          children: _editableEntries
+              .map((entry) => _buildEntryItem(entry, 0))
+              .toList(),
+        ),
+      ),
+      footer: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(
+              onPressed: _isSaving ? null : () => Navigator.pop(context),
+              child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.teal,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
-
-              // Header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Row(
-                  children: [
-                    const Icon(Icons.edit_calendar_rounded, color: Colors.teal),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _formatDisplayDate(widget.dateKey),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
+              onPressed: _isSaving ? null : _handleSave,
+              child: _isSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-
-              // Items List
-              Expanded(
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  children: _editableEntries
-                      .map((entry) => _buildEntryItem(entry, 0))
-                      .toList(),
-                ),
-              ),
-
-              const Divider(height: 1),
-
-              // Bottom Actions
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: _isSaving ? null : () => Navigator.pop(context),
-                      child: const Text('Batal', style: TextStyle(color: Colors.grey)),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.teal,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      onPressed: _isSaving ? null : _handleSave,
-                      child: _isSaving
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text('Simpan'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+                    )
+                  : const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -402,33 +364,14 @@ class _EditHistoryEntrySheetState extends State<EditHistoryEntrySheet> {
   }
 
   Widget _buildStatusSelector(_EditableEntry entry) {
-    return SegmentedButton<String>(
-      showSelectedIcon: false,
-      style: SegmentedButton.styleFrom(
-        selectedBackgroundColor: Colors.teal.shade100,
-        selectedForegroundColor: Colors.teal.shade900,
-        visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        textStyle: const TextStyle(fontSize: 11),
-      ),
-      segments: const [
-        ButtonSegment<String>(
-          value: 'belum',
-          label: Text('Belum'),
-        ),
-        ButtonSegment<String>(
-          value: 'sementara',
-          label: Text('Sementara'),
-        ),
-        ButtonSegment<String>(
-          value: 'selesai',
-          label: Text('Selesai'),
-        ),
-      ],
-      selected: {entry.progress},
-      onSelectionChanged: (newSelection) {
+    final bool isDone = entry.progress == 'selesai';
+    return Checkbox(
+      value: isDone,
+      activeColor: Colors.teal,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      onChanged: (checked) {
         setState(() {
-          entry.progress = newSelection.first;
+          entry.progress = checked == true ? 'selesai' : 'belum';
         });
       },
     );

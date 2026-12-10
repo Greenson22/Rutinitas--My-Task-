@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/presentation/widgets/app_popup_menu.dart';
+import '../../../../core/presentation/widgets/confirm_dialog.dart';
 import '../../data/models/daily_model.dart';
 import '../../utils/checklist_calculation_helper.dart';
 import 'widgets/edit_history_entry_sheet.dart';
@@ -304,38 +306,42 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
     return widgets;
   }
 
-  void _showEntryContextMenu(String dateKey, List<DailyLogEntry> entries) {
-    showModalBottomSheet(
+  Future<void> _showEntryContextMenu(
+    String dateKey,
+    List<DailyLogEntry> entries,
+    Offset globalPosition,
+  ) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final selected = await showMenu<String>(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(globalPosition.dx, globalPosition.dy, 0, 0),
+        Offset.zero & overlay.size,
       ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Wrap(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.edit_calendar_rounded, color: Colors.teal),
-                title: const Text('Edit Entry'),
-                subtitle: Text(_formatDisplayDate(dateKey)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _openEditSheet(dateKey, entries);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.delete_outline_rounded, color: Colors.red),
-                title: const Text('Hapus Entry', style: TextStyle(color: Colors.red)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _handleDeleteEntry(dateKey);
-                },
-              ),
-            ],
-          ),
-        );
-      },
+      items: AppPopupMenuHelper.buildEntries<String>([
+        const AppPopupMenuItemData<String>(
+          value: 'edit',
+          label: 'Edit Entry',
+          icon: Icons.edit_calendar_rounded,
+          color: Colors.teal,
+        ),
+        const AppPopupMenuItemData<String>(
+          value: 'delete',
+          label: 'Hapus Entry',
+          icon: Icons.delete_outline_rounded,
+          isDestructive: true,
+        ),
+      ]),
     );
+    if (!mounted) return;
+    if (selected == 'edit') {
+      _openEditSheet(dateKey, entries);
+    } else if (selected == 'delete') {
+      _handleDeleteEntry(dateKey);
+    }
   }
 
   Future<void> _openEditSheet(String dateKey, List<DailyLogEntry> entries) async {
@@ -355,29 +361,15 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
   }
 
   Future<void> _handleDeleteEntry(String dateKey) async {
-    final confirm = await showDialog<bool>(
+    final confirm = await ConfirmDialog.show(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Konfirmasi Hapus Entry'),
-        content: Text(
+      title: 'Konfirmasi Hapus Entry',
+      message:
           'Apakah Anda yakin ingin menghapus data riwayat tanggal "${_formatDisplayDate(dateKey)}"?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            key: const Key('btn_confirm_delete_entry'),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+      confirmText: 'Hapus',
     );
 
-    if (confirm == true) {
+    if (confirm) {
       if (widget.onDeleteEntry != null) {
         await widget.onDeleteEntry!(dateKey);
       } else {
@@ -534,9 +526,23 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
         foregroundColor: Colors.white,
         actions: [
           if (hasAnyData)
-            PopupMenuButton<String>(
+            AppPopupMenuButton<String>(
               key: const Key('btn_history_menu'),
-              icon: const Icon(Icons.more_vert, color: Colors.white),
+              iconColor: Colors.white,
+              items: const [
+                AppPopupMenuItemData<String>(
+                  value: 'DELETE_MONTH',
+                  label: 'Hapus per bulan',
+                  icon: Icons.calendar_month_rounded,
+                  color: Colors.blueGrey,
+                ),
+                AppPopupMenuItemData<String>(
+                  value: 'DELETE_ALL',
+                  label: 'Hapus semua history',
+                  icon: Icons.delete_sweep_rounded,
+                  isDestructive: true,
+                ),
+              ],
               onSelected: (val) {
                 if (val == 'DELETE_ALL') {
                   _handleDeleteAll();
@@ -544,40 +550,6 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
                   _handleDeleteByMonth();
                 }
               },
-              itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: 'DELETE_MONTH',
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.calendar_month_rounded, size: 20, color: Colors.blueGrey),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Hapus per bulan',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: 'DELETE_ALL',
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.delete_sweep_rounded, size: 20, color: Colors.redAccent),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Hapus semua history',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ),
         ],
       ),
@@ -706,10 +678,17 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () => _showDetailSnapshot(dateKey, entries),
-                              onLongPress: () => _showEntryContextMenu(dateKey, entries),
+                            child: GestureDetector(
+                              onLongPressStart: (details) =>
+                                  _showEntryContextMenu(
+                                dateKey,
+                                entries,
+                                details.globalPosition,
+                              ),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () =>
+                                    _showDetailSnapshot(dateKey, entries),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
@@ -780,6 +759,7 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
                                 ),
                               ),
                             ),
+                          ),
                           );
                         },
                         childCount: listDateKeys.length,
