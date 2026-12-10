@@ -75,7 +75,13 @@ class HistoryBarChart extends StatelessWidget {
 
       final contributingEntries = <({dynamic entry, double weight})>[];
       void collectContributing(List<dynamic> list) {
-        for (final e in list) {
+        final sorted = List<dynamic>.from(list)
+          ..sort(
+            (a, b) => a.itemName.toString().toLowerCase().compareTo(
+                  b.itemName.toString().toLowerCase(),
+                ),
+          );
+        for (final e in sorted) {
           if (e.isDisabled) continue;
           if (e.children.isEmpty) {
             if (e.progress == 'selesai') {
