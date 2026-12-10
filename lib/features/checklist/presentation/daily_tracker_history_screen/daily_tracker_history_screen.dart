@@ -380,29 +380,15 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
   }
 
   Future<void> _handleDeleteAll() async {
-    final confirm = await showDialog<bool>(
+    final confirm = await ConfirmDialog.show(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Semua Riwayat?'),
-        content: Text(
+      title: 'Hapus Semua Riwayat?',
+      message:
           'Semua riwayat harian untuk "${widget.subject.subjectName}" akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            key: const Key('btn_confirm_delete_all'),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+      confirmText: 'Hapus',
     );
 
-    if (confirm == true) {
+    if (confirm) {
       if (widget.onDeleteAll != null) {
         await widget.onDeleteAll!();
       } else {

@@ -8,7 +8,7 @@
   - Memperbaiki mode Monitor: menampilkan kotak centang saat mode edit untuk pindah/hapus massal, membatasi tujuan pindah kotak list hanya ke tipe Monitor, menampilkan hanya Root dan parent pada pindah posisi internal, serta mendukung tombol Buka/Tutup Semua untuk parent monitor.
 - **Riwayat Daily Tracker (Grafik Batang):**
   - Mengurutkan segmen warna stacked bar secara alfabetis (`A–Z`) beserta anak-anaknya di dalam parent agar warna setiap bar konsisten.
-  - Menyeragamkan UI: edit entry menggunakan `BasePopupDialog` dan `Checkbox` (belum/selesai) untuk item biasa, menu AppBar dan menu tahan baris menggunakan `AppPopupMenu`, serta konfirmasi hapus entry menggunakan `ConfirmDialog`.
+  - Menyeragamkan UI: edit entry menggunakan `BasePopupDialog` dengan tampilan kartu lebih rapi serta auto-penuh nilai `progress`/`countdown` saat dicentang, menu AppBar dan menu tahan baris menggunakan `AppPopupMenu`, serta konfirmasi hapus entry dan hapus semua riwayat menggunakan `ConfirmDialog`.
 - **Jurnal Aktivitas (Statistik):**
   - Menggunakan warna deterministik berbasis kombinasi huruf nama tugas agar warna bar konsisten.
   - Menambahkan filter interaktif legenda (termasuk opsi `All`), persentase kehadiran, dan grafik garis durasi per tugas.

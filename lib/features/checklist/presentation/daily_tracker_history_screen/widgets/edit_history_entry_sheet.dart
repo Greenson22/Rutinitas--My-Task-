@@ -233,28 +233,46 @@ class _EditHistoryEntrySheetState extends State<EditHistoryEntrySheet> {
         entry.itemType == 'progress' || entry.itemType == 'countdown';
 
     return Padding(
-      padding: EdgeInsets.only(left: depth * 16.0, top: 6, bottom: 6),
+      padding: EdgeInsets.only(left: depth * 14.0, top: 4, bottom: 4),
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.grey.shade50,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.grey.shade200),
+          color: depth == 0 ? Colors.white : Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: entry.progress == 'selesai'
+                ? Colors.teal.withValues(alpha: 0.35)
+                : Colors.grey.shade200,
+          ),
+          boxShadow: depth == 0
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
+                _buildStatusSelector(entry),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         entry.itemName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          fontSize: 14,
+                          fontSize: 13.5,
+                          color: entry.progress == 'selesai'
+                              ? Colors.teal.shade800
+                              : Colors.black87,
                         ),
                       ),
                       if (_buildTypeBadge(entry.itemType) case final badge?) ...[
@@ -264,7 +282,6 @@ class _EditHistoryEntrySheetState extends State<EditHistoryEntrySheet> {
                     ],
                   ),
                 ),
-                _buildStatusSelector(entry),
               ],
             ),
             if (hasValueInput) ...[
@@ -368,10 +385,16 @@ class _EditHistoryEntrySheetState extends State<EditHistoryEntrySheet> {
     return Checkbox(
       value: isDone,
       activeColor: Colors.teal,
+      visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       onChanged: (checked) {
         setState(() {
-          entry.progress = checked == true ? 'selesai' : 'belum';
+          final bool isChecked = checked == true;
+          entry.progress = isChecked ? 'selesai' : 'belum';
+          if (entry.itemType == 'progress' || entry.itemType == 'countdown') {
+            entry.currentValue = isChecked ? entry.targetValue : 0;
+            entry.controller.text = entry.currentValue.toString();
+          }
         });
       },
     );
