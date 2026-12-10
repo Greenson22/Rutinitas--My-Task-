@@ -1,7 +1,9 @@
 // lib/features/jurnal_aktivitas/presentation/widgets/jurnal_statistik_dialog.dart
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../checklist/utils/item_color_helper.dart';
 import '../../data/models/time_log_model.dart';
 
 class JurnalStatistikDialog extends StatefulWidget {
@@ -15,6 +17,7 @@ class JurnalStatistikDialog extends StatefulWidget {
 
 class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
   String _selectedFilter = 'Minggu Ini';
+  String? _selectedTaskName;
   final List<String> _filters = [
     'Minggu Ini',
     'Bulan Ini',
@@ -159,11 +162,11 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
         ? sortedTaskEntries.first.value
         : 1;
 
-    // SINKRONISASI WARNA: Memberikan warna spesifik ke masing-masing nama tugas
+    // SINKRONISASI WARNA: Warna deterministik dari kombinasi huruf nama tugas
     Map<String, Color> taskColorMap = {};
     for (int i = 0; i < sortedTaskEntries.length; i++) {
-      taskColorMap[sortedTaskEntries[i].key] =
-          _barColors[i % _barColors.length];
+      final name = sortedTaskEntries[i].key;
+      taskColorMap[name] = colorFromItemName(name);
     }
 
     if (_selectedFilter == 'Minggu Ini') {
@@ -621,32 +624,126 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: Wrap(
-                                    spacing: 12.0,
+                                    spacing: 8.0,
                                     runSpacing: 6.0,
-                                    children: taskColorMap.entries.map((entry) {
-                                      return Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Container(
-                                            width: 12,
-                                            height: 12,
-                                            decoration: BoxDecoration(
-                                              color: entry.value,
-                                              borderRadius:
-                                                  BorderRadius.circular(3),
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      GestureDetector(
+                                        onTap: () {
+                                          setState(() {
+                                            _selectedTaskName =
+                                                _selectedTaskName == '__ALL__'
+                                                    ? null
+                                                    : '__ALL__';
+                                          });
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color:
+                                                _selectedTaskName == '__ALL__'
+                                                    ? Colors.teal
+                                                        .withValues(alpha: 0.15)
+                                                    : Colors.grey.shade100,
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color:
+                                                  _selectedTaskName == '__ALL__'
+                                                      ? Colors.teal
+                                                      : Colors.grey.shade300,
                                             ),
                                           ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            entry.key,
-                                            style: const TextStyle(
+                                          child: Text(
+                                            'All',
+                                            style: TextStyle(
                                               fontSize: 11,
-                                              fontWeight: FontWeight.w500,
+                                              fontWeight: FontWeight.w600,
+                                              color:
+                                                  _selectedTaskName == '__ALL__'
+                                                      ? Colors.teal
+                                                      : Colors.grey.shade700,
                                             ),
                                           ),
-                                        ],
-                                      );
-                                    }).toList(),
+                                        ),
+                                      ),
+                                      ...taskColorMap.entries.map((entry) {
+                                        final bool isAllSelected =
+                                            _selectedTaskName == '__ALL__';
+                                        final bool isSelected =
+                                            _selectedTaskName == entry.key;
+                                        final bool isDimmed =
+                                            _selectedTaskName != null &&
+                                                !isAllSelected &&
+                                                !isSelected;
+                                        return GestureDetector(
+                                          onTap: () {
+                                            setState(() {
+                                              _selectedTaskName = isSelected
+                                                  ? null
+                                                  : entry.key;
+                                            });
+                                          },
+                                          child: Opacity(
+                                            opacity: isDimmed ? 0.35 : 1.0,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 6,
+                                                vertical: 3,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: isSelected
+                                                    ? entry.value.withValues(
+                                                        alpha: 0.12,
+                                                      )
+                                                    : Colors.transparent,
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                border: isSelected
+                                                    ? Border.all(
+                                                        color: entry.value
+                                                            .withValues(
+                                                          alpha: 0.5,
+                                                        ),
+                                                      )
+                                                    : null,
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Container(
+                                                    width: 12,
+                                                    height: 12,
+                                                    decoration: BoxDecoration(
+                                                      color: entry.value,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        3,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    entry.key,
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight: isSelected
+                                                          ? FontWeight.w700
+                                                          : FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -758,7 +855,18 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
                                                                   segmentHeight,
                                                               width: 24,
                                                               decoration: BoxDecoration(
-                                                                color: segColor,
+                                                                color: (_selectedTaskName !=
+                                                                            null &&
+                                                                        _selectedTaskName !=
+                                                                            '__ALL__' &&
+                                                                        taskEntry.key !=
+                                                                            _selectedTaskName)
+                                                                    ? segColor
+                                                                        .withValues(
+                                                                          alpha:
+                                                                              0.18,
+                                                                        )
+                                                                    : segColor,
                                                                 border: Border(
                                                                   top: BorderSide(
                                                                     color: Colors
@@ -804,6 +912,12 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
                                 },
                               ),
                             ),
+                            if (_selectedTaskName != null &&
+                                dailyChartData.isNotEmpty)
+                              _buildTaskLineChart(
+                                dailyChartData,
+                                taskColorMap,
+                              ),
                           ],
                         ),
                 ],
@@ -811,6 +925,204 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildTaskLineChart(
+    List<Map<String, dynamic>> dailyChartData,
+    Map<String, Color> taskColorMap,
+  ) {
+    final bool isAll = _selectedTaskName == '__ALL__';
+    final List<String> targetNames = isAll
+        ? taskColorMap.keys.toList()
+        : (_selectedTaskName != null ? [_selectedTaskName!] : []);
+    if (targetNames.isEmpty) return const SizedBox.shrink();
+
+    double maxVal = 0.0;
+    int presentDays = 0;
+    final lineBarsData = <LineChartBarData>[];
+
+    for (final name in targetNames) {
+      final spots = <FlSpot>[];
+      int daysForThis = 0;
+      for (int i = 0; i < dailyChartData.length; i++) {
+        final tasks =
+            (dailyChartData[i]['tasks'] as Map<String, int>?) ?? {};
+        final double val = (tasks[name] ?? 0).toDouble();
+        if (val > 0) daysForThis++;
+        if (val > maxVal) maxVal = val;
+        spots.add(FlSpot(i.toDouble(), val));
+      }
+      if (!isAll) presentDays = daysForThis;
+      final Color lineColor = taskColorMap[name] ?? colorFromItemName(name);
+      lineBarsData.add(
+        LineChartBarData(
+          spots: spots,
+          isCurved: true,
+          preventCurveOverShooting: true,
+          color: lineColor,
+          barWidth: isAll ? 2.0 : 2.5,
+          dotData: FlDotData(show: dailyChartData.length <= 14),
+          belowBarData: BarAreaData(
+            show: !isAll,
+            color: lineColor.withValues(alpha: 0.15),
+          ),
+        ),
+      );
+    }
+
+    final double chartMaxY = maxVal > 0 ? maxVal : 1.0;
+    final double presencePercent =
+        (presentDays / dailyChartData.length) * 100.0;
+    final Color headerColor = isAll
+        ? Colors.teal
+        : (taskColorMap[_selectedTaskName] ??
+            colorFromItemName(_selectedTaskName!));
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: headerColor,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  isAll
+                      ? 'Semua Tugas (${targetNames.length})'
+                      : _selectedTaskName!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (!isAll)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: headerColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${presencePercent.toStringAsFixed(0)}% ($presentDays/${dailyChartData.length} hari)',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: headerColor,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 110,
+            child: LineChart(
+              LineChartData(
+                minY: 0,
+                maxY: chartMaxY,
+                minX: 0,
+                maxX: (dailyChartData.length - 1)
+                    .toDouble()
+                    .clamp(0, double.infinity),
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: chartMaxY / 2,
+                  getDrawingHorizontalLine: (value) => FlLine(
+                    color: Colors.grey.shade200,
+                    strokeWidth: 1,
+                  ),
+                ),
+                borderData: FlBorderData(
+                  show: true,
+                  border: Border(
+                    bottom: BorderSide(color: Colors.grey.shade300, width: 1),
+                    left: BorderSide(color: Colors.grey.shade300, width: 1),
+                  ),
+                ),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 38,
+                      interval: chartMaxY / 2,
+                      getTitlesWidget: (value, meta) {
+                        if (value == 0) {
+                          return const Text(
+                            '0m',
+                            style: TextStyle(fontSize: 9, color: Colors.grey),
+                          );
+                        }
+                        if ((value - chartMaxY).abs() < 0.01) {
+                          return Text(
+                            _formatDuration(chartMaxY.round()),
+                            style: const TextStyle(
+                              fontSize: 9,
+                              color: Colors.grey,
+                            ),
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      },
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 20,
+                      interval: 1,
+                      getTitlesWidget: (value, meta) {
+                        final idx = value.toInt();
+                        if (idx < 0 || idx >= dailyChartData.length) {
+                          return const SizedBox.shrink();
+                        }
+                        if (dailyChartData.length > 10 &&
+                            idx % (dailyChartData.length > 20 ? 5 : 2) != 0 &&
+                            idx != dailyChartData.length - 1) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 4.0),
+                          child: Text(
+                            dailyChartData[idx]['subLabel']?.toString() ?? '',
+                            style: const TextStyle(
+                              fontSize: 9,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                lineBarsData: lineBarsData,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

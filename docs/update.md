@@ -5,3 +5,6 @@
   - Memperbaiki status ekspansi default (*Anak Terbuka*) agar langsung diterapkan saat checklist multi-halaman pertama kali dibuka.
 - **Riwayat Daily Tracker (Grafik Batang):**
   - Mengurutkan segmen warna stacked bar secara alfabetis (`A–Z`) beserta anak-anaknya di dalam parent agar warna setiap bar konsisten.
+- **Jurnal Aktivitas (Statistik):**
+  - Menggunakan warna deterministik berbasis kombinasi huruf nama tugas agar warna bar konsisten.
+  - Menambahkan filter interaktif legenda (termasuk opsi `All`), persentase kehadiran, dan grafik garis durasi per tugas.
