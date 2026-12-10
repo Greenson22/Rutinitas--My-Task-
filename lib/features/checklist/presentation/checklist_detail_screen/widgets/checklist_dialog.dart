@@ -445,6 +445,19 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
     );
   }
 
+  void _reorderSubMateriList(
+    List<SubSubjectItem> list,
+    int oldIndex,
+    int newIndex,
+  ) {
+    setState(() {
+      if (newIndex > oldIndex) newIndex -= 1;
+      final moved = list.removeAt(oldIndex);
+      list.insert(newIndex, moved);
+    });
+    widget.onDataChanged();
+  }
+
   void handleToggleItemTypeView(SubSubjectItem item, String targetType) {
     if (targetType == 'normal') {
       updateItemTypeData(item, 'normal', 0);
@@ -726,6 +739,19 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
     }
   }
 
+  void _reorderMonitorEntryList(
+    List<MonitorItemRef> list,
+    int oldIndex,
+    int newIndex,
+  ) {
+    setState(() {
+      if (newIndex > oldIndex) newIndex -= 1;
+      final moved = list.removeAt(oldIndex);
+      list.insert(newIndex, moved);
+    });
+    widget.onDataChanged();
+  }
+
   Widget _buildMonitorParentNode(
     MonitorItemRef entry,
     List<MonitorItemRef> containerList,
@@ -754,25 +780,17 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
             child: Row(
               children: [
                 if (isEditMode) ...[
-                  IconButton(
-                    icon: const Icon(Icons.arrow_upward, size: 16),
-                    color: isFirst ? Colors.grey[300] : Colors.indigo,
-                    onPressed: isFirst
-                        ? null
-                        : () => _moveMonitorEntryOrder(containerList, index, -1),
-                    constraints: const BoxConstraints(),
-                    padding: const EdgeInsets.all(2),
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Icon(
+                        Icons.drag_indicator_rounded,
+                        size: 20,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.arrow_downward, size: 16),
-                    color: isLast ? Colors.grey[300] : Colors.indigo,
-                    onPressed: isLast
-                        ? null
-                        : () => _moveMonitorEntryOrder(containerList, index, 1),
-                    constraints: const BoxConstraints(),
-                    padding: const EdgeInsets.all(2),
-                  ),
-                  const SizedBox(width: 4),
                 ],
                 Icon(
                   entry.isExpanded
@@ -818,7 +836,38 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                       ),
                     ),
                   )
-                : Column(
+                : isEditMode
+                    ? ReorderableListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        buildDefaultDragHandles: false,
+                        itemCount: entry.children.length,
+                        onReorder: (oldIdx, newIdx) => _reorderMonitorEntryList(
+                          entry.children,
+                          oldIdx,
+                          newIdx,
+                        ),
+                        itemBuilder: (context, cIdx) {
+                          final child = entry.children[cIdx];
+                          return KeyedSubtree(
+                            key: ValueKey(child),
+                            child: child.isGroupParent
+                                ? _buildMonitorParentNode(
+                                    child,
+                                    entry.children,
+                                    cIdx,
+                                    entry.children.length,
+                                  )
+                                : _buildMonitorShadowRow(
+                                    child,
+                                    entry.children,
+                                    cIdx,
+                                    entry.children.length,
+                                  ),
+                          );
+                        },
+                      )
+                    : Column(
                     children: List.generate(entry.children.length, (cIdx) {
                       final child = entry.children[cIdx];
                       if (child.isGroupParent) {
@@ -884,7 +933,7 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
             item: sourceItem,
             depth: 0,
             isEditMode: isEditMode,
-            selectedItems: const [],
+            selectedItems: selectedItems,
             highlightedItem: null,
             isFirst: index == 0,
             isLast: index == total - 1,
@@ -892,9 +941,14 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                     ref.sourceGroupName!.isNotEmpty)
                 ? 'Bayangan • ${ref.sourceGroupName} > ${sourceSubject.subjectName}'
                 : 'Bayangan • Dari: ${sourceSubject.subjectName}',
-            onSelectItem: (_, __) {},
+            onSelectItem: (target, add) => setState(
+              () => add
+                  ? selectedItems.add(target)
+                  : selectedItems.remove(target),
+            ),
             onMoveOrder: (_, delta) =>
                 _moveMonitorEntryOrder(containerList, index, delta),
+            dragIndex: index,
             onEditName: (target) => showEditNameDialogView(target),
             onLongPressToggle: () => setState(() => isEditMode = !isEditMode),
             onCheckStatusChanged: (target, val) {
@@ -1041,7 +1095,38 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
           )
         else
           Flexible(
-            child: ListView.builder(
+            child: isEditMode
+                ? ReorderableListView.builder(
+                    shrinkWrap: true,
+                    buildDefaultDragHandles: false,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 4,
+                    ),
+                    itemCount: items.length,
+                    onReorder: (oldIdx, newIdx) =>
+                        _reorderMonitorEntryList(items, oldIdx, newIdx),
+                    itemBuilder: (context, index) {
+                      final entry = items[index];
+                      return KeyedSubtree(
+                        key: ValueKey(entry),
+                        child: entry.isGroupParent
+                            ? _buildMonitorParentNode(
+                                entry,
+                                items,
+                                index,
+                                items.length,
+                              )
+                            : _buildMonitorShadowRow(
+                                entry,
+                                items,
+                                index,
+                                items.length,
+                              ),
+                      );
+                    },
+                  )
+                : ListView.builder(
               shrinkWrap: true,
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
               itemCount: items.length,
@@ -2346,7 +2431,99 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                                 padding: EdgeInsets.all(24.0),
                                 child: Text('Tidak ada item sub materi.'),
                               )
-                            : ListView(
+                            : isEditMode
+                                ? ReorderableListView.builder(
+                                    shrinkWrap: true,
+                                    buildDefaultDragHandles: false,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                      horizontal: 4,
+                                    ),
+                                    itemCount: widget.subject.subMateri.length,
+                                    onReorder: (oldIndex, newIndex) =>
+                                        _reorderSubMateriList(
+                                      widget.subject.subMateri,
+                                      oldIndex,
+                                      newIndex,
+                                    ),
+                                    itemBuilder: (context, index) {
+                                      final item =
+                                          widget.subject.subMateri[index];
+                                      if (item.progress == 'selesai') {
+                                        return SizedBox.shrink(
+                                          key: ValueKey(item),
+                                        );
+                                      }
+                                      return KeyedSubtree(
+                                        key: ValueKey(item),
+                                        child: ChecklistTreeView(
+                                          item: item,
+                                          depth: 0,
+                                          isEditMode: isEditMode,
+                                          selectedItems: selectedItems,
+                                          highlightedItem: highlightedItem,
+                                          isFirst: index == 0,
+                                          isLast: index ==
+                                              widget.subject.subMateri.length -
+                                                  1,
+                                          resolvePrerequisitePercentage:
+                                              _resolvePrerequisitePercentage,
+                                          onSelectItem: (target, add) =>
+                                              setState(
+                                            () => add
+                                                ? selectedItems.add(target)
+                                                : selectedItems.remove(target),
+                                          ),
+                                          onMoveOrder: moveItemOrder,
+                                          dragIndex: index,
+                                          onReorderChildren:
+                                              _reorderSubMateriList,
+                                          onEditName: (targetItem) =>
+                                              showEditNameDialogView(
+                                            targetItem,
+                                          ),
+                                          onLongPressToggle: () => setState(() {
+                                            isEditMode = !isEditMode;
+                                            selectedItems.clear();
+                                          }),
+                                          onCheckStatusChanged:
+                                              handleCheckStatusChanged,
+                                          onTapToggleStatus:
+                                              handleTapToggleStatusView,
+                                          onAddChild: (targetItem) =>
+                                              addChildSubMateriDialogView(
+                                            targetItem,
+                                          ),
+                                          onDeleteItem: (targetItem) =>
+                                              deleteSingleSubMateriView(
+                                            targetItem,
+                                          ),
+                                          onToggleItemType:
+                                              handleToggleItemTypeView,
+                                          onUpdateProgressValue:
+                                              showUpdateProgressValueDialogView,
+                                          sessionFilledProgressValues:
+                                              sessionFilledProgressValues,
+                                          onToggleDisable: (targetItem) {
+                                            setState(() {
+                                              targetItem.isDisabled =
+                                                  !targetItem.isDisabled;
+                                            });
+                                            updateSubjectOverallProgress();
+                                            widget.onDataChanged();
+                                          },
+                                          onToggleExpansion: (targetItem) {
+                                            setState(() {
+                                              targetItem.isExpanded =
+                                                  !targetItem.isExpanded;
+                                            });
+                                            widget.onDataChanged();
+                                          },
+                                        ),
+                                      );
+                                    },
+                                  )
+                                : ListView(
                           shrinkWrap: true,
                           padding: const EdgeInsets.symmetric(
                             vertical: 8,

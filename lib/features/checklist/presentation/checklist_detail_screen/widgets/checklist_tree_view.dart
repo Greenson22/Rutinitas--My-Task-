@@ -20,6 +20,9 @@ class ChecklistTreeView extends StatelessWidget {
   final bool isLast;
   final Function(SubSubjectItem, bool) onSelectItem;
   final Function(SubSubjectItem, int) onMoveOrder;
+  final int? dragIndex;
+  final void Function(List<SubSubjectItem> list, int oldIndex, int newIndex)?
+      onReorderChildren;
   final Function(SubSubjectItem) onEditName;
   final VoidCallback onLongPressToggle;
   final Function(SubSubjectItem, bool?) onCheckStatusChanged;
@@ -58,6 +61,8 @@ class ChecklistTreeView extends StatelessWidget {
     required this.isLast,
     required this.onSelectItem,
     required this.onMoveOrder,
+    this.dragIndex,
+    this.onReorderChildren,
     required this.onEditName,
     required this.onLongPressToggle,
     required this.onCheckStatusChanged,
@@ -120,28 +125,25 @@ class ChecklistTreeView extends StatelessWidget {
 
               // ====================================================
               if (isEditMode) ...[
-                if (monitorSourceLabel == null)
-                  Checkbox(
-                    value: isCurrentlySelected,
-                    activeColor: Colors.indigo,
-                    onChanged: (bool? checked) =>
-                        onSelectItem(item, checked == true),
+                if (dragIndex != null)
+                  ReorderableDragStartListener(
+                    index: dragIndex!,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Icon(
+                        Icons.drag_indicator_rounded,
+                        size: 20,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
                   ),
-                IconButton(
-                  icon: const Icon(Icons.arrow_upward, size: 16),
-                  color: isFirst ? Colors.grey[300] : Colors.indigo,
-                  onPressed: isFirst ? null : () => onMoveOrder(item, -1),
-                  constraints: const BoxConstraints(),
-                  padding: const EdgeInsets.all(2),
+                Checkbox(
+                  value: isCurrentlySelected,
+                  activeColor: Colors.indigo,
+                  onChanged: (bool? checked) =>
+                      onSelectItem(item, checked == true),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.arrow_downward, size: 16),
-                  color: isLast ? Colors.grey[300] : Colors.indigo,
-                  onPressed: isLast ? null : () => onMoveOrder(item, 1),
-                  constraints: const BoxConstraints(),
-                  padding: const EdgeInsets.all(2),
-                ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 2),
               ],
               Expanded(
                 child: isEditMode
@@ -721,36 +723,81 @@ class ChecklistTreeView extends StatelessWidget {
           ),
         ),
         if (item.subMateri.isNotEmpty && (isEditMode || item.isExpanded))
-          Column(
-            children: List.generate(item.subMateri.length, (index) {
-              final child = item.subMateri[index];
-              return ChecklistTreeView(
-                item: child,
-                depth: depth + 1,
-                isEditMode: isEditMode,
-                selectedItems: selectedItems,
-                highlightedItem: highlightedItem,
-                isFirst: index == 0,
-                isLast: index == item.subMateri.length - 1,
-                onSelectItem: onSelectItem,
-                onMoveOrder: onMoveOrder,
-                onEditName: onEditName,
-                onLongPressToggle: onLongPressToggle,
-                onCheckStatusChanged: onCheckStatusChanged,
-                onTapToggleStatus: onTapToggleStatus,
-                onAddChild: onAddChild,
-                onDeleteItem: onDeleteItem,
-                onToggleItemType: onToggleItemType,
-                onUpdateProgressValue: onUpdateProgressValue,
-                sessionFilledProgressValues: sessionFilledProgressValues,
-                onToggleDisable: onToggleDisable,
-                onToggleExpansion: onToggleExpansion,
-                resolveExternalAccumulationText:
-                    resolveExternalAccumulationText,
-                resolvePrerequisitePercentage: resolvePrerequisitePercentage,
-              );
-            }),
-          ),
+          isEditMode && onReorderChildren != null
+              ? ReorderableListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  itemCount: item.subMateri.length,
+                  onReorder: (oldIndex, newIndex) =>
+                      onReorderChildren!(item.subMateri, oldIndex, newIndex),
+                  itemBuilder: (context, index) {
+                    final child = item.subMateri[index];
+                    return KeyedSubtree(
+                      key: ValueKey(child),
+                      child: ChecklistTreeView(
+                        item: child,
+                        depth: depth + 1,
+                        isEditMode: isEditMode,
+                        selectedItems: selectedItems,
+                        highlightedItem: highlightedItem,
+                        isFirst: index == 0,
+                        isLast: index == item.subMateri.length - 1,
+                        onSelectItem: onSelectItem,
+                        onMoveOrder: onMoveOrder,
+                        dragIndex: index,
+                        onReorderChildren: onReorderChildren,
+                        onEditName: onEditName,
+                        onLongPressToggle: onLongPressToggle,
+                        onCheckStatusChanged: onCheckStatusChanged,
+                        onTapToggleStatus: onTapToggleStatus,
+                        onAddChild: onAddChild,
+                        onDeleteItem: onDeleteItem,
+                        onToggleItemType: onToggleItemType,
+                        onUpdateProgressValue: onUpdateProgressValue,
+                        sessionFilledProgressValues:
+                            sessionFilledProgressValues,
+                        onToggleDisable: onToggleDisable,
+                        onToggleExpansion: onToggleExpansion,
+                        resolveExternalAccumulationText:
+                            resolveExternalAccumulationText,
+                        resolvePrerequisitePercentage:
+                            resolvePrerequisitePercentage,
+                      ),
+                    );
+                  },
+                )
+              : Column(
+                  children: List.generate(item.subMateri.length, (index) {
+                    final child = item.subMateri[index];
+                    return ChecklistTreeView(
+                      item: child,
+                      depth: depth + 1,
+                      isEditMode: isEditMode,
+                      selectedItems: selectedItems,
+                      highlightedItem: highlightedItem,
+                      isFirst: index == 0,
+                      isLast: index == item.subMateri.length - 1,
+                      onSelectItem: onSelectItem,
+                      onMoveOrder: onMoveOrder,
+                      onEditName: onEditName,
+                      onLongPressToggle: onLongPressToggle,
+                      onCheckStatusChanged: onCheckStatusChanged,
+                      onTapToggleStatus: onTapToggleStatus,
+                      onAddChild: onAddChild,
+                      onDeleteItem: onDeleteItem,
+                      onToggleItemType: onToggleItemType,
+                      onUpdateProgressValue: onUpdateProgressValue,
+                      sessionFilledProgressValues: sessionFilledProgressValues,
+                      onToggleDisable: onToggleDisable,
+                      onToggleExpansion: onToggleExpansion,
+                      resolveExternalAccumulationText:
+                          resolveExternalAccumulationText,
+                      resolvePrerequisitePercentage:
+                          resolvePrerequisitePercentage,
+                    );
+                  }),
+                ),
       ],
     );
   }
