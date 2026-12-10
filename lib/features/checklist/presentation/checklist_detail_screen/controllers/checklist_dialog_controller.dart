@@ -98,11 +98,6 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
     isMarkdownEnabled = widget.subject.isMarkdownEnabled;
     isNoteViewMode = noteController.text.isNotEmpty;
 
-    _applyDefaultExpansion(
-      widget.subject.subMateri,
-      widget.subject.defaultExpanded,
-    );
-
     // Inisialisasi daftar halaman daftar item dinamis
     if (widget.subject.itemPages != null &&
         widget.subject.itemPages!.isNotEmpty) {
@@ -118,6 +113,10 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
       currentItemPage = 0;
     }
     widget.subject.subMateri = itemPages[currentItemPage];
+    _applyDefaultExpansion(
+      widget.subject.subMateri,
+      widget.subject.defaultExpanded,
+    );
 
     if (widget.subject.itemPageTitles != null &&
         widget.subject.itemPageTitles!.isNotEmpty) {
@@ -202,9 +201,7 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
     if (itemPages.isNotEmpty &&
         currentItemPage >= 0 &&
         currentItemPage < itemPages.length) {
-      itemPages[currentItemPage] = List<SubSubjectItem>.from(
-        widget.subject.subMateri,
-      );
+      itemPages[currentItemPage] = widget.subject.subMateri;
     }
     widget.subject.itemPages = itemPages;
     widget.subject.itemPageTitles = itemPageTitles;
@@ -225,6 +222,10 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
       itemPageTitles.add('Halaman ${itemPages.length}');
       currentItemPage = itemPages.length - 1;
       widget.subject.subMateri = itemPages[currentItemPage];
+    _applyDefaultExpansion(
+      widget.subject.subMateri,
+      widget.subject.defaultExpanded,
+    );
       selectedItems.clear();
     });
     _syncItemPagesToModel();
@@ -240,6 +241,10 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
       );
       currentItemPage = newIndex;
       widget.subject.subMateri = itemPages[currentItemPage];
+    _applyDefaultExpansion(
+      widget.subject.subMateri,
+      widget.subject.defaultExpanded,
+    );
       _applyDefaultExpansion(
         widget.subject.subMateri,
         widget.subject.defaultExpanded,
@@ -261,6 +266,10 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
         currentItemPage = itemPages.length - 1;
       }
       widget.subject.subMateri = itemPages[currentItemPage];
+    _applyDefaultExpansion(
+      widget.subject.subMateri,
+      widget.subject.defaultExpanded,
+    );
       selectedItems.clear();
     });
     _syncItemPagesToModel();
@@ -1824,6 +1833,14 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
   }
 
   void updateSubjectOverallProgress() {
+    if (itemPages.isNotEmpty &&
+        currentItemPage >= 0 &&
+        currentItemPage < itemPages.length) {
+      itemPages[currentItemPage] = widget.subject.subMateri;
+      if (widget.subject.itemPages != null) {
+        widget.subject.itemPages = itemPages;
+      }
+    }
     validateAndSetLinkedProgress(widget.subject.subMateri);
 
     double total = ChecklistCalculationHelper.countTotalItems(widget.subject.subMateri);
