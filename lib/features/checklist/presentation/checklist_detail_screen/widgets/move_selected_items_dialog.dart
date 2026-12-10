@@ -9,6 +9,7 @@ class MoveSelectedItemsDialog extends StatefulWidget {
   final List<DailySubject> allAvailableSubjects;
   final List<ChecklistSection>? sections;
   final Function({SubSubjectItem? targetParent}) onMoveToTarget;
+  final void Function(MonitorItemRef? targetParent)? onMoveMonitorToTarget;
   final Function(DailySubject targetSubject) onMoveToOtherSubject;
 
   const MoveSelectedItemsDialog({
@@ -19,6 +20,7 @@ class MoveSelectedItemsDialog extends StatefulWidget {
     required this.allAvailableSubjects,
     this.sections,
     required this.onMoveToTarget,
+    this.onMoveMonitorToTarget,
     required this.onMoveToOtherSubject,
   });
 
@@ -63,8 +65,26 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
     }).toList();
 
     final otherSubjects = widget.allAvailableSubjects
-        .where((s) => s != widget.currentSubject)
+        .where(
+          (s) =>
+              s != widget.currentSubject &&
+              (!widget.currentSubject.isMonitorMode || s.isMonitorMode),
+        )
         .toList();
+
+    final List<({MonitorItemRef ref, int depth})> monitorParentTargets = [];
+    if (widget.currentSubject.isMonitorMode) {
+      void collectMonitorParents(List<MonitorItemRef> list, int depth) {
+        for (final ref in list) {
+          if (ref.isGroupParent) {
+            monitorParentTargets.add((ref: ref, depth: depth));
+            collectMonitorParents(ref.children, depth + 1);
+          }
+        }
+      }
+
+      collectMonitorParents(widget.currentSubject.monitorItems, 0);
+    }
 
     return BasePopupDialog(
       title: const Text(
@@ -141,10 +161,46 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
                             ),
                             onTap: () {
                               Navigator.pop(context);
-                              widget.onMoveToTarget(targetParent: null);
+                              if (widget.currentSubject.isMonitorMode &&
+                                  widget.onMoveMonitorToTarget != null) {
+                                widget.onMoveMonitorToTarget!(null);
+                              } else {
+                                widget.onMoveToTarget(targetParent: null);
+                              }
                             },
                           ),
-                          for (final target in validTargets) ...[
+                          if (widget.currentSubject.isMonitorMode)
+                            for (final entry in monitorParentTargets) ...[
+                              const SizedBox(height: 6),
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  left: entry.depth * 16.0,
+                                ),
+                                child: _buildOptionCard(
+                                  leading: Icon(
+                                    Icons.folder_outlined,
+                                    color: entry.depth > 0
+                                        ? Colors.indigo.shade300
+                                        : Colors.indigo,
+                                    size: 20,
+                                  ),
+                                  title: entry.ref.sourceSubjectName,
+                                  trailing: const Icon(
+                                    Icons.drive_file_move_rounded,
+                                    color: Colors.indigo,
+                                    size: 20,
+                                  ),
+                                  onTap: () {
+                                    Navigator.pop(context);
+                                    widget.onMoveMonitorToTarget?.call(
+                                      entry.ref,
+                                    );
+                                  },
+                                ),
+                              ),
+                            ]
+                          else
+                            for (final target in validTargets) ...[
                             const SizedBox(height: 6),
                             Padding(
                               padding: EdgeInsets.only(

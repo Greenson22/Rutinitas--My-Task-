@@ -5,6 +5,7 @@
   - Memperbaiki status ekspansi default (*Anak Terbuka*) agar langsung diterapkan saat checklist multi-halaman pertama kali dibuka.
   - Memindahkan aksi **Tambah Sub-Materi Baru**, **Tambah dari Clipboard**, dan **Import dari JSON** ke menu titik tiga (**Opsi Halaman Daftar Item**), menggunakan `BasePopupDialog` untuk dialog tambah sub-materi baru, tambah anak, serta ubah ke tipe progres/hitung mundur, dan menggunakan `ConfirmDialog` untuk dialog hapus sub-materi serta reset progress (tema kuning).
   - Mengubah pemindahan item pada mode edit (ditahan untuk masuk mode edit) dari panah atas/bawah menjadi seret (*drag-and-drop*) dengan ikon seret di paling kiri, termasuk untuk parent dan item pada mode Monitor.
+  - Memperbaiki mode Monitor: menampilkan kotak centang saat mode edit untuk pindah/hapus massal, membatasi tujuan pindah kotak list hanya ke tipe Monitor, menampilkan hanya Root dan parent pada pindah posisi internal, serta mendukung tombol Buka/Tutup Semua untuk parent monitor.
 - **Riwayat Daily Tracker (Grafik Batang):**
   - Mengurutkan segmen warna stacked bar secara alfabetis (`A–Z`) beserta anak-anaknya di dalam parent agar warna setiap bar konsisten.
 - **Jurnal Aktivitas (Statistik):**

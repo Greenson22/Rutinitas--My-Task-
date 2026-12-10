@@ -895,8 +895,27 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
     setState(() => item.isExpanded = !item.isExpanded);
   }
 
+  void _applyMonitorExpansion(List<MonitorItemRef> refs, bool expand) {
+    for (final ref in refs) {
+      if (ref.isGroupParent) {
+        ref.isExpanded = expand;
+        if (ref.children.isNotEmpty) {
+          _applyMonitorExpansion(ref.children, expand);
+        }
+      }
+    }
+  }
+
   void expandOrCollapseAllMateri(bool expand) {
-    setState(() => _applyDefaultExpansion(widget.subject.subMateri, expand));
+    setState(() {
+      _applyDefaultExpansion(widget.subject.subMateri, expand);
+      if (widget.subject.isMonitorMode) {
+        _applyMonitorExpansion(widget.subject.monitorItems, expand);
+      }
+    });
+    if (widget.subject.isMonitorMode) {
+      widget.onDataChanged();
+    }
   }
 
   void toggleCardDefaultExpandedPreference(bool val) {

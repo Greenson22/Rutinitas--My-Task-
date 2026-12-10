@@ -1553,6 +1553,36 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
         onMoveToTarget: ({targetParent}) {
           moveSelectedItemsToTarget(targetParent: targetParent);
         },
+        onMoveMonitorToTarget: (targetParent) {
+          setState(() {
+            final movedRefs = <MonitorItemRef>[];
+            void extractSelected(List<MonitorItemRef> list) {
+              list.removeWhere((ref) {
+                if (!ref.isGroupParent) {
+                  final resolved = _resolveMonitorRef(ref);
+                  if (resolved != null &&
+                      selectedItems.contains(resolved.item)) {
+                    movedRefs.add(ref);
+                    return true;
+                  }
+                } else {
+                  extractSelected(ref.children);
+                }
+                return false;
+              });
+            }
+
+            extractSelected(widget.subject.monitorItems);
+            if (targetParent != null) {
+              targetParent.children.addAll(movedRefs);
+              targetParent.isExpanded = true;
+            } else {
+              widget.subject.monitorItems.addAll(movedRefs);
+            }
+            selectedItems.clear();
+          });
+          widget.onDataChanged();
+        },
         onMoveToOtherSubject: (targetSubject) {
           moveSelectedItemsToOtherSubject(targetSubject);
           ScaffoldMessenger.of(context).showSnackBar(
