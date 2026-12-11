@@ -430,12 +430,12 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
     await _saveQuiz();
   }
 
-  Future<void> _movePart(int index, int delta) async {
-    final newIndex = index + delta;
-    if (newIndex < 0 || newIndex >= _quizData!.parts.length) return;
+  Future<void> _reorderParts(int oldIndex, int newIndex) async {
     setState(() {
-      final item = _quizData!.parts.removeAt(index);
+      if (newIndex > oldIndex) newIndex -= 1;
+      final item = _quizData!.parts.removeAt(oldIndex);
       _quizData!.parts.insert(newIndex, item);
+      _highlightTemporarily([item.id]);
     });
     await _saveQuiz();
   }
@@ -711,12 +711,16 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
     await _saveQuiz();
   }
 
-  Future<void> _moveQuestion(QuizPart part, int index, int delta) async {
-    final newIndex = index + delta;
-    if (newIndex < 0 || newIndex >= part.questions.length) return;
+  Future<void> _reorderQuestions(
+    QuizPart part,
+    int oldIndex,
+    int newIndex,
+  ) async {
     setState(() {
-      final item = part.questions.removeAt(index);
+      if (newIndex > oldIndex) newIndex -= 1;
+      final item = part.questions.removeAt(oldIndex);
       part.questions.insert(newIndex, item);
+      _highlightTemporarily([item.id]);
     });
     await _saveQuiz();
   }
@@ -915,89 +919,93 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
             ),
           )
         else
-          ...List.generate(parts.length, (partIndex) {
-            final part = parts[partIndex];
-            final showActions = _activeActionPartId == part.id;
-            final isHighlighted = _highlightedIds.contains(part.id);
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 500),
-              curve: Curves.easeInOut,
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: isHighlighted
-                    ? Colors.green.withValues(alpha: 0.18)
-                    : Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: _themeColor.withValues(alpha: 0.12),
-                  child: Text(
-                    '${partIndex + 1}',
-                    style: TextStyle(
-                      color: _themeColor,
-                      fontWeight: FontWeight.bold,
+          ReorderableListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            itemCount: parts.length,
+            onReorder: _reorderParts,
+            itemBuilder: (context, partIndex) {
+              final part = parts[partIndex];
+              final showActions = _activeActionPartId == part.id;
+              final isHighlighted = _highlightedIds.contains(part.id);
+              return AnimatedContainer(
+                key: ValueKey(part.id),
+                duration: const Duration(milliseconds: 500),
+                curve: Curves.easeInOut,
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: isHighlighted
+                      ? Colors.green.withValues(alpha: 0.18)
+                      : Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
                     ),
-                  ),
+                  ],
                 ),
-                title: Text(
-                  part.title,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text('${part.questions.length} Soal'),
-                onTap: () {
-                  setState(() {
-                    _selectedPartIndex = partIndex;
-                    _activeActionPartId = null;
-                  });
-                },
-                onLongPress: () {
-                  setState(() {
-                    _activeActionPartId = showActions ? null : part.id;
-                  });
-                },
-                trailing: showActions
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.arrow_upward, size: 20),
-                            onPressed: partIndex == 0
-                                ? null
-                                : () => _movePart(partIndex, -1),
+                child: ListTile(
+                  leading: showActions
+                      ? ReorderableDragStartListener(
+                          index: partIndex,
+                          child: Icon(
+                            Icons.drag_indicator,
+                            color: _themeColor,
                           ),
-                          IconButton(
-                            icon: const Icon(Icons.arrow_downward, size: 20),
-                            onPressed: partIndex == parts.length - 1
-                                ? null
-                                : () => _movePart(partIndex, 1),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.edit, size: 20),
-                            onPressed: () =>
-                                _showPartDialog(existingPart: part),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              size: 20,
-                              color: Colors.red,
+                        )
+                      : CircleAvatar(
+                          backgroundColor: _themeColor.withValues(alpha: 0.12),
+                          child: Text(
+                            '${partIndex + 1}',
+                            style: TextStyle(
+                              color: _themeColor,
+                              fontWeight: FontWeight.bold,
                             ),
-                            onPressed: () => _deletePart(partIndex),
                           ),
-                        ],
-                      )
-                    : const Icon(Icons.chevron_right),
-              ),
-            );
-          }),
+                        ),
+                  title: Text(
+                    part.title,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text('${part.questions.length} Soal'),
+                  onTap: () {
+                    setState(() {
+                      _selectedPartIndex = partIndex;
+                      _activeActionPartId = null;
+                    });
+                  },
+                  onLongPress: () {
+                    setState(() {
+                      _activeActionPartId = showActions ? null : part.id;
+                    });
+                  },
+                  trailing: showActions
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.edit, size: 20),
+                              onPressed: () =>
+                                  _showPartDialog(existingPart: part),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                size: 20,
+                                color: Colors.red,
+                              ),
+                              onPressed: () => _deletePart(partIndex),
+                            ),
+                          ],
+                        )
+                      : const Icon(Icons.chevron_right),
+                ),
+              );
+            },
+          ),
       ],
     );
   }
@@ -1032,14 +1040,18 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
       );
     }
 
-    return ListView.builder(
+    return ReorderableListView.builder(
       padding: const EdgeInsets.all(12),
+      buildDefaultDragHandles: false,
       itemCount: part.questions.length,
+      onReorder: (oldIndex, newIndex) =>
+          _reorderQuestions(part, oldIndex, newIndex),
       itemBuilder: (context, qIndex) {
         final q = part.questions[qIndex];
         final showActions = _activeActionQuestionId == q.id;
         final isHighlighted = _highlightedIds.contains(q.id);
         return AnimatedContainer(
+          key: ValueKey(q.id),
           duration: const Duration(milliseconds: 500),
           curve: Curves.easeInOut,
           margin: const EdgeInsets.only(bottom: 10),
@@ -1057,16 +1069,21 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
             ],
           ),
           child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: _themeColor.withValues(alpha: 0.12),
-              child: Text(
-                '${qIndex + 1}',
-                style: TextStyle(
-                  color: _themeColor,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+            leading: showActions
+                ? ReorderableDragStartListener(
+                    index: qIndex,
+                    child: Icon(Icons.drag_indicator, color: _themeColor),
+                  )
+                : CircleAvatar(
+                    backgroundColor: _themeColor.withValues(alpha: 0.12),
+                    child: Text(
+                      '${qIndex + 1}',
+                      style: TextStyle(
+                        color: _themeColor,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
             title: Text(
               q.question,
               maxLines: 2,
@@ -1105,18 +1122,6 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                 ? Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
-                        icon: const Icon(Icons.arrow_upward, size: 18),
-                        onPressed: qIndex == 0
-                            ? null
-                            : () => _moveQuestion(part, qIndex, -1),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.arrow_downward, size: 18),
-                        onPressed: qIndex == part.questions.length - 1
-                            ? null
-                            : () => _moveQuestion(part, qIndex, 1),
-                      ),
                       IconButton(
                         icon: const Icon(Icons.edit, size: 18),
                         onPressed: () => _showQuestionDialog(
