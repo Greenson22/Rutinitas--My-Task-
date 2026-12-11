@@ -3,6 +3,7 @@ import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/universal_empty_state.dart';
 import '../../data/models/quiz_folder_model.dart';
+import '../../data/models/quiz_play_model.dart';
 import 'my_quiz_edit_screen.dart';
 import 'my_quiz_play_screen.dart';
 
@@ -17,10 +18,12 @@ class MyQuizDetailScreen extends StatefulWidget {
 
 class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
   final MyQuizStorageService _storage = MyQuizStorageService();
+  final QuizJsonFileService _quizFileService = QuizJsonFileService();
   final Color _themeColor = Colors.indigo;
 
   List<QuizSubFolder> _allSubFolders = [];
   List<QuizItem> _allQuizItems = [];
+  final Map<String, QuizData> _quizDataMap = {};
   final List<QuizSubFolder> _folderStack = [];
   bool _isLoading = true;
 
@@ -43,10 +46,21 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
   Future<void> _loadData() async {
     final folders = await _storage.loadSubFolders(widget.group.id);
     final items = await _storage.loadQuizItems(widget.group.id);
+    final Map<String, QuizData> loadedMap = {};
+    for (final item in items) {
+      loadedMap[item.id] = await _quizFileService.loadOrCreateDummyQuiz(
+        quizId: item.id,
+        title: item.title,
+        createdAt: item.createdAt,
+      );
+    }
     if (!mounted) return;
     setState(() {
       _allSubFolders = folders;
       _allQuizItems = items;
+      _quizDataMap
+        ..clear()
+        ..addAll(loadedMap);
       _isLoading = false;
     });
   }
@@ -407,6 +421,53 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     await _saveQuizItems();
   }
 
+  Widget _buildColoredDateTime(String iso) {
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) {
+      return Text(
+        'Dibuat: $iso',
+        style: const TextStyle(fontSize: 12, color: Colors.grey),
+      );
+    }
+    String two(int n) => n.toString().padLeft(2, '0');
+    return Text.rich(
+      TextSpan(
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        children: [
+          TextSpan(
+            text: 'Dibuat: ',
+            style: TextStyle(color: Colors.grey.shade600),
+          ),
+          TextSpan(
+            text: two(dt.day),
+            style: const TextStyle(color: Colors.blue),
+          ),
+          const TextSpan(
+            text: '/',
+            style: TextStyle(color: Colors.grey),
+          ),
+          TextSpan(
+            text: two(dt.month),
+            style: const TextStyle(color: Colors.purple),
+          ),
+          const TextSpan(
+            text: '/',
+            style: TextStyle(color: Colors.grey),
+          ),
+          TextSpan(
+            text: '${dt.year}',
+            style: const TextStyle(color: Colors.teal),
+          ),
+          const TextSpan(text: ' '),
+          TextSpan(
+            text: '${two(dt.hour)}:${two(dt.minute)}',
+            style: const TextStyle(color: Colors.deepOrange),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBreadcrumb() {
     return Container(
       width: double.infinity,
@@ -558,8 +619,23 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                 ),
                               ),
                             ),
-                            ...quizItems.map(
-                              (quiz) => Card(
+                            ...quizItems.map((quiz) {
+                              final data = _quizDataMap[quiz.id];
+                              final createdAt = data?.createdAt ?? quiz.createdAt;
+                              int earnedPoints = 0;
+                              int totalPoints = 0;
+                              if (data != null) {
+                                for (final part in data.parts) {
+                                  totalPoints += part.questions.length;
+                                  if (part.isCompleted) {
+                                    earnedPoints += part.lastScore ?? 0;
+                                  }
+                                }
+                              }
+                              final isAllCorrect =
+                                  totalPoints > 0 && earnedPoints == totalPoints;
+
+                              return Card(
                                 margin: const EdgeInsets.only(bottom: 8),
                                 child: ListTile(
                                   leading: CircleAvatar(
@@ -576,7 +652,25 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  subtitle: const Text('Quiz (Tampilan)'),
+                                  subtitle: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const SizedBox(height: 2),
+                                      _buildColoredDateTime(createdAt),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Poin: $earnedPoints / $totalPoints',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: isAllCorrect
+                                              ? Colors.green.shade700
+                                              : _themeColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                   onTap: () {
                                     Navigator.push(
                                       context,
@@ -584,7 +678,7 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                         builder: (context) =>
                                             MyQuizPlayScreen(quizItem: quiz),
                                       ),
-                                    );
+                                    ).then((_) => _loadData());
                                   },
                                   trailing: AppPopupMenuButton<String>(
                                     items: const [
@@ -618,7 +712,7 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                                   quizItem: quiz,
                                                 ),
                                           ),
-                                        );
+                                        ).then((_) => _loadData());
                                       } else if (val == 'rename') {
                                         _showRenameQuizDialog(quiz);
                                       } else if (val == 'delete') {
@@ -627,8 +721,8 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                     },
                                   ),
                                 ),
-                              ),
-                            ),
+                              );
+                            }),
                           ],
                         ),
             ),

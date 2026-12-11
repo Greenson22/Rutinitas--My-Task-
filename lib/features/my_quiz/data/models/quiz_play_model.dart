@@ -99,7 +99,7 @@ class QuizPart {
 class QuizData {
   final String id;
   final String title;
-  final String createdAt;
+  String createdAt;
   bool shuffleQuestions;
   bool shuffleOptions;
   final List<QuizPart> parts;

@@ -63,6 +63,77 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
     await _fileService.saveQuiz(_quizData!);
   }
 
+  Future<void> _editCreatedAt() async {
+    if (_quizData == null) return;
+    final current = DateTime.tryParse(_quizData!.createdAt)?.toLocal() ??
+        DateTime.now();
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (pickedDate == null || !mounted) return;
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+    );
+    if (pickedTime == null || !mounted) return;
+
+    final updated = DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
+    setState(() {
+      _quizData!.createdAt = updated.toIso8601String();
+    });
+    await _saveQuiz();
+  }
+
+  Widget _buildColoredDateTime(String iso) {
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) {
+      return Text(iso, style: const TextStyle(fontSize: 13));
+    }
+    String two(int n) => n.toString().padLeft(2, '0');
+    return Text.rich(
+      TextSpan(
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        children: [
+          TextSpan(
+            text: two(dt.day),
+            style: const TextStyle(color: Colors.blue),
+          ),
+          const TextSpan(
+            text: '/',
+            style: TextStyle(color: Colors.grey),
+          ),
+          TextSpan(
+            text: two(dt.month),
+            style: const TextStyle(color: Colors.purple),
+          ),
+          const TextSpan(
+            text: '/',
+            style: TextStyle(color: Colors.grey),
+          ),
+          TextSpan(
+            text: '${dt.year}',
+            style: const TextStyle(color: Colors.teal),
+          ),
+          const TextSpan(text: ' '),
+          TextSpan(
+            text: '${two(dt.hour)}:${two(dt.minute)}',
+            style: const TextStyle(color: Colors.deepOrange),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _openRawJsonEditor() async {
     if (_quizData == null) return;
     final initialJson = const JsonEncoder.withIndent('  ').convert(
@@ -850,8 +921,34 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Column(
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            leading: Icon(Icons.tune, color: _themeColor),
+            title: const Text(
+              'Pengaturan Kuis',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            ),
+            subtitle: const Text(
+              'Tanggal pembuatan, acak soal & acak pilihan',
+              style: TextStyle(fontSize: 12),
+            ),
+            initiallyExpanded: false,
             children: [
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.calendar_today, color: _themeColor),
+                title: const Text(
+                  'Tanggal & Waktu Pembuatan',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: _buildColoredDateTime(_quizData!.createdAt),
+                trailing: IconButton(
+                  icon: Icon(Icons.edit_calendar, color: _themeColor),
+                  tooltip: 'Ubah Tanggal & Waktu',
+                  onPressed: _editCreatedAt,
+                ),
+              ),
+              const Divider(height: 1),
               SwitchListTile(
                 title: const Text(
                   'Acak Urutan Soal (Semua Bagian)',
