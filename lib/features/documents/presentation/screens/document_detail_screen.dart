@@ -743,6 +743,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     final allGroups = _documentsController.allGroupRaw;
     if (allGroups.isEmpty) return;
 
+    String? selectedSection;
     DocumentGroup? selectedGroup;
     String? selectedFolderId;
 
@@ -796,13 +797,13 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               padding: const EdgeInsets.all(14.0),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 340),
-                child: selectedGroup == null
+                child: selectedSection == null
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Pilih Group Tujuan:',
+                            'Pilih Seksi Tujuan:',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
@@ -810,13 +811,126 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                           ),
                           const SizedBox(height: 8),
                           Flexible(
-                            child: ListView.separated(
-                              shrinkWrap: true,
-                              itemCount: allGroups.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(height: 6),
-                              itemBuilder: (context, index) {
-                                final targetGroup = allGroups[index];
+                            child: Builder(
+                              builder: (context) {
+                                final sections = allGroups
+                                    .map(
+                                      (g) => g.sectionCategory.isEmpty
+                                          ? 'Catatan Utama'
+                                          : g.sectionCategory,
+                                    )
+                                    .toSet()
+                                    .toList();
+                                return ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: sections.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 6),
+                                  itemBuilder: (context, index) {
+                                    final sectionName = sections[index];
+                                    final groupCount = allGroups
+                                        .where(
+                                          (g) =>
+                                              (g.sectionCategory.isEmpty
+                                                  ? 'Catatan Utama'
+                                                  : g.sectionCategory) ==
+                                              sectionName,
+                                        )
+                                        .length;
+                                    return Card(
+                                      margin: EdgeInsets.zero,
+                                      elevation: 0,
+                                      color: Colors.indigo.withValues(
+                                        alpha: 0.05,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        side: BorderSide(
+                                          color: Colors.indigo.withValues(
+                                            alpha: 0.16,
+                                          ),
+                                        ),
+                                      ),
+                                      child: ListTile(
+                                        dense: true,
+                                        leading: const Icon(
+                                          Icons.folder_special_outlined,
+                                          color: Colors.indigo,
+                                        ),
+                                        title: Text(
+                                          sectionName,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        subtitle: Text('$groupCount grup'),
+                                        trailing: const Icon(
+                                          Icons.chevron_right,
+                                        ),
+                                        onTap: () => setDialogState(() {
+                                          selectedSection = sectionName;
+                                          selectedGroup = null;
+                                          selectedFolderId = null;
+                                        }),
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      )
+                    : selectedGroup == null
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.arrow_back, size: 18),
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                onPressed: () => setDialogState(() {
+                                  selectedSection = null;
+                                  selectedGroup = null;
+                                  selectedFolderId = null;
+                                }),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Pilih Group di "$selectedSection":',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Flexible(
+                            child: Builder(
+                              builder: (context) {
+                                final sectionGroups = allGroups
+                                    .where(
+                                      (g) =>
+                                          (g.sectionCategory.isEmpty
+                                              ? 'Catatan Utama'
+                                              : g.sectionCategory) ==
+                                          selectedSection,
+                                    )
+                                    .toList();
+                                return ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: sectionGroups.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 6),
+                                  itemBuilder: (context, index) {
+                                    final targetGroup = sectionGroups[index];
                                 return Card(
                                   elevation: 0,
                                   margin: EdgeInsets.zero,
@@ -855,6 +969,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                     }),
                                   ),
                                 );
+                              },
+                            );
                               },
                             ),
                           ),
