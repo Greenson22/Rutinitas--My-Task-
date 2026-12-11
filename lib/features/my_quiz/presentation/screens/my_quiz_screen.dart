@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
@@ -24,6 +25,7 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
 
   List<QuizFolder> _folders = [];
   final Set<String> _collapsedSections = {};
+  final Set<String> _hiddenSections = {};
   bool _isLoading = true;
   bool _isSectionEditMode = false;
   bool _isPageEditMode = false;
@@ -38,11 +40,24 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
 
   Future<void> _loadData() async {
     final loaded = await _storage.loadFolders();
+    final prefs = await SharedPreferences.getInstance();
+    final hiddenList = prefs.getStringList('my_quiz_hidden_sections_v1') ?? [];
     if (!mounted) return;
     setState(() {
       _folders = loaded;
+      _hiddenSections
+        ..clear()
+        ..addAll(hiddenList);
       _isLoading = false;
     });
+  }
+
+  Future<void> _saveHiddenSections() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      'my_quiz_hidden_sections_v1',
+      _hiddenSections.toList(),
+    );
   }
 
   Future<void> _saveData() async {
@@ -53,7 +68,11 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
     final Map<String, List<QuizFolder>> grouped = {};
     final query = _searchQuery.trim().toLowerCase();
     for (final folder in _folders) {
-      if (!_showHiddenGroups && folder.isHidden) {
+      final section = folder.sectionCategory.isEmpty
+          ? 'Umum'
+          : folder.sectionCategory;
+      if (!_showHiddenGroups &&
+          (folder.isHidden || _hiddenSections.contains(section))) {
         continue;
       }
       if (query.isNotEmpty &&
@@ -61,9 +80,6 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
           !folder.sectionCategory.toLowerCase().contains(query)) {
         continue;
       }
-      final section = folder.sectionCategory.isEmpty
-          ? 'Umum'
-          : folder.sectionCategory;
       grouped.putIfAbsent(section, () => []).add(folder);
     }
     return grouped;
@@ -75,98 +91,105 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Langkah 1: Buat Seksi Kategori'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: sectionController,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Nama Seksi',
-              hintText: 'Contoh: Pemrograman, Bahasa, Umum',
-              border: OutlineInputBorder(),
+      builder: (context) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.create_new_folder_outlined, color: Colors.white),
+            SizedBox(width: 8),
+            Text(
+              'Langkah 1: Buat Seksi Kategori',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
             ),
-            validator: (val) => val == null || val.trim().isEmpty
-                ? 'Nama seksi wajib diisi'
-                : null,
+          ],
+        ),
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: sectionController,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Nama Seksi',
+                hintText: 'Contoh: Pemrograman, Bahasa, Umum',
+                border: OutlineInputBorder(),
+              ),
+              validator: (val) => val == null || val.trim().isEmpty
+                  ? 'Nama seksi wajib diisi'
+                  : null,
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () {
+                  if (!formKey.currentState!.validate()) return;
+                  final sectionName = sectionController.text.trim();
+                  Navigator.pop(context);
+                  _showAddFolderDialog(sectionName);
+                },
+                child: const Text('Lanjut'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _themeColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              if (!formKey.currentState!.validate()) return;
-              final sectionName = sectionController.text.trim();
-              Navigator.pop(context);
-              _showAddFolderDialog(sectionName);
-            },
-            child: const Text('Lanjut'),
-          ),
-        ],
+        ),
       ),
     );
   }
 
   void _showAddFolderDialog(String sectionName) {
     final nameController = TextEditingController();
+    final iconController = TextEditingController(text: '📁');
     final formKey = GlobalKey<FormState>();
-    String selectedIcon = '📁';
-    const icons = ['📁', '📚', '🧠', '📝', '🎯', '💡', '🔬', '🗂️'];
 
     showDialog(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text('Buat Folder di "$sectionName"'),
-          content: Form(
+      builder: (context) => BasePopupDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.folder_outlined, color: Colors.white),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Buat Folder di "$sectionName"',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
             key: formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Pilih Ikon:',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: icons.map((emoji) {
-                    final isSelected = selectedIcon == emoji;
-                    return InkWell(
-                      onTap: () => setDialogState(() => selectedIcon = emoji),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? _themeColor.withValues(alpha: 0.15)
-                              : Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: isSelected
-                                ? _themeColor
-                                : Colors.grey.shade300,
-                          ),
-                        ),
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 20),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
                 TextFormField(
                   controller: nameController,
                   autofocus: true,
@@ -179,38 +202,55 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
                       ? 'Nama folder wajib diisi'
                       : null,
                 ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: iconController,
+                  decoration: const InputDecoration(
+                    labelText: 'Ikon / Emoji',
+                    hintText: 'Contoh: 📁, 📚, 🧠',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _themeColor,
-                foregroundColor: Colors.white,
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
               ),
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final newFolder = QuizFolder(
-                  id: DateTime.now().millisecondsSinceEpoch.toString(),
-                  name: nameController.text.trim(),
-                  icon: selectedIcon,
-                  sectionCategory: sectionName,
-                  orderIndex: _folders.length,
-                );
-                setState(() {
-                  _folders.add(newFolder);
-                  _collapsedSections.remove(sectionName);
-                });
-                await _saveData();
-                if (context.mounted) Navigator.pop(context);
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  final iconText = iconController.text.trim();
+                  final newFolder = QuizFolder(
+                    id: DateTime.now().millisecondsSinceEpoch.toString(),
+                    name: nameController.text.trim(),
+                    icon: iconText.isEmpty ? '📁' : iconText,
+                    sectionCategory: sectionName,
+                    orderIndex: _folders.length,
+                  );
+                  setState(() {
+                    _folders.add(newFolder);
+                    _collapsedSections.remove(sectionName);
+                  });
+                  await _saveData();
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -366,51 +406,80 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah Nama Seksi'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Nama Seksi',
-              border: OutlineInputBorder(),
+      builder: (context) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.edit, color: Colors.white),
+            SizedBox(width: 8),
+            Text(
+              'Ubah Nama Seksi',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
             ),
-            validator: (val) => val == null || val.trim().isEmpty
-                ? 'Nama seksi wajib diisi'
-                : null,
+          ],
+        ),
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Nama Seksi',
+                border: OutlineInputBorder(),
+              ),
+              validator: (val) => val == null || val.trim().isEmpty
+                  ? 'Nama seksi wajib diisi'
+                  : null,
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  final newName = controller.text.trim();
+                  setState(() {
+                    for (final f in _folders) {
+                      if (f.sectionCategory == oldSectionName) {
+                        f.sectionCategory = newName;
+                      }
+                    }
+                    if (_collapsedSections.remove(oldSectionName)) {
+                      _collapsedSections.add(newName);
+                    }
+                    if (_hiddenSections.remove(oldSectionName)) {
+                      _hiddenSections.add(newName);
+                    }
+                  });
+                  await _saveData();
+                  await _saveHiddenSections();
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _themeColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final newName = controller.text.trim();
-              setState(() {
-                for (final f in _folders) {
-                  if (f.sectionCategory == oldSectionName) {
-                    f.sectionCategory = newName;
-                  }
-                }
-                if (_collapsedSections.remove(oldSectionName)) {
-                  _collapsedSections.add(newName);
-                }
-              });
-              await _saveData();
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -479,6 +548,17 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
           themeColor: _themeColor,
           isEditMode: isLayoutEditMode ? true : _isSectionEditMode,
           isCollapsed: isCollapsed,
+          isHidden: _hiddenSections.contains(sectionKey),
+          onToggleVisibility: () async {
+            setState(() {
+              if (_hiddenSections.contains(sectionKey)) {
+                _hiddenSections.remove(sectionKey);
+              } else {
+                _hiddenSections.add(sectionKey);
+              }
+            });
+            await _saveHiddenSections();
+          },
           isUpperCase: true,
           isFirst: index == 0,
           isLast: index == sectionKeys.length - 1,
