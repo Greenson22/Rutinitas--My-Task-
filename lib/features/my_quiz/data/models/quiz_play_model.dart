@@ -161,13 +161,14 @@ class QuizJsonFileService {
       }
     }
 
-    final dummy = _buildDummyQuiz(
-      quizId: quizId,
+    final emptyQuiz = QuizData(
+      id: quizId,
       title: title,
       createdAt: createdAt,
+      parts: [],
     );
-    await saveQuiz(dummy);
-    return dummy;
+    await saveQuiz(emptyQuiz);
+    return emptyQuiz;
   }
 
   Future<void> saveQuiz(QuizData quiz) async {

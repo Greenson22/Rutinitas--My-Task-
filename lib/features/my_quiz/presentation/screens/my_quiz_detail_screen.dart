@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/universal_empty_state.dart';
 import '../../data/models/quiz_folder_model.dart';
@@ -124,56 +125,35 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
 
   void _showAddSubFolderDialog() {
     final controller = TextEditingController();
+    final iconController = TextEditingController(text: '📁');
     final formKey = GlobalKey<FormState>();
-    String selectedIcon = '📁';
-    const icons = ['📁', '📂', '📚', '🧠', '📝', '🎯', '💡', '🗂️'];
 
     showDialog(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Buat Folder Baru'),
-          content: Form(
+      builder: (context) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.create_new_folder_outlined, color: Colors.white),
+            SizedBox(width: 8),
+            Text(
+              'Buat Folder Baru',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+          ],
+        ),
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
             key: formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Pilih Ikon:',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: icons.map((emoji) {
-                    final isSelected = selectedIcon == emoji;
-                    return InkWell(
-                      onTap: () => setDialogState(() => selectedIcon = emoji),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? _themeColor.withValues(alpha: 0.15)
-                              : Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: isSelected
-                                ? _themeColor
-                                : Colors.grey.shade300,
-                          ),
-                        ),
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 20),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
                 TextFormField(
                   controller: controller,
                   autofocus: true,
@@ -186,38 +166,55 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                       ? 'Nama folder wajib diisi'
                       : null,
                 ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: iconController,
+                  decoration: const InputDecoration(
+                    labelText: 'Ikon / Emoji',
+                    hintText: 'Contoh: 📁, 📚, 🧠',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _themeColor,
-                foregroundColor: Colors.white,
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
               ),
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final newFolder = QuizSubFolder(
-                  id: DateTime.now().millisecondsSinceEpoch.toString(),
-                  groupId: widget.group.id,
-                  parentId: _currentFolderId,
-                  name: controller.text.trim(),
-                  icon: selectedIcon,
-                  orderIndex: _allSubFolders.length,
-                );
-                setState(() {
-                  _allSubFolders.add(newFolder);
-                });
-                await _saveSubFolders();
-                if (context.mounted) Navigator.pop(context);
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  final iconText = iconController.text.trim();
+                  final newFolder = QuizSubFolder(
+                    id: DateTime.now().millisecondsSinceEpoch.toString(),
+                    groupId: widget.group.id,
+                    parentId: _currentFolderId,
+                    name: controller.text.trim(),
+                    icon: iconText.isEmpty ? '📁' : iconText,
+                    orderIndex: _allSubFolders.length,
+                  );
+                  setState(() {
+                    _allSubFolders.add(newFolder);
+                  });
+                  await _saveSubFolders();
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -229,98 +226,164 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Buat Quiz Baru'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Judul Quiz',
-              hintText: 'Contoh: Kuis Kosakata Harian',
-              border: OutlineInputBorder(),
+      builder: (context) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.quiz_outlined, color: Colors.white),
+            SizedBox(width: 8),
+            Text(
+              'Buat Quiz Baru',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
             ),
-            validator: (val) => val == null || val.trim().isEmpty
-                ? 'Judul quiz wajib diisi'
-                : null,
+          ],
+        ),
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Judul Quiz',
+                hintText: 'Contoh: Kuis Kosakata Harian',
+                border: OutlineInputBorder(),
+              ),
+              validator: (val) => val == null || val.trim().isEmpty
+                  ? 'Judul quiz wajib diisi'
+                  : null,
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  final newQuiz = QuizItem(
+                    id: DateTime.now().millisecondsSinceEpoch.toString(),
+                    groupId: widget.group.id,
+                    folderId: _currentFolderId,
+                    title: controller.text.trim(),
+                    createdAt: DateTime.now().toIso8601String(),
+                  );
+                  setState(() {
+                    _allQuizItems.add(newQuiz);
+                  });
+                  await _saveQuizItems();
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _themeColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final newQuiz = QuizItem(
-                id: DateTime.now().millisecondsSinceEpoch.toString(),
-                groupId: widget.group.id,
-                folderId: _currentFolderId,
-                title: controller.text.trim(),
-                createdAt: DateTime.now().toIso8601String(),
-              );
-              setState(() {
-                _allQuizItems.add(newQuiz);
-              });
-              await _saveQuizItems();
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
+        ),
       ),
     );
   }
 
   void _showRenameSubFolderDialog(QuizSubFolder folder) {
     final controller = TextEditingController(text: folder.name);
+    final iconController = TextEditingController(text: folder.icon);
     final formKey = GlobalKey<FormState>();
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah Nama Folder'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Nama Folder',
-              border: OutlineInputBorder(),
+      builder: (context) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.edit, color: Colors.white),
+            SizedBox(width: 8),
+            Text(
+              'Ubah Nama Folder',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
             ),
-            validator: (val) => val == null || val.trim().isEmpty
-                ? 'Nama folder wajib diisi'
-                : null,
+          ],
+        ),
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama Folder',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (val) => val == null || val.trim().isEmpty
+                      ? 'Nama folder wajib diisi'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: iconController,
+                  decoration: const InputDecoration(
+                    labelText: 'Ikon / Emoji',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  final iconText = iconController.text.trim();
+                  setState(() {
+                    folder.name = controller.text.trim();
+                    folder.icon = iconText.isEmpty ? '📁' : iconText;
+                  });
+                  await _saveSubFolders();
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _themeColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              setState(() {
-                folder.name = controller.text.trim();
-              });
-              await _saveSubFolders();
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -365,43 +428,68 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah Judul Quiz'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Judul Quiz',
-              border: OutlineInputBorder(),
+      builder: (context) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.edit, color: Colors.white),
+            SizedBox(width: 8),
+            Text(
+              'Ubah Judul Quiz',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
             ),
-            validator: (val) => val == null || val.trim().isEmpty
-                ? 'Judul quiz wajib diisi'
-                : null,
+          ],
+        ),
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Judul Quiz',
+                border: OutlineInputBorder(),
+              ),
+              validator: (val) => val == null || val.trim().isEmpty
+                  ? 'Judul quiz wajib diisi'
+                  : null,
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  setState(() {
+                    item.title = controller.text.trim();
+                  });
+                  await _saveQuizItems();
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _themeColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              setState(() {
-                item.title = controller.text.trim();
-              });
-              await _saveQuizItems();
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
+        ),
       ),
     );
   }
