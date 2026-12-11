@@ -193,9 +193,21 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
             : '',
       ),
     );
+    final optionExpCtrls = List.generate(
+      4,
+      (i) => TextEditingController(
+        text: existingQuestion != null &&
+                i < existingQuestion.optionExplanations.length
+            ? existingQuestion.optionExplanations[i]
+            : '',
+      ),
+    );
     final hintCtrl = TextEditingController(text: existingQuestion?.hint ?? '');
     final explanationCtrl = TextEditingController(
       text: existingQuestion?.explanation ?? '',
+    );
+    final wrongExplanationCtrl = TextEditingController(
+      text: existingQuestion?.wrongExplanation ?? '',
     );
     int correctIndex = existingQuestion?.correctIndex ?? 0;
     final formKey = GlobalKey<FormState>();
@@ -244,17 +256,32 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                             },
                           ),
                           Expanded(
-                            child: TextFormField(
-                              controller: optionCtrls[i],
-                              decoration: InputDecoration(
-                                labelText: 'Opsi ${String.fromCharCode(65 + i)}',
-                                border: const OutlineInputBorder(),
-                                isDense: true,
-                              ),
-                              validator: (val) =>
-                                  val == null || val.trim().isEmpty
-                                      ? 'Wajib diisi'
-                                      : null,
+                            child: Column(
+                              children: [
+                                TextFormField(
+                                  controller: optionCtrls[i],
+                                  decoration: InputDecoration(
+                                    labelText:
+                                        'Opsi ${String.fromCharCode(65 + i)}',
+                                    border: const OutlineInputBorder(),
+                                    isDense: true,
+                                  ),
+                                  validator: (val) =>
+                                      val == null || val.trim().isEmpty
+                                          ? 'Wajib diisi'
+                                          : null,
+                                ),
+                                const SizedBox(height: 4),
+                                TextFormField(
+                                  controller: optionExpCtrls[i],
+                                  decoration: InputDecoration(
+                                    labelText:
+                                        'Penjelasan Opsi ${String.fromCharCode(65 + i)} (Opsional)',
+                                    border: const OutlineInputBorder(),
+                                    isDense: true,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -274,7 +301,16 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                     controller: explanationCtrl,
                     maxLines: 2,
                     decoration: const InputDecoration(
-                      labelText: 'Penjelasan Singkat',
+                      labelText: 'Penjelasan Singkat (Jika Benar)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: wrongExplanationCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Penjelasan Singkat (Jika Salah)',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -302,6 +338,9 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                   correctIndex: correctIndex,
                   hint: hintCtrl.text.trim(),
                   explanation: explanationCtrl.text.trim(),
+                  wrongExplanation: wrongExplanationCtrl.text.trim(),
+                  optionExplanations:
+                      optionExpCtrls.map((c) => c.text.trim()).toList(),
                 );
                 setState(() {
                   if (existingQuestion == null || questionIndex == null) {

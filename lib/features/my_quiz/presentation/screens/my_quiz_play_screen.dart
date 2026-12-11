@@ -396,7 +396,10 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                           Text(
                             'Poin: ${part.lastScore ?? 0} / ${part.questions.length}',
                             style: TextStyle(
-                              color: _themeColor,
+                              color: (part.lastScore ?? 0) ==
+                                      part.questions.length
+                                  ? Colors.green.shade700
+                                  : _themeColor,
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
                             ),
@@ -593,7 +596,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Penjelasan: ${question.explanation}',
+                  'Penjelasan: ${isCorrect ? question.explanation : (_selectedOptionIndex! < question.optionExplanations.length && question.optionExplanations[_selectedOptionIndex!].isNotEmpty ? question.optionExplanations[_selectedOptionIndex!] : (question.wrongExplanation.isNotEmpty ? question.wrongExplanation : question.explanation))}',
                   style: const TextStyle(fontSize: 13),
                 ),
               ],

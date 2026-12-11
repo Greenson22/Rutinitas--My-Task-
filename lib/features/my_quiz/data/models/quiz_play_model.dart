@@ -9,6 +9,8 @@ class QuizQuestion {
   final int correctIndex;
   final String hint;
   final String explanation;
+  final String wrongExplanation;
+  final List<String> optionExplanations;
 
   QuizQuestion({
     required this.id,
@@ -17,6 +19,8 @@ class QuizQuestion {
     required this.correctIndex,
     required this.hint,
     required this.explanation,
+    this.wrongExplanation = '',
+    this.optionExplanations = const [],
   });
 
   factory QuizQuestion.fromJson(Map<String, dynamic> json) {
@@ -27,6 +31,8 @@ class QuizQuestion {
       correctIndex: json['correctIndex'] ?? 0,
       hint: json['hint'] ?? '',
       explanation: json['explanation'] ?? '',
+      wrongExplanation: json['wrongExplanation'] ?? '',
+      optionExplanations: List<String>.from(json['optionExplanations'] ?? []),
     );
   }
 
@@ -38,6 +44,8 @@ class QuizQuestion {
       'correctIndex': correctIndex,
       'hint': hint,
       'explanation': explanation,
+      'wrongExplanation': wrongExplanation,
+      'optionExplanations': optionExplanations,
     };
   }
 }
