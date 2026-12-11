@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/universal_empty_state.dart';
 import '../../data/models/quiz_folder_model.dart';
 import '../../data/models/quiz_play_model.dart';
@@ -27,6 +28,8 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
   final Map<String, QuizData> _quizDataMap = {};
   final List<QuizSubFolder> _folderStack = [];
   bool _isLoading = true;
+  bool _isSelectMode = false;
+  final Set<String> _selectedQuizIds = {};
 
   String? get _currentFolderId =>
       _folderStack.isEmpty ? null : _folderStack.last.id;
@@ -509,6 +512,120 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     await _saveQuizItems();
   }
 
+  void _exitSelectMode() {
+    setState(() {
+      _isSelectMode = false;
+      _selectedQuizIds.clear();
+    });
+  }
+
+  Future<void> _handleBulkMoveOrCopy({required bool isCopy}) async {
+    if (_selectedQuizIds.isEmpty) return;
+
+    final targets = <String?>[
+      if (isCopy || _currentFolderId != null) null,
+      ..._allSubFolders
+          .where((f) => isCopy || f.id != _currentFolderId)
+          .map((f) => f.id),
+    ];
+
+    if (targets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Belum ada folder tujuan lain yang tersedia.'),
+        ),
+      );
+      return;
+    }
+
+    String targetName(String? folderId) {
+      if (folderId == null) return '${widget.group.name} (Utama)';
+      final found = _allSubFolders.where((f) => f.id == folderId);
+      return found.isEmpty ? 'Folder' : '${found.first.icon} ${found.first.name}';
+    }
+
+    await MoveTargetPickerDialog.showSingleLevel<String?>(
+      context: context,
+      title: isCopy ? 'Salin Masal Quiz' : 'Pindahkan Masal Quiz',
+      subtitleLabel:
+          '${isCopy ? "Salin" : "Pindahkan"} ${_selectedQuizIds.length} quiz ke:',
+      themeColor: _themeColor,
+      items: targets,
+      itemTitle: targetName,
+      itemSubtitle: (_) => 'Folder di ${widget.group.name}',
+      itemIcon: Icons.folder_outlined,
+      onSelect: (targetFolderId) async {
+        final selectedItems = _allQuizItems
+            .where((q) => _selectedQuizIds.contains(q.id))
+            .toList();
+
+        if (isCopy) {
+          final baseTs = DateTime.now().millisecondsSinceEpoch;
+          for (int i = 0; i < selectedItems.length; i++) {
+            final src = selectedItems[i];
+            final newId = '${baseTs}_$i';
+            final copiedItem = QuizItem(
+              id: newId,
+              groupId: widget.group.id,
+              folderId: targetFolderId,
+              title: '${src.title} (Salinan)',
+              createdAt: DateTime.now().toIso8601String(),
+            );
+            _allQuizItems.add(copiedItem);
+            final srcData = _quizDataMap[src.id];
+            if (srcData != null) {
+              await _quizFileService.saveQuiz(
+                QuizData(
+                  id: newId,
+                  title: copiedItem.title,
+                  createdAt: copiedItem.createdAt,
+                  shuffleQuestions: srcData.shuffleQuestions,
+                  shuffleOptions: srcData.shuffleOptions,
+                  parts: srcData.parts,
+                ),
+              );
+            }
+          }
+        } else {
+          for (final item in selectedItems) {
+            item.folderId = targetFolderId;
+          }
+        }
+
+        await _saveQuizItems();
+        _exitSelectMode();
+        await _loadData();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${selectedItems.length} quiz berhasil ${isCopy ? "disalin" : "dipindahkan"}.',
+            ),
+            backgroundColor: _themeColor,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _handleBulkDelete() async {
+    if (_selectedQuizIds.isEmpty) return;
+    final count = _selectedQuizIds.length;
+    final confirmed = await ConfirmDialog.show(
+      context: context,
+      title: 'Hapus Masal Quiz',
+      message: 'Yakin ingin menghapus $count quiz yang dipilih?',
+      confirmText: 'Hapus',
+    );
+    if (!confirmed) return;
+
+    setState(() {
+      _allQuizItems.removeWhere((q) => _selectedQuizIds.contains(q.id));
+    });
+    await _saveQuizItems();
+    _exitSelectMode();
+  }
+
   Widget _buildColoredDateTime(String iso) {
     final dt = DateTime.tryParse(iso)?.toLocal();
     if (dt == null) {
@@ -615,34 +732,84 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     final isEmpty = subFolders.isEmpty && quizItems.isEmpty;
 
     return PopScope(
-      canPop: _folderStack.isEmpty,
+      canPop: !_isSelectMode && _folderStack.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _folderStack.isNotEmpty) {
-          setState(() => _folderStack.removeLast());
+        if (!didPop) {
+          if (_isSelectMode) {
+            _exitSelectMode();
+          } else if (_folderStack.isNotEmpty) {
+            setState(() => _folderStack.removeLast());
+          }
         }
       },
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            _folderStack.isEmpty
-                ? widget.group.name
-                : _folderStack.last.name,
+            _isSelectMode
+                ? '${_selectedQuizIds.length} dipilih'
+                : _folderStack.isEmpty
+                    ? widget.group.name
+                    : _folderStack.last.name,
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           backgroundColor: _themeColor,
           foregroundColor: Colors.white,
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.create_new_folder_outlined),
-              tooltip: 'Buat Folder Baru',
-              onPressed: _showAddSubFolderDialog,
-            ),
-            IconButton(
-              icon: const Icon(Icons.add_box_outlined),
-              tooltip: 'Buat Quiz Baru',
-              onPressed: _showAddQuizDialog,
-            ),
-          ],
+          leading: _isSelectMode
+              ? IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: _exitSelectMode,
+                )
+              : null,
+          actions: _isSelectMode
+              ? [
+                  AppPopupMenuButton<String>(
+                    icon: Icons.more_vert,
+                    iconColor: Colors.white,
+                    tooltip: 'Opsi Masal',
+                    items: const [
+                      AppPopupMenuItemData<String>(
+                        value: 'copy_bulk',
+                        label: 'Salin Masal',
+                        icon: Icons.copy_all,
+                        color: Colors.teal,
+                      ),
+                      AppPopupMenuItemData<String>(
+                        value: 'move_bulk',
+                        label: 'Pindahkan Masal',
+                        icon: Icons.drive_file_move_outlined,
+                        color: Colors.indigo,
+                      ),
+                      AppPopupMenuItemData<String>(
+                        value: 'delete_bulk',
+                        label: 'Hapus Masal',
+                        icon: Icons.delete_outline,
+                        isDestructive: true,
+                        showDividerBefore: true,
+                      ),
+                    ],
+                    onSelected: (val) {
+                      if (val == 'copy_bulk') {
+                        _handleBulkMoveOrCopy(isCopy: true);
+                      } else if (val == 'move_bulk') {
+                        _handleBulkMoveOrCopy(isCopy: false);
+                      } else if (val == 'delete_bulk') {
+                        _handleBulkDelete();
+                      }
+                    },
+                  ),
+                ]
+              : [
+                  IconButton(
+                    icon: const Icon(Icons.create_new_folder_outlined),
+                    tooltip: 'Buat Folder Baru',
+                    onPressed: _showAddSubFolderDialog,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add_box_outlined),
+                    tooltip: 'Buat Quiz Baru',
+                    onPressed: _showAddQuizDialog,
+                  ),
+                ],
         ),
         body: Column(
           children: [
@@ -723,17 +890,39 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                               final isAllCorrect =
                                   totalPoints > 0 && earnedPoints == totalPoints;
 
+                              final isSelected = _selectedQuizIds.contains(quiz.id);
+
                               return Card(
                                 margin: const EdgeInsets.only(bottom: 8),
+                                color: isSelected
+                                    ? _themeColor.withValues(alpha: 0.1)
+                                    : null,
                                 child: ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor:
-                                        _themeColor.withValues(alpha: 0.12),
-                                    child: Icon(
-                                      Icons.quiz_outlined,
-                                      color: _themeColor,
-                                    ),
-                                  ),
+                                  leading: _isSelectMode
+                                      ? Checkbox(
+                                          value: isSelected,
+                                          activeColor: _themeColor,
+                                          onChanged: (_) {
+                                            setState(() {
+                                              if (isSelected) {
+                                                _selectedQuizIds.remove(quiz.id);
+                                                if (_selectedQuizIds.isEmpty) {
+                                                  _isSelectMode = false;
+                                                }
+                                              } else {
+                                                _selectedQuizIds.add(quiz.id);
+                                              }
+                                            });
+                                          },
+                                        )
+                                      : CircleAvatar(
+                                          backgroundColor: _themeColor
+                                              .withValues(alpha: 0.12),
+                                          child: Icon(
+                                            Icons.quiz_outlined,
+                                            color: _themeColor,
+                                          ),
+                                        ),
                                   title: Text(
                                     quiz.title,
                                     style: const TextStyle(
@@ -760,6 +949,19 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                     ],
                                   ),
                                   onTap: () {
+                                    if (_isSelectMode) {
+                                      setState(() {
+                                        if (isSelected) {
+                                          _selectedQuizIds.remove(quiz.id);
+                                          if (_selectedQuizIds.isEmpty) {
+                                            _isSelectMode = false;
+                                          }
+                                        } else {
+                                          _selectedQuizIds.add(quiz.id);
+                                        }
+                                      });
+                                      return;
+                                    }
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
@@ -768,7 +970,15 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                       ),
                                     ).then((_) => _loadData());
                                   },
-                                  trailing: AppPopupMenuButton<String>(
+                                  onLongPress: () {
+                                    setState(() {
+                                      _isSelectMode = true;
+                                      _selectedQuizIds.add(quiz.id);
+                                    });
+                                  },
+                                  trailing: _isSelectMode
+                                      ? null
+                                      : AppPopupMenuButton<String>(
                                     items: const [
                                       AppPopupMenuItemData<String>(
                                         value: 'edit_quiz',
