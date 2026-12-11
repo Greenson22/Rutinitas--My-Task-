@@ -235,6 +235,95 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
     }
   }
 
+  Future<void> _addBulkPartsViaJson() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final template = [
+      {
+        'id': 'part_${now}_1',
+        'title': 'Bagian Baru 1: Dasar',
+        'shuffleQuestions': false,
+        'questions': [
+          {
+            'id': 'q_${now}_1',
+            'question': 'Contoh Soal 1: Apa ibu kota Indonesia?',
+            'options': ['Bandung', 'Jakarta', 'Surabaya', 'Medan'],
+            'correctIndex': 1,
+            'hint': 'Kota metropolitan terbesar di Pulau Jawa.',
+            'explanation':
+                'Jakarta adalah ibu kota negara Republik Indonesia saat ini.',
+            'wrongExplanation':
+                'Jawaban yang benar adalah Jakarta (indeks 1 pada array options).',
+            'optionExplanations': [
+              'Bandung adalah ibu kota Provinsi Jawa Barat.',
+              '',
+              'Surabaya adalah ibu kota Provinsi Jawa Timur.',
+              'Medan adalah ibu kota Provinsi Sumatera Utara.',
+            ],
+          },
+        ],
+      },
+      {
+        'id': 'part_${now}_2',
+        'title': 'Bagian Baru 2: Lanjutan',
+        'shuffleQuestions': false,
+        'questions': [
+          {
+            'id': 'q_${now}_2',
+            'question': 'Contoh Soal 2: Berapa hasil dari 5 × 6?',
+            'options': ['25', '30', '35', '40'],
+            'correctIndex': 1,
+            'hint': 'Penjumlahan berulang angka 6 sebanyak 5 kali.',
+            'explanation': '5 × 6 = 30.',
+            'wrongExplanation': 'Hasil perkalian 5 × 6 yang tepat adalah 30.',
+            'optionExplanations': [
+              '25 adalah hasil dari 5 × 5.',
+              '',
+              '35 adalah hasil dari 5 × 7.',
+              '40 adalah hasil dari 5 × 8.',
+            ],
+          },
+        ],
+      },
+    ];
+    final initialJson = const JsonEncoder.withIndent('  ').convert(template);
+    final result = await RawJsonEditorDialog.show(
+      context,
+      initialJson: initialJson,
+      title: 'Import Masal Bagian & Soal via JSON',
+      themeColor: _themeColor,
+    );
+    if (result == null) return;
+
+    try {
+      final decoded = jsonDecode(result) as List<dynamic>;
+      final newParts = decoded
+          .map((e) => QuizPart.fromJson(e as Map<String, dynamic>))
+          .toList();
+      setState(() {
+        _quizData!.parts.addAll(newParts);
+      });
+      _highlightTemporarily(newParts.map((p) => p.id));
+      await _saveQuiz();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${newParts.length} bagian kuis berhasil ditambahkan dari JSON.',
+          ),
+          backgroundColor: _themeColor,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Format JSON bagian tidak valid (harus array): $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   void _showPartDialog({QuizPart? existingPart}) {
     final controller = TextEditingController(text: existingPart?.title ?? '');
     final formKey = GlobalKey<FormState>();
@@ -676,10 +765,31 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                 tooltip: 'Edit Raw JSON',
                 onPressed: _openRawJsonEditor,
               ),
-              IconButton(
-                icon: const Icon(Icons.add_box_outlined),
+              AppPopupMenuButton<String>(
+                icon: Icons.add_box_outlined,
+                iconColor: Colors.white,
                 tooltip: 'Tambah Bagian',
-                onPressed: () => _showPartDialog(),
+                items: const [
+                  AppPopupMenuItemData<String>(
+                    value: 'manual',
+                    label: 'Tambah Bagian',
+                    icon: Icons.add_box_outlined,
+                    color: Colors.indigo,
+                  ),
+                  AppPopupMenuItemData<String>(
+                    value: 'json_bulk',
+                    label: 'Import Masal dari JSON',
+                    icon: Icons.library_add_outlined,
+                    color: Colors.deepPurple,
+                  ),
+                ],
+                onSelected: (value) {
+                  if (value == 'manual') {
+                    _showPartDialog();
+                  } else if (value == 'json_bulk') {
+                    _addBulkPartsViaJson();
+                  }
+                },
               ),
             ] else
               AppPopupMenuButton<String>(
@@ -758,13 +868,27 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
         const SizedBox(height: 8),
         if (parts.isEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 40),
-            child: Center(
-              child: ElevatedButton.icon(
-                onPressed: () => _showPartDialog(),
-                icon: const Icon(Icons.add),
-                label: const Text('Tambah Bagian Kuis'),
-              ),
+            padding: const EdgeInsets.only(top: 64, left: 24, right: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.library_books_outlined,
+                  size: 56,
+                  color: _themeColor.withValues(alpha: 0.45),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Belum ada bagian kuis',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Tekan ikon tambah (+) di pojok kanan atas untuk membuat bagian kuis atau import masal dari JSON.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                ),
+              ],
             ),
           )
         else
@@ -858,10 +982,29 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
   Widget _buildQuestionsList(QuizPart part) {
     if (part.questions.isEmpty) {
       return Center(
-        child: ElevatedButton.icon(
-          onPressed: () => _showQuestionDialog(part),
-          icon: const Icon(Icons.add),
-          label: const Text('Tambah Soal'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.quiz_outlined,
+                size: 56,
+                color: _themeColor.withValues(alpha: 0.45),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Belum ada soal di bagian ini',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Tekan ikon tambah (+) di pojok kanan atas untuk menambah soal secara manual atau import dari JSON.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+              ),
+            ],
+          ),
         ),
       );
     }
