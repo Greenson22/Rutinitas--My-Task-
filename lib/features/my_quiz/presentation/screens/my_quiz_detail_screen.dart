@@ -31,6 +31,7 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
   bool _isSelectMode = false;
   bool _showSearchAddBar = false;
   String _searchQuery = '';
+  late String _sortType;
   final Set<String> _selectedQuizIds = {};
 
   String? get _currentFolderId =>
@@ -49,19 +50,46 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
 
   List<QuizItem> get _currentQuizItems {
     final query = _searchQuery.trim().toLowerCase();
-    return _allQuizItems.where((q) {
+    final items = _allQuizItems.where((q) {
       if (q.folderId != _currentFolderId) return false;
       if (query.isNotEmpty && !q.title.toLowerCase().contains(query)) {
         return false;
       }
       return true;
     }).toList();
+
+    if (_sortType == 'az') {
+      items.sort(
+        (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+      );
+    } else if (_sortType == 'za') {
+      items.sort(
+        (a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()),
+      );
+    }
+    return items;
   }
 
   @override
   void initState() {
     super.initState();
+    _sortType = widget.group.sortType;
     _loadData();
+  }
+
+  Future<void> _updateSortType(String newSortType) async {
+    setState(() {
+      _sortType = newSortType;
+      widget.group.sortType = newSortType;
+    });
+    final allGroups = await _storage.loadFolders();
+    for (final g in allGroups) {
+      if (g.id == widget.group.id) {
+        g.sortType = newSortType;
+        break;
+      }
+    }
+    await _storage.saveFolders(allGroups);
   }
 
   Future<void> _loadData() async {
@@ -906,13 +934,39 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                   ),
                 ]
               : [
+                  AppPopupMenuButton<String>(
+                    icon: Icons.sort,
+                    iconColor: Colors.white,
+                    tooltip: 'Urutkan File',
+                    items: const [
+                      AppPopupMenuItemData<String>(
+                        value: 'manual',
+                        label: 'Urutan Manual (Waktu)',
+                        icon: Icons.access_time,
+                        color: Colors.indigo,
+                      ),
+                      AppPopupMenuItemData<String>(
+                        value: 'az',
+                        label: 'Abjad: A -> Z',
+                        icon: Icons.sort_by_alpha,
+                        color: Colors.teal,
+                      ),
+                      AppPopupMenuItemData<String>(
+                        value: 'za',
+                        label: 'Abjad: Z -> A',
+                        icon: Icons.sort_by_alpha,
+                        color: Colors.orange,
+                      ),
+                    ],
+                    onSelected: _updateSortType,
+                  ),
                   IconButton(
                     icon: Icon(
                       _showSearchAddBar
                           ? Icons.keyboard_arrow_up
                           : Icons.keyboard_arrow_down,
                     ),
-                    tooltip: 'Cari & Tambah Quiz',
+                    tooltip: 'Cari & Tambah',
                     onPressed: () {
                       setState(() {
                         _showSearchAddBar = !_showSearchAddBar;
@@ -921,16 +975,6 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                         }
                       });
                     },
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.create_new_folder_outlined),
-                    tooltip: 'Buat Folder Baru',
-                    onPressed: _showAddSubFolderDialog,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add_box_outlined),
-                    tooltip: 'Buat Quiz Baru',
-                    onPressed: _showAddQuizDialog,
                   ),
                 ],
         ),

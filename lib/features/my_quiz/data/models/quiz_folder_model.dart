@@ -8,6 +8,7 @@ class QuizFolder {
   String sectionCategory;
   bool isHidden;
   int orderIndex;
+  String sortType;
 
   QuizFolder({
     required this.id,
@@ -16,6 +17,7 @@ class QuizFolder {
     this.sectionCategory = 'Umum',
     this.isHidden = false,
     this.orderIndex = 0,
+    this.sortType = 'manual',
   });
 
   factory QuizFolder.fromJson(Map<String, dynamic> json) {
@@ -26,6 +28,7 @@ class QuizFolder {
       sectionCategory: json['sectionCategory'] ?? 'Umum',
       isHidden: json['isHidden'] ?? false,
       orderIndex: json['orderIndex'] ?? 0,
+      sortType: json['sortType'] ?? 'manual',
     );
   }
 
@@ -37,6 +40,7 @@ class QuizFolder {
       'sectionCategory': sectionCategory,
       'isHidden': isHidden,
       'orderIndex': orderIndex,
+      'sortType': sortType,
     };
   }
 }
