@@ -13,6 +13,8 @@ import '../../task_master_new/data/repositories/task_repository_factory.dart';
 import '../../task_master_new/domain/repositories/task_repository.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:archive/archive_io.dart';
+import 'package:path_provider/path_provider.dart';
+import '../../my_quiz/data/services/my_quiz_backup_service.dart';
 
 class DataCenterScreen extends StatefulWidget {
   const DataCenterScreen({super.key});
@@ -340,6 +342,39 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
               targetFile.parent.createSync(recursive: true);
             }
             await targetFile.writeAsBytes(file.content);
+          } else if (file.name == 'my_quiz/folders.json') {
+            final content = utf8.decode(file.content as List<int>);
+            final decoded = jsonDecode(content) as Map<String, dynamic>;
+            await MyQuizBackupService().importAll({
+              'folders': decoded['folders'],
+              'hiddenSections': decoded['hiddenSections'],
+            });
+          } else if (file.name.startsWith('my_quiz/my_quiz_groups/')) {
+            final namaFile = file.name.split('/').last;
+            if (namaFile.isNotEmpty) {
+              final appDir = await getApplicationDocumentsDirectory();
+              final targetFile = File(
+                '${appDir.path}/my_quiz_groups/$namaFile',
+              );
+              if (!targetFile.parent.existsSync()) {
+                targetFile.parent.createSync(recursive: true);
+              }
+              await targetFile.writeAsBytes(file.content);
+            }
+          } else if (file.name.startsWith('my_quiz/my_quiz/')) {
+            final namaFile = file.name.split('/').last;
+            if (namaFile.isNotEmpty) {
+              final appDir = await getApplicationDocumentsDirectory();
+              final targetFile = File('${appDir.path}/my_quiz/$namaFile');
+              if (!targetFile.parent.existsSync()) {
+                targetFile.parent.createSync(recursive: true);
+              }
+              await targetFile.writeAsBytes(file.content);
+            }
+          } else if (file.name == 'my_quiz/my_quiz_data.json') {
+            final content = utf8.decode(file.content as List<int>);
+            final decoded = jsonDecode(content) as Map<String, dynamic>;
+            await MyQuizBackupService().importAll(decoded);
           }
         }
       }

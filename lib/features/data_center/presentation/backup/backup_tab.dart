@@ -278,7 +278,7 @@ class BackupTabState extends State<BackupTab> {
         }));
         backupArchive.addFile(
           ArchiveFile(
-            'my_quiz/groups/$groupId.json',
+            'my_quiz/my_quiz_groups/$groupId.json',
             groupBytes.length,
             groupBytes,
           ),
@@ -291,7 +291,7 @@ class BackupTabState extends State<BackupTab> {
         final quizBytes = utf8.encode(jsonEncode(entry.value));
         backupArchive.addFile(
           ArchiveFile(
-            'my_quiz/quizzes/${entry.key}.json',
+            'my_quiz/my_quiz/${entry.key}.json',
             quizBytes.length,
             quizBytes,
           ),
