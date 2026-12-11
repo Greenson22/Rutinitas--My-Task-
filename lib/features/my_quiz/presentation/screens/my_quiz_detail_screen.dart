@@ -959,21 +959,37 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _themeColor,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: _themeColor,
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      onPressed: _showAddQuizDialog,
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Quiz Baru'),
+                      child: AppPopupMenuButton<String>(
+                        icon: Icons.add_box_outlined,
+                        iconColor: Colors.white,
+                        tooltip: 'Tambah',
+                        items: const [
+                          AppPopupMenuItemData<String>(
+                            value: 'quiz',
+                            label: 'Buat Quiz Baru',
+                            icon: Icons.quiz_outlined,
+                            color: Colors.indigo,
+                          ),
+                          AppPopupMenuItemData<String>(
+                            value: 'folder',
+                            label: 'Buat Folder Baru',
+                            icon: Icons.create_new_folder_outlined,
+                            color: Colors.teal,
+                          ),
+                        ],
+                        onSelected: (val) {
+                          if (val == 'quiz') {
+                            _showAddQuizDialog();
+                          } else if (val == 'folder') {
+                            _showAddSubFolderDialog();
+                          }
+                        },
+                      ),
                     ),
                   ],
                 ),
