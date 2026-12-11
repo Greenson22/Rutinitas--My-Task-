@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import '../../data/models/quiz_folder_model.dart';
 import '../../data/models/quiz_play_model.dart';
 
@@ -104,12 +105,112 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     } else {
       part.isCompleted = true;
       part.completedAt = DateTime.now().toIso8601String();
+      part.lastScore = _partScore;
       await _fileService.saveQuiz(_quizData!);
       if (!mounted) return;
       setState(() {
         _partFinished = true;
       });
     }
+  }
+
+  Widget _buildColoredDateTime({
+    required String prefix,
+    required String iso,
+    Color prefixColor = Colors.green,
+    Color separatorColor = Colors.grey,
+  }) {
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) {
+      return Text(
+        '$prefix$iso',
+        style: TextStyle(fontSize: 12, color: prefixColor),
+      );
+    }
+    String two(int n) => n.toString().padLeft(2, '0');
+    return Text.rich(
+      TextSpan(
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        children: [
+          TextSpan(
+            text: prefix,
+            style: TextStyle(color: prefixColor),
+          ),
+          TextSpan(
+            text: two(dt.day),
+            style: const TextStyle(color: Colors.lightBlueAccent),
+          ),
+          TextSpan(
+            text: '/',
+            style: TextStyle(color: separatorColor),
+          ),
+          TextSpan(
+            text: two(dt.month),
+            style: const TextStyle(color: Colors.purpleAccent),
+          ),
+          TextSpan(
+            text: '/',
+            style: TextStyle(color: separatorColor),
+          ),
+          TextSpan(
+            text: '${dt.year}',
+            style: const TextStyle(color: Colors.tealAccent),
+          ),
+          const TextSpan(text: ' '),
+          TextSpan(
+            text: '${two(dt.hour)}:${two(dt.minute)}',
+            style: const TextStyle(color: Colors.amberAccent),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildColoredCompletedDateTime(String iso) {
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) {
+      return Text(
+        'Selesai: $iso',
+        style: const TextStyle(fontSize: 12, color: Colors.green),
+      );
+    }
+    String two(int n) => n.toString().padLeft(2, '0');
+    return Text.rich(
+      TextSpan(
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        children: [
+          const TextSpan(
+            text: 'Selesai: ',
+            style: TextStyle(color: Colors.green),
+          ),
+          TextSpan(
+            text: two(dt.day),
+            style: const TextStyle(color: Colors.blue),
+          ),
+          const TextSpan(
+            text: '/',
+            style: TextStyle(color: Colors.grey),
+          ),
+          TextSpan(
+            text: two(dt.month),
+            style: const TextStyle(color: Colors.purple),
+          ),
+          const TextSpan(
+            text: '/',
+            style: TextStyle(color: Colors.grey),
+          ),
+          TextSpan(
+            text: '${dt.year}',
+            style: const TextStyle(color: Colors.teal),
+          ),
+          const TextSpan(text: ' '),
+          TextSpan(
+            text: '${two(dt.hour)}:${two(dt.minute)}',
+            style: const TextStyle(color: Colors.deepOrange),
+          ),
+        ],
+      ),
+    );
   }
 
   void _backToParts() {
@@ -119,32 +220,58 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     });
   }
 
+  Future<void> _confirmExitPart() async {
+    if (_partFinished) {
+      _backToParts();
+      return;
+    }
+    final confirmed = await ConfirmDialog.show(
+      context: context,
+      title: 'Keluar dari Bagian Kuis?',
+      message:
+          'Yakin ingin kembali ke daftar bagian kuis? Progres jawaban pada bagian ini tidak akan disimpan.',
+      confirmText: 'Keluar',
+    );
+    if (confirmed && mounted) {
+      _backToParts();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _activePartIndex == null
-              ? widget.quizItem.title
-              : _quizData!.parts[_activePartIndex!].title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+    final isPlayingPart = _activePartIndex != null;
+    return PopScope(
+      canPop: !isPlayingPart,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && isPlayingPart) {
+          _confirmExitPart();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _activePartIndex == null
+                ? widget.quizItem.title
+                : _quizData!.parts[_activePartIndex!].title,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          backgroundColor: _themeColor,
+          foregroundColor: Colors.white,
+          leading: _activePartIndex != null
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: _confirmExitPart,
+                )
+              : null,
         ),
-        backgroundColor: _themeColor,
-        foregroundColor: Colors.white,
-        leading: _activePartIndex != null
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: _backToParts,
-              )
-            : null,
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _activePartIndex == null
+                ? _buildOverview()
+                : _partFinished
+                    ? _buildPartSummary()
+                    : _buildQuestionView(),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _activePartIndex == null
-              ? _buildOverview()
-              : _partFinished
-                  ? _buildPartSummary()
-                  : _buildQuestionView(),
     );
   }
 
@@ -185,9 +312,11 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
-                'Dibuat: ${_formatDateTime(quiz.createdAt)}',
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              _buildColoredDateTime(
+                prefix: 'Dibuat: ',
+                iso: quiz.createdAt,
+                prefixColor: Colors.white70,
+                separatorColor: Colors.white54,
               ),
               const SizedBox(height: 12),
               LinearProgressIndicator(
@@ -262,12 +391,14 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                         ),
                         if (part.isCompleted && part.completedAt != null) ...[
                           const SizedBox(height: 4),
+                          _buildColoredCompletedDateTime(part.completedAt!),
+                          const SizedBox(height: 2),
                           Text(
-                            'Selesai: ${_formatDateTime(part.completedAt!)}',
-                            style: const TextStyle(
-                              color: Colors.green,
+                            'Poin: ${part.lastScore ?? 0} / ${part.questions.length}',
+                            style: TextStyle(
+                              color: _themeColor,
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ],

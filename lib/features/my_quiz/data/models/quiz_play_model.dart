@@ -48,6 +48,7 @@ class QuizPart {
   final List<QuizQuestion> questions;
   bool isCompleted;
   String? completedAt;
+  int? lastScore;
   bool shuffleQuestions;
 
   QuizPart({
@@ -56,6 +57,7 @@ class QuizPart {
     required this.questions,
     this.isCompleted = false,
     this.completedAt,
+    this.lastScore,
     this.shuffleQuestions = false,
   });
 
@@ -68,6 +70,7 @@ class QuizPart {
           .toList(),
       isCompleted: json['isCompleted'] ?? false,
       completedAt: json['completedAt'],
+      lastScore: json['lastScore'],
       shuffleQuestions: json['shuffleQuestions'] ?? false,
     );
   }
@@ -79,6 +82,7 @@ class QuizPart {
       'questions': questions.map((q) => q.toJson()).toList(),
       'isCompleted': isCompleted,
       'completedAt': completedAt,
+      'lastScore': lastScore,
       'shuffleQuestions': shuffleQuestions,
     };
   }
