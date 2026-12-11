@@ -1,0 +1,561 @@
+import 'package:flutter/material.dart';
+import '../../data/models/quiz_folder_model.dart';
+import '../../data/models/quiz_play_model.dart';
+
+class MyQuizPlayScreen extends StatefulWidget {
+  final QuizItem quizItem;
+
+  const MyQuizPlayScreen({super.key, required this.quizItem});
+
+  @override
+  State<MyQuizPlayScreen> createState() => _MyQuizPlayScreenState();
+}
+
+class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
+  final QuizJsonFileService _fileService = QuizJsonFileService();
+  final Color _themeColor = Colors.indigo;
+
+  QuizData? _quizData;
+  bool _isLoading = true;
+
+  // State saat bermain satu bagian
+  int? _activePartIndex;
+  int _currentQuestionIndex = 0;
+  int? _selectedOptionIndex;
+  bool _showHint = false;
+  int _partScore = 0;
+  bool _partFinished = false;
+
+  static const List<String> _correctAppreciations = [
+    'Luar biasa! Jawabanmu tepat! 🎉',
+    'Keren banget! Kamu hebat! 🌟',
+    'Mantap! Teruskan semangatmu! 🔥',
+  ];
+
+  static const List<String> _wrongAppreciations = [
+    'Hampir! Tetap semangat, terus belajar! 💪',
+    'Tidak apa-apa, kesalahan adalah bagian dari belajar! 🌱',
+    'Bagus sudah mencoba! Yuk simak penjelasannya! 💡',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQuiz();
+  }
+
+  Future<void> _loadQuiz() async {
+    final data = await _fileService.loadOrCreateDummyQuiz(
+      quizId: widget.quizItem.id,
+      title: widget.quizItem.title,
+      createdAt: widget.quizItem.createdAt,
+    );
+    if (!mounted) return;
+    setState(() {
+      _quizData = data;
+      _isLoading = false;
+    });
+  }
+
+  String _formatDateTime(String iso) {
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return iso;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(dt.day)}/${two(dt.month)}/${dt.year} ${two(dt.hour)}:${two(dt.minute)}';
+  }
+
+  void _startPart(int partIndex) {
+    setState(() {
+      _activePartIndex = partIndex;
+      _currentQuestionIndex = 0;
+      _selectedOptionIndex = null;
+      _showHint = false;
+      _partScore = 0;
+      _partFinished = false;
+    });
+  }
+
+  void _selectOption(int optionIndex) {
+    if (_selectedOptionIndex != null) return;
+    final part = _quizData!.parts[_activePartIndex!];
+    final question = part.questions[_currentQuestionIndex];
+    final isCorrect = optionIndex == question.correctIndex;
+
+    setState(() {
+      _selectedOptionIndex = optionIndex;
+      if (isCorrect) _partScore++;
+    });
+  }
+
+  Future<void> _nextQuestion() async {
+    final part = _quizData!.parts[_activePartIndex!];
+    if (_currentQuestionIndex < part.questions.length - 1) {
+      setState(() {
+        _currentQuestionIndex++;
+        _selectedOptionIndex = null;
+        _showHint = false;
+      });
+    } else {
+      part.isCompleted = true;
+      part.completedAt = DateTime.now().toIso8601String();
+      await _fileService.saveQuiz(_quizData!);
+      if (!mounted) return;
+      setState(() {
+        _partFinished = true;
+      });
+    }
+  }
+
+  void _backToParts() {
+    setState(() {
+      _activePartIndex = null;
+      _partFinished = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          _activePartIndex == null
+              ? widget.quizItem.title
+              : _quizData!.parts[_activePartIndex!].title,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: _themeColor,
+        foregroundColor: Colors.white,
+        leading: _activePartIndex != null
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: _backToParts,
+              )
+            : null,
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _activePartIndex == null
+              ? _buildOverview()
+              : _partFinished
+                  ? _buildPartSummary()
+                  : _buildQuestionView(),
+    );
+  }
+
+  Widget _buildOverview() {
+    final quiz = _quizData!;
+    final completedCount = quiz.parts.where((p) => p.isCompleted).length;
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [_themeColor, Colors.indigo.shade400],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.quiz_rounded, color: Colors.white, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      quiz.title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Dibuat: ${_formatDateTime(quiz.createdAt)}',
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              LinearProgressIndicator(
+                value: quiz.parts.isEmpty ? 0 : completedCount / quiz.parts.length,
+                backgroundColor: Colors.white24,
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.amberAccent),
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '$completedCount dari ${quiz.parts.length} Bagian Selesai',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const Text(
+          'Pilih Bagian Kuis',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 10),
+        ...List.generate(quiz.parts.length, (index) {
+          final part = quiz.parts[index];
+          return Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            elevation: 2,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: part.isCompleted
+                        ? Colors.green.withValues(alpha: 0.15)
+                        : _themeColor.withValues(alpha: 0.12),
+                    child: Icon(
+                      part.isCompleted
+                          ? Icons.check_circle_rounded
+                          : Icons.play_arrow_rounded,
+                      color: part.isCompleted ? Colors.green : _themeColor,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          part.title,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${part.questions.length} Soal',
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: 12,
+                          ),
+                        ),
+                        if (part.isCompleted && part.completedAt != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Selesai: ${_formatDateTime(part.completedAt!)}',
+                            style: const TextStyle(
+                              color: Colors.green,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor:
+                          part.isCompleted ? Colors.teal : _themeColor,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () => _startPart(index),
+                    child: Text(part.isCompleted ? 'Ulangi' : 'Mulai'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildQuestionView() {
+    final part = _quizData!.parts[_activePartIndex!];
+    final question = part.questions[_currentQuestionIndex];
+    final hasAnswered = _selectedOptionIndex != null;
+    final isCorrect =
+        hasAnswered && _selectedOptionIndex == question.correctIndex;
+    final appreciation = isCorrect
+        ? _correctAppreciations[_currentQuestionIndex % _correctAppreciations.length]
+        : _wrongAppreciations[_currentQuestionIndex % _wrongAppreciations.length];
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Soal ${_currentQuestionIndex + 1} dari ${part.questions.length}',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+            Chip(
+              avatar: const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+              label: Text('Skor: $_partScore'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        LinearProgressIndicator(
+          value: (_currentQuestionIndex + 1) / part.questions.length,
+          minHeight: 8,
+          borderRadius: BorderRadius.circular(8),
+          color: _themeColor,
+          backgroundColor: Colors.grey.shade200,
+        ),
+        const SizedBox(height: 16),
+        Card(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          elevation: 2,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  question.question,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => setState(() => _showHint = !_showHint),
+                    icon: const Icon(Icons.lightbulb_outline, color: Colors.amber),
+                    label: Text(_showHint ? 'Sembunyikan Hint' : 'Lihat Hint'),
+                  ),
+                ),
+                if (_showHint)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.amber.shade400),
+                    ),
+                    child: Text(
+                      '💡 Hint: ${question.hint}',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        ...List.generate(question.options.length, (idx) {
+          final isSelected = _selectedOptionIndex == idx;
+          final isRightOption = idx == question.correctIndex;
+          Color? bgColor;
+          Color borderColor = Colors.grey.shade300;
+          if (hasAnswered) {
+            if (isRightOption) {
+              bgColor = Colors.green.withValues(alpha: 0.15);
+              borderColor = Colors.green;
+            } else if (isSelected) {
+              bgColor = Colors.red.withValues(alpha: 0.15);
+              borderColor = Colors.red;
+            }
+          }
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: InkWell(
+              onTap: hasAnswered ? null : () => _selectOption(idx),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: bgColor ?? Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: borderColor, width: 1.5),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: _themeColor.withValues(alpha: 0.12),
+                      child: Text(
+                        String.fromCharCode(65 + idx),
+                        style: TextStyle(
+                          color: _themeColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        question.options[idx],
+                        style: const TextStyle(fontSize: 15),
+                      ),
+                    ),
+                    if (hasAnswered && isRightOption)
+                      const Icon(Icons.check_circle, color: Colors.green),
+                    if (hasAnswered && isSelected && !isRightOption)
+                      const Icon(Icons.cancel, color: Colors.red),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+        if (hasAnswered) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isCorrect
+                  ? Colors.green.withValues(alpha: 0.12)
+                  : Colors.orange.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isCorrect ? Colors.green : Colors.orange,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  appreciation,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: isCorrect
+                        ? Colors.green.shade800
+                        : Colors.orange.shade900,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Penjelasan: ${question.explanation}',
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _themeColor,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: _nextQuestion,
+              child: Text(
+                _currentQuestionIndex < part.questions.length - 1
+                    ? 'Lanjut ke Soal Berikutnya'
+                    : 'Selesaikan Bagian Ini',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildPartSummary() {
+    final part = _quizData!.parts[_activePartIndex!];
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Card(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          elevation: 4,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.emoji_events_rounded,
+                  color: Colors.amber,
+                  size: 64,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '${part.title} Selesai!',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Skor Kamu: $_partScore / ${part.questions.length}',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: _themeColor,
+                  ),
+                ),
+                if (part.completedAt != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Diselesaikan pada ${_formatDateTime(part.completedAt!)}',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _themeColor,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: _backToParts,
+                  icon: const Icon(Icons.list_alt),
+                  label: const Text('Kembali ke Daftar Bagian'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

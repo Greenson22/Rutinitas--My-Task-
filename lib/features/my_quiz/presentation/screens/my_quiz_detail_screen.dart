@@ -3,6 +3,7 @@ import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/universal_empty_state.dart';
 import '../../data/models/quiz_folder_model.dart';
+import 'my_quiz_play_screen.dart';
 
 class MyQuizDetailScreen extends StatefulWidget {
   final QuizFolder group;
@@ -576,12 +577,11 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                   ),
                                   subtitle: const Text('Quiz (Tampilan)'),
                                   onTap: () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Quiz "${quiz.title}" dibuka (halaman pengerjaan belum tersedia).',
-                                        ),
-                                        backgroundColor: _themeColor,
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            MyQuizPlayScreen(quizItem: quiz),
                                       ),
                                     );
                                   },
