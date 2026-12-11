@@ -9,6 +9,7 @@ import '../../../../core/services/storage_service.dart';
 import '../../../task_master_new/data/repositories/task_repository_factory.dart';
 import '../../../task_master_new/domain/repositories/task_repository.dart';
 import '../widgets/last_restore_banner.dart'; // Sertakan impor banner
+import '../../../my_quiz/data/services/my_quiz_backup_service.dart';
 
 class BackupTab extends StatefulWidget {
   final Map<String, String>? lastRestoreInfo; // Konstruktor tambahan
@@ -247,6 +248,13 @@ class BackupTabState extends State<BackupTab> {
           ArchiveFile('prompts/$namaFile', bytes.length, bytes),
         );
       }
+
+      // Memasukkan data MyQuiz (SharedPreferences + file JSON kuis)
+      final myQuizData = await MyQuizBackupService().exportAll();
+      final myQuizBytes = utf8.encode(jsonEncode(myQuizData));
+      backupArchive.addFile(
+        ArchiveFile('my_quiz/my_quiz_data.json', myQuizBytes.length, myQuizBytes),
+      );
 
       // Logika tambahan untuk memasukkan Folder Dokumen secara terstruktur dengan progress real-time
       if (includeDocuments == true) {
@@ -895,6 +903,49 @@ class BackupTabState extends State<BackupTab> {
     }
   }
 
+  void _exportMyQuizIndividual() async {
+    try {
+      final data = await MyQuizBackupService().exportAll();
+      final bytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(data));
+      String name = _getFormattedFileName('my_quiz_individual_backup', 'json');
+      final File tempFile = File('$_baseDir/$name');
+      await tempFile.writeAsBytes(bytes);
+      await Share.shareXFiles([XFile(tempFile.path)], text: 'Backup MyQuiz');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Backup MyQuiz berhasil diekspor!'),
+          backgroundColor: Colors.indigo,
+        ),
+      );
+    } catch (e) {
+      debugPrint("Gagal ekspor individual MyQuiz: $e");
+    }
+  }
+
+  void _importMyQuizIndividual() async {
+    try {
+      FilePickerResult? result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (result != null && result.files.single.path != null) {
+        final raw = await File(result.files.single.path!).readAsString();
+        final decoded = jsonDecode(raw) as Map<String, dynamic>;
+        await MyQuizBackupService().importAll(decoded);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Data MyQuiz berhasil diimpor!'),
+            backgroundColor: Colors.indigo,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint("Gagal import individual MyQuiz: $e");
+    }
+  }
+
   Future<bool> _showConfirmDeleteDialog({
     required String title,
     required String content,
@@ -988,6 +1039,13 @@ class BackupTabState extends State<BackupTab> {
                   Icons.description,
                   _exportDocumentsIndividual,
                   _importDocumentsIndividual,
+                ),
+                const SizedBox(width: 16),
+                _buildCompactButton(
+                  'MyQuiz',
+                  Icons.quiz_outlined,
+                  _exportMyQuizIndividual,
+                  _importMyQuizIndividual,
                 ),
               ],
             ),
