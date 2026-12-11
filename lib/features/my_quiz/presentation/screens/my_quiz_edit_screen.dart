@@ -134,6 +134,44 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
     );
   }
 
+  Future<void> _editPartRawJson(int partIndex) async {
+    final part = _quizData!.parts[partIndex];
+    final initialJson = const JsonEncoder.withIndent('  ').convert(
+      part.toJson(),
+    );
+    final result = await RawJsonEditorDialog.show(
+      context,
+      initialJson: initialJson,
+      title: 'Edit Raw JSON Bagian',
+      themeColor: _themeColor,
+    );
+    if (result == null) return;
+
+    try {
+      final decoded = jsonDecode(result) as Map<String, dynamic>;
+      final updatedPart = QuizPart.fromJson(decoded);
+      setState(() {
+        _quizData!.parts[partIndex] = updatedPart;
+      });
+      await _saveQuiz();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('JSON bagian kuis berhasil diperbarui.'),
+          backgroundColor: _themeColor,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Format JSON bagian tidak valid: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   Future<void> _openRawJsonEditor() async {
     if (_quizData == null) return;
     final initialJson = const JsonEncoder.withIndent('  ').convert(
@@ -834,16 +872,11 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                 )
               : null,
           actions: [
-            if (!isInsidePart) ...[
-              IconButton(
-                icon: const Icon(Icons.code),
-                tooltip: 'Edit Raw JSON',
-                onPressed: _openRawJsonEditor,
-              ),
+            if (!isInsidePart)
               AppPopupMenuButton<String>(
                 icon: Icons.add_box_outlined,
                 iconColor: Colors.white,
-                tooltip: 'Tambah Bagian',
+                tooltip: 'Opsi Bagian',
                 items: const [
                   AppPopupMenuItemData<String>(
                     value: 'manual',
@@ -857,20 +890,29 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                     icon: Icons.library_add_outlined,
                     color: Colors.deepPurple,
                   ),
+                  AppPopupMenuItemData<String>(
+                    value: 'edit_raw_json',
+                    label: 'Edit Raw JSON Quiz',
+                    icon: Icons.code,
+                    color: Colors.teal,
+                    showDividerBefore: true,
+                  ),
                 ],
                 onSelected: (value) {
                   if (value == 'manual') {
                     _showPartDialog();
                   } else if (value == 'json_bulk') {
                     _addBulkPartsViaJson();
+                  } else if (value == 'edit_raw_json') {
+                    _openRawJsonEditor();
                   }
                 },
-              ),
-            ] else
+              )
+            else
               AppPopupMenuButton<String>(
                 icon: Icons.add_box_outlined,
                 iconColor: Colors.white,
-                tooltip: 'Tambah Soal',
+                tooltip: 'Opsi Soal',
                 items: const [
                   AppPopupMenuItemData<String>(
                     value: 'manual',
@@ -890,6 +932,13 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                     icon: Icons.library_add_outlined,
                     color: Colors.deepPurple,
                   ),
+                  AppPopupMenuItemData<String>(
+                    value: 'edit_part_json',
+                    label: 'Edit Raw JSON Bagian',
+                    icon: Icons.code,
+                    color: Colors.orange,
+                    showDividerBefore: true,
+                  ),
                 ],
                 onSelected: (value) {
                   if (value == 'manual') {
@@ -898,6 +947,8 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                     _addQuestionViaJson(activePart!);
                   } else if (value == 'json_bulk') {
                     _addBulkQuestionsViaJson(activePart!);
+                  } else if (value == 'edit_part_json') {
+                    _editPartRawJson(_selectedPartIndex!);
                   }
                 },
               ),
