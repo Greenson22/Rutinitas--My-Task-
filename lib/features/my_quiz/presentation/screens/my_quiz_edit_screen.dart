@@ -25,6 +25,19 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
   int? _selectedPartIndex;
   String? _activeActionPartId;
   String? _activeActionQuestionId;
+  final Set<String> _highlightedIds = {};
+
+  void _highlightTemporarily(Iterable<String> ids) {
+    setState(() {
+      _highlightedIds.addAll(ids);
+    });
+    Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      setState(() {
+        _highlightedIds.removeAll(ids);
+      });
+    });
+  }
 
   @override
   void initState() {
@@ -127,6 +140,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
       setState(() {
         part.questions.add(newQuestion);
       });
+      _highlightTemporarily([newQuestion.id]);
       await _saveQuiz();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -146,60 +160,163 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
     }
   }
 
+  Future<void> _addBulkQuestionsViaJson(QuizPart part) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final template = [
+      {
+        'id': 'q_${now}_1',
+        'question': 'Contoh Soal 1: Apa ibu kota Indonesia?',
+        'options': ['Bandung', 'Jakarta', 'Surabaya', 'Medan'],
+        'correctIndex': 1,
+        'hint': 'Kota metropolitan terbesar di Pulau Jawa.',
+        'explanation':
+            'Jakarta adalah ibu kota negara Republik Indonesia saat ini.',
+        'wrongExplanation':
+            'Jawaban yang benar adalah Jakarta (indeks 1 pada array options).',
+        'optionExplanations': [
+          'Bandung adalah ibu kota Provinsi Jawa Barat, bukan ibu kota negara.',
+          '',
+          'Surabaya adalah ibu kota Provinsi Jawa Timur.',
+          'Medan adalah ibu kota Provinsi Sumatera Utara.',
+        ],
+      },
+      {
+        'id': 'q_${now}_2',
+        'question': 'Contoh Soal 2: Berapa hasil dari 5 × 6?',
+        'options': ['25', '30', '35', '40'],
+        'correctIndex': 1,
+        'hint': 'Penjumlahan berulang angka 6 sebanyak 5 kali.',
+        'explanation': '5 × 6 = 30.',
+        'wrongExplanation': 'Hasil perkalian 5 × 6 yang tepat adalah 30.',
+        'optionExplanations': [
+          '25 adalah hasil dari 5 × 5.',
+          '',
+          '35 adalah hasil dari 5 × 7.',
+          '40 adalah hasil dari 5 × 8.',
+        ],
+      },
+    ];
+    final initialJson = const JsonEncoder.withIndent('  ').convert(template);
+    final result = await RawJsonEditorDialog.show(
+      context,
+      initialJson: initialJson,
+      title: 'Import Masal Soal via JSON',
+      themeColor: _themeColor,
+    );
+    if (result == null) return;
+
+    try {
+      final decoded = jsonDecode(result) as List<dynamic>;
+      final newQuestions = decoded
+          .map((e) => QuizQuestion.fromJson(e as Map<String, dynamic>))
+          .toList();
+      setState(() {
+        part.questions.addAll(newQuestions);
+      });
+      _highlightTemporarily(newQuestions.map((q) => q.id));
+      await _saveQuiz();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${newQuestions.length} soal berhasil ditambahkan dari JSON.',
+          ),
+          backgroundColor: _themeColor,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Format JSON masal tidak valid (harus array): $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   void _showPartDialog({QuizPart? existingPart}) {
     final controller = TextEditingController(text: existingPart?.title ?? '');
     final formKey = GlobalKey<FormState>();
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(existingPart == null ? 'Tambah Bagian' : 'Ubah Bagian'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Judul Bagian',
-              hintText: 'Contoh: Bagian 4: Evaluasi',
-              border: OutlineInputBorder(),
+      builder: (context) => BasePopupDialog(
+        title: Row(
+          children: [
+            Icon(
+              existingPart == null ? Icons.add_box_outlined : Icons.edit,
+              color: Colors.white,
             ),
-            validator: (val) => val == null || val.trim().isEmpty
-                ? 'Judul bagian wajib diisi'
-                : null,
+            const SizedBox(width: 8),
+            Text(
+              existingPart == null ? 'Tambah Bagian' : 'Ubah Bagian',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+          ],
+        ),
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Judul Bagian',
+                hintText: 'Contoh: Bagian 4: Evaluasi',
+                border: OutlineInputBorder(),
+              ),
+              validator: (val) => val == null || val.trim().isEmpty
+                  ? 'Judul bagian wajib diisi'
+                  : null,
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  setState(() {
+                    if (existingPart == null) {
+                      final newPart = QuizPart(
+                        id: 'part_${DateTime.now().millisecondsSinceEpoch}',
+                        title: controller.text.trim(),
+                        questions: [],
+                      );
+                      _quizData!.parts.add(newPart);
+                      _highlightTemporarily([newPart.id]);
+                    } else {
+                      existingPart.title = controller.text.trim();
+                    }
+                  });
+                  await _saveQuiz();
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _themeColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              setState(() {
-                if (existingPart == null) {
-                  _quizData!.parts.add(
-                    QuizPart(
-                      id: 'part_${DateTime.now().millisecondsSinceEpoch}',
-                      title: controller.text.trim(),
-                      questions: [],
-                    ),
-                  );
-                } else {
-                  existingPart.title = controller.text.trim();
-                }
-              });
-              await _saveQuiz();
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -468,6 +585,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                     setState(() {
                       if (existingQuestion == null || questionIndex == null) {
                         part.questions.add(newQuestion);
+                        _highlightTemporarily([newQuestion.id]);
                       } else {
                         part.questions[questionIndex] = newQuestion;
                       }
@@ -581,12 +699,20 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                     icon: Icons.data_object,
                     color: Colors.teal,
                   ),
+                  AppPopupMenuItemData<String>(
+                    value: 'json_bulk',
+                    label: 'Import Masal dari JSON',
+                    icon: Icons.library_add_outlined,
+                    color: Colors.deepPurple,
+                  ),
                 ],
                 onSelected: (value) {
                   if (value == 'manual') {
                     _showQuestionDialog(activePart!);
                   } else if (value == 'json') {
                     _addQuestionViaJson(activePart!);
+                  } else if (value == 'json_bulk') {
+                    _addBulkQuestionsViaJson(activePart!);
                   }
                 },
               ),
@@ -645,10 +771,23 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
           ...List.generate(parts.length, (partIndex) {
             final part = parts[partIndex];
             final showActions = _activeActionPartId == part.id;
-            return Card(
+            final isHighlighted = _highlightedIds.contains(part.id);
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeInOut,
               margin: const EdgeInsets.only(bottom: 10),
-              shape: RoundedRectangleBorder(
+              decoration: BoxDecoration(
+                color: isHighlighted
+                    ? Colors.green.withValues(alpha: 0.18)
+                    : Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: ListTile(
                 leading: CircleAvatar(
@@ -733,10 +872,23 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
       itemBuilder: (context, qIndex) {
         final q = part.questions[qIndex];
         final showActions = _activeActionQuestionId == q.id;
-        return Card(
+        final isHighlighted = _highlightedIds.contains(q.id);
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeInOut,
           margin: const EdgeInsets.only(bottom: 10),
-          shape: RoundedRectangleBorder(
+          decoration: BoxDecoration(
+            color: isHighlighted
+                ? Colors.green.withValues(alpha: 0.18)
+                : Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.06),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: ListTile(
             leading: CircleAvatar(
