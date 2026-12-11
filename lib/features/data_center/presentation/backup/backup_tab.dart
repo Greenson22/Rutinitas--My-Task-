@@ -249,12 +249,54 @@ class BackupTabState extends State<BackupTab> {
         );
       }
 
-      // Memasukkan data MyQuiz (SharedPreferences + file JSON kuis)
+      // Memasukkan data MyQuiz sebagai kumpulan file JSON terpisah
       final myQuizData = await MyQuizBackupService().exportAll();
-      final myQuizBytes = utf8.encode(jsonEncode(myQuizData));
+      final foldersMetaBytes = utf8.encode(jsonEncode({
+        'folders': myQuizData['folders'] ?? [],
+        'hiddenSections': myQuizData['hiddenSections'] ?? [],
+      }));
       backupArchive.addFile(
-        ArchiveFile('my_quiz/my_quiz_data.json', myQuizBytes.length, myQuizBytes),
+        ArchiveFile(
+          'my_quiz/folders.json',
+          foldersMetaBytes.length,
+          foldersMetaBytes,
+        ),
       );
+
+      final subFoldersByGroup =
+          myQuizData['subFoldersByGroup'] as Map<String, dynamic>? ?? {};
+      final itemsByGroup =
+          myQuizData['itemsByGroup'] as Map<String, dynamic>? ?? {};
+      final allGroupIds = <String>{
+        ...subFoldersByGroup.keys,
+        ...itemsByGroup.keys,
+      };
+      for (final groupId in allGroupIds) {
+        final groupBytes = utf8.encode(jsonEncode({
+          'subFolders': subFoldersByGroup[groupId] ?? [],
+          'items': itemsByGroup[groupId] ?? [],
+        }));
+        backupArchive.addFile(
+          ArchiveFile(
+            'my_quiz/groups/$groupId.json',
+            groupBytes.length,
+            groupBytes,
+          ),
+        );
+      }
+
+      final quizFiles =
+          myQuizData['quizFiles'] as Map<String, dynamic>? ?? {};
+      for (final entry in quizFiles.entries) {
+        final quizBytes = utf8.encode(jsonEncode(entry.value));
+        backupArchive.addFile(
+          ArchiveFile(
+            'my_quiz/quizzes/${entry.key}.json',
+            quizBytes.length,
+            quizBytes,
+          ),
+        );
+      }
 
       // Logika tambahan untuk memasukkan Folder Dokumen secara terstruktur dengan progress real-time
       if (includeDocuments == true) {
