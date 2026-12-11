@@ -12,6 +12,7 @@ import 'package:rutinitasku/core/presentation/widgets/settings_dialog.dart';
 import '../../../features/random/presentation/screens/random_screen.dart'; // IMPORT SCREEN BARU
 import '../../../features/documents/presentation/screens/document_screen.dart'; // IMPORT SKRIN MYDOCUMENTS BARU
 import '../../../features/ad_banner_showcase/presentation/screens/ad_banner_showcase_screen.dart';
+import '../../../features/my_quiz/presentation/screens/my_quiz_screen.dart';
 import '../../services/storage_service.dart';
 import 'task_master_entry.dart';
 
@@ -23,6 +24,7 @@ class DrawerMenu extends StatefulWidget {
   final bool isNotesActive;
   final bool isRandomActive; // TAMBAHKAN PROPERTI INI
   final bool isDocumentsActive; // TAMBAHKAN PROPERTI UNTUK DOCUMENTS
+  final bool isMyQuizActive;
   final bool isAdShowcaseActive;
 
   const DrawerMenu({
@@ -34,6 +36,7 @@ class DrawerMenu extends StatefulWidget {
     this.isNotesActive = false,
     this.isRandomActive = false, // BERI DEFAULT VALUE FALSE
     this.isDocumentsActive = false, // BERI DEFAULT VALUE FALSE UNTUK DOCUMENTS
+    this.isMyQuizActive = false,
     this.isAdShowcaseActive = false,
   });
 
@@ -46,6 +49,7 @@ class _DrawerMenuState extends State<DrawerMenu> {
   String _selectedBaseDir = 'Documents';
   bool _showRandomGeneratorMenu = false; // State visibilitas Random Generator
   bool _showAdBannerShowcaseMenu = false; // State visibilitas Ad Banner Showcase
+  bool _showMyQuizMenu = false; // State visibilitas MyQuiz
 
   @override
   void initState() {
@@ -53,6 +57,7 @@ class _DrawerMenuState extends State<DrawerMenu> {
     _loadBaseDir();
     _checkRandomMenuVisibility(); // Jalankan pengecekan visibilitas menu
     _checkAdShowcaseMenuVisibility();
+    _checkMyQuizMenuVisibility();
   }
 
   Future<void> _loadBaseDir() async {
@@ -77,6 +82,16 @@ class _DrawerMenuState extends State<DrawerMenu> {
     if (mounted) {
       setState(() {
         _showAdBannerShowcaseMenu = isAllowed;
+      });
+    }
+  }
+
+  Future<void> _checkMyQuizMenuVisibility() async {
+    final prefs = await SharedPreferences.getInstance();
+    final isAllowed = prefs.getBool('enable_my_quiz') ?? false;
+    if (mounted) {
+      setState(() {
+        _showMyQuizMenu = isAllowed;
       });
     }
   }
@@ -286,10 +301,10 @@ class _DrawerMenuState extends State<DrawerMenu> {
             },
           ),
 
-          // 5. BARU: Menu My Documents
+          // 5. BARU: Menu MyDocuments
           _buildMenuTile(
             icon: Icons.description_outlined,
-            title: 'My Documents',
+            title: 'MyDocuments',
             isActive: widget.isDocumentsActive,
             onTap: () {
               Navigator.pop(context);
@@ -303,6 +318,25 @@ class _DrawerMenuState extends State<DrawerMenu> {
               }
             },
           ),
+
+          // Menu MyQuiz (Dikondisikan berdasarkan pengaturan Fitur Eksperimental)
+          if (_showMyQuizMenu)
+            _buildMenuTile(
+              icon: Icons.quiz_outlined,
+              title: 'MyQuiz',
+              isActive: widget.isMyQuizActive,
+              onTap: () {
+                Navigator.pop(context);
+                if (!widget.isMyQuizActive) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const MyQuizScreen(),
+                    ),
+                  );
+                }
+              },
+            ),
 
           // 6. Menu Jurnal Aktivitas (Dipindahkan setelah My Documents)
           _buildMenuTile(

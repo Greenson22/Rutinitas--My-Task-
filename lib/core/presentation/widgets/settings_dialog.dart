@@ -35,6 +35,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   bool _rememberPassword = false;
   bool _enableRandomGenerator = false; // Flag untuk status Random Generator
   bool _enableAdBannerShowcase = false; // Flag untuk status Ad Banner Showcase
+  bool _enableMyQuiz = false; // Flag untuk status MyQuiz
   final QuoteService _quoteService = QuoteService();
   bool _useDefaultQuotes = true;
   List<QuoteItem> _customQuotes = [];
@@ -79,6 +80,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           prefs.getBool('enable_random_generator') ?? false;
       _enableAdBannerShowcase =
           prefs.getBool('enable_ad_banner_showcase') ?? false;
+      _enableMyQuiz = prefs.getBool('enable_my_quiz') ?? false;
       _useNewTaskMaster = useNewModule;
       _showAdNoticeOnStartup =
           prefs.getBool('show_ad_notice_on_startup') ?? true;
@@ -371,6 +373,14 @@ class _SettingsDialogState extends State<SettingsDialog> {
       _enableAdBannerShowcase = value;
     });
     await prefs.setBool('enable_ad_banner_showcase', value);
+  }
+
+  Future<void> _handleMyQuizToggle(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _enableMyQuiz = value;
+    });
+    await prefs.setBool('enable_my_quiz', value);
   }
 
   Future<void> _handleTaskMasterNewToggle(bool value) async {
@@ -1194,6 +1204,14 @@ class _SettingsDialogState extends State<SettingsDialog> {
                           value: _enableAdBannerShowcase,
                           activeColor: Colors.deepPurple,
                           onChanged: _handleAdBannerShowcaseToggle,
+                        ),
+                        _buildSwitchTile(
+                          title: 'Tampilkan MyQuiz',
+                          subtitle:
+                              'Aktifkan menu fitur MyQuiz di laci navigasi.',
+                          value: _enableMyQuiz,
+                          activeColor: Colors.deepPurple,
+                          onChanged: _handleMyQuizToggle,
                         ),
                         _buildSwitchTile(
                           title: 'Tampilkan Info Iklan Saat Buka Aplikasi',
