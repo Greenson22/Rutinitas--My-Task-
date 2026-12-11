@@ -193,6 +193,12 @@ class QuizJsonFileService {
               hint: 'Warnanya berasal dari oksida besi di permukaannya.',
               explanation:
                   'Mars disebut Planet Merah karena permukaannya kaya akan debu oksida besi (karat).',
+              optionExplanations: [
+                'Venus berwarna kuning keputihan karena awan asam sulfat yang tebal.',
+                '',
+                'Jupiter adalah planet raksasa gas dengan pita awan oranye dan putih.',
+                'Saturnus dikenal dengan cincinnya dan berwarna kuning pucat.',
+              ],
             ),
             QuizQuestion(
               id: 'q2',
@@ -201,6 +207,12 @@ class QuizJsonFileService {
               correctIndex: 2,
               hint: 'Coba hitung (10 × 8) + (2 × 8).',
               explanation: '12 × 8 = (10 × 8) + (2 × 8) = 80 + 16 = 96.',
+              optionExplanations: [
+                '84 adalah hasil dari 12 × 7, bukan 12 × 8.',
+                '92 masih kurang 4 dari hasil 12 × 8.',
+                '',
+                '104 adalah hasil dari 13 × 8, bukan 12 × 8.',
+              ],
             ),
             QuizQuestion(
               id: 'q3',
@@ -210,6 +222,12 @@ class QuizJsonFileService {
               hint: 'Persentasenya sekitar 78% di udara.',
               explanation:
                   'Atmosfer Bumi tersusun atas sekitar 78% Nitrogen dan 21% Oksigen.',
+              optionExplanations: [
+                'Oksigen hanya menyusun sekitar 21% atmosfer Bumi.',
+                'Karbon Dioksida hanya sekitar 0,04% di atmosfer.',
+                '',
+                'Hidrogen sangat ringan dan jumlahnya sangat kecil di atmosfer.',
+              ],
             ),
           ],
         ),
@@ -230,6 +248,12 @@ class QuizJsonFileService {
               hint: 'Inisialnya T.A.E.',
               explanation:
                   'Thomas Alva Edison mengembangkan lampu pijar komersial yang tahan lama pada tahun 1879.',
+              optionExplanations: [
+                'Nikola Tesla terkenal dengan arus bolak-balik (AC), bukan lampu pijar.',
+                '',
+                'Albert Einstein terkenal dengan teori relativitas.',
+                'Isaac Newton terkenal dengan hukum gravitasi dan gerak.',
+              ],
             ),
             QuizQuestion(
               id: 'q5',
@@ -239,6 +263,12 @@ class QuizJsonFileService {
               hint: 'Terletak di wilayah Kanto, pulau Honshu.',
               explanation:
                   'Tokyo telah menjadi ibu kota Jepang sejak tahun 1868 menggantikan Kyoto.',
+              optionExplanations: [
+                'Kyoto adalah ibu kota lama Jepang sebelum tahun 1868.',
+                'Osaka adalah kota pelabuhan besar, bukan ibu kota.',
+                '',
+                'Yokohama adalah kota besar di selatan Tokyo, bukan ibu kota.',
+              ],
             ),
             QuizQuestion(
               id: 'q6',
@@ -248,6 +278,12 @@ class QuizJsonFileService {
               hint: 'Dibuat dari bambu dan terkenal di tanah Sunda.',
               explanation:
                   'Angklung adalah alat musik tradisional masyarakat Sunda di Jawa Barat yang diakui UNESCO.',
+              optionExplanations: [
+                'Jawa Tengah lebih dikenal dengan gamelan Jawa.',
+                '',
+                'Bali terkenal dengan gamelan Bali seperti Gong Kebyar.',
+                'Sumatera Barat terkenal dengan talempong dan saluang.',
+              ],
             ),
           ],
         ),
@@ -263,6 +299,12 @@ class QuizJsonFileService {
               hint: 'Dikembangkan oleh Google dan namanya mirip permainan panah.',
               explanation:
                   'Flutter menggunakan bahasa Dart yang memungkinkan kompilasi cepat ke kode native.',
+              optionExplanations: [
+                'Kotlin adalah bahasa utama untuk pengembangan Android native.',
+                'Swift adalah bahasa utama untuk pengembangan iOS native.',
+                '',
+                'JavaScript digunakan oleh framework seperti React Native, bukan Flutter.',
+              ],
             ),
             QuizQuestion(
               id: 'q8',
@@ -272,6 +314,12 @@ class QuizJsonFileService {
               hint: 'Terdiri dari 2 atom Hidrogen dan 1 atom Oksigen.',
               explanation:
                   'H2O berarti setiap molekul air terdiri dari dua atom hidrogen dan satu atom oksigen.',
+              optionExplanations: [
+                'CO2 adalah simbol kimia untuk karbon dioksida.',
+                '',
+                'O2 adalah simbol kimia untuk molekul gas oksigen.',
+                'NaCl adalah simbol kimia untuk natrium klorida (garam dapur).',
+              ],
             ),
             QuizQuestion(
               id: 'q9',
@@ -281,6 +329,12 @@ class QuizJsonFileService {
               hint: 'Merupakan hasil dari 2 pangkat 10.',
               explanation:
                   'Dalam komputasi biner, 1 KB = 2^10 = 1024 Byte.',
+              optionExplanations: [
+                '512 Byte adalah setengah dari 1 Kilobyte biner (2^9).',
+                '1000 Byte adalah standar desimal (SI), bukan sistem biner.',
+                '',
+                '2048 Byte setara dengan 2 Kilobyte dalam sistem biner.',
+              ],
             ),
           ],
         ),

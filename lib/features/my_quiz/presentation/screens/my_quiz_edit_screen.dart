@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/raw_json_editor_dialog.dart';
 import '../../data/models/quiz_folder_model.dart';
@@ -83,6 +85,61 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Gagal memproses JSON: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  String _buildQuestionJsonTemplate() {
+    final template = {
+      'id': 'q_${DateTime.now().millisecondsSinceEpoch}',
+      'question': 'Contoh pertanyaan: Apa ibu kota Indonesia?',
+      'options': ['Bandung', 'Jakarta', 'Surabaya', 'Medan'],
+      'correctIndex': 1,
+      'hint': 'Kota metropolitan terbesar di Pulau Jawa.',
+      'explanation':
+          'Jakarta adalah ibu kota negara Republik Indonesia saat ini.',
+      'wrongExplanation':
+          'Jawaban yang benar adalah Jakarta (indeks 1 pada array options).',
+      'optionExplanations': [
+        'Bandung adalah ibu kota Provinsi Jawa Barat, bukan ibu kota negara.',
+        '',
+        'Surabaya adalah ibu kota Provinsi Jawa Timur.',
+        'Medan adalah ibu kota Provinsi Sumatera Utara.',
+      ],
+    };
+    return const JsonEncoder.withIndent('  ').convert(template);
+  }
+
+  Future<void> _addQuestionViaJson(QuizPart part) async {
+    final result = await RawJsonEditorDialog.show(
+      context,
+      initialJson: _buildQuestionJsonTemplate(),
+      title: 'Tambah 1 Soal via JSON',
+      themeColor: _themeColor,
+    );
+    if (result == null) return;
+
+    try {
+      final decoded = jsonDecode(result) as Map<String, dynamic>;
+      final newQuestion = QuizQuestion.fromJson(decoded);
+      setState(() {
+        part.questions.add(newQuestion);
+      });
+      await _saveQuiz();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('1 soal berhasil ditambahkan dari JSON.'),
+          backgroundColor: _themeColor,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Format JSON soal tidak valid: $e'),
           backgroundColor: Colors.red,
         ),
       );
@@ -215,10 +272,70 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(existingQuestion == null ? 'Tambah Soal' : 'Edit Soal'),
-          content: SingleChildScrollView(
-            child: Form(
+        builder: (context, setDialogState) => BasePopupDialog(
+          title: Row(
+            children: [
+              Icon(
+                existingQuestion == null ? Icons.add_circle_outline : Icons.edit,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  existingQuestion == null ? 'Tambah Soal' : 'Edit Soal',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+              if (existingQuestion != null && questionIndex != null)
+                IconButton(
+                  icon: const Icon(Icons.code, color: Colors.white),
+                  tooltip: 'Edit Soal via Raw JSON',
+                  onPressed: () async {
+                    final initialJson = const JsonEncoder.withIndent(
+                      '  ',
+                    ).convert(existingQuestion.toJson());
+                    final result = await RawJsonEditorDialog.show(
+                      context,
+                      initialJson: initialJson,
+                      title: 'Edit Soal via Raw JSON',
+                      themeColor: _themeColor,
+                    );
+                    if (result == null) return;
+                    try {
+                      final decoded =
+                          jsonDecode(result) as Map<String, dynamic>;
+                      final updated = QuizQuestion.fromJson(decoded);
+                      setState(() {
+                        part.questions[questionIndex] = updated;
+                      });
+                      await _saveQuiz();
+                      if (context.mounted) Navigator.pop(context);
+                    } catch (e) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Format JSON soal tidak valid: $e'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  },
+                ),
+            ],
+          ),
+          themeColor: _themeColor,
+          titleColor: Colors.white,
+          content: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.65,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Form(
               key: formKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -317,44 +434,52 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                 ],
               ),
             ),
+            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal'),
+          footer: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Batal'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _themeColor,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    if (!formKey.currentState!.validate()) return;
+                    final newQuestion = QuizQuestion(
+                      id: existingQuestion?.id ??
+                          'q_${DateTime.now().millisecondsSinceEpoch}',
+                      question: questionCtrl.text.trim(),
+                      options: optionCtrls.map((c) => c.text.trim()).toList(),
+                      correctIndex: correctIndex,
+                      hint: hintCtrl.text.trim(),
+                      explanation: explanationCtrl.text.trim(),
+                      wrongExplanation: wrongExplanationCtrl.text.trim(),
+                      optionExplanations:
+                          optionExpCtrls.map((c) => c.text.trim()).toList(),
+                    );
+                    setState(() {
+                      if (existingQuestion == null || questionIndex == null) {
+                        part.questions.add(newQuestion);
+                      } else {
+                        part.questions[questionIndex] = newQuestion;
+                      }
+                    });
+                    await _saveQuiz();
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                  child: const Text('Simpan'),
+                ),
+              ],
             ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _themeColor,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final newQuestion = QuizQuestion(
-                  id: existingQuestion?.id ??
-                      'q_${DateTime.now().millisecondsSinceEpoch}',
-                  question: questionCtrl.text.trim(),
-                  options: optionCtrls.map((c) => c.text.trim()).toList(),
-                  correctIndex: correctIndex,
-                  hint: hintCtrl.text.trim(),
-                  explanation: explanationCtrl.text.trim(),
-                  wrongExplanation: wrongExplanationCtrl.text.trim(),
-                  optionExplanations:
-                      optionExpCtrls.map((c) => c.text.trim()).toList(),
-                );
-                setState(() {
-                  if (existingQuestion == null || questionIndex == null) {
-                    part.questions.add(newQuestion);
-                  } else {
-                    part.questions[questionIndex] = newQuestion;
-                  }
-                });
-                await _saveQuiz();
-                if (context.mounted) Navigator.pop(context);
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -427,23 +552,44 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                 )
               : null,
           actions: [
-            if (!isInsidePart)
+            if (!isInsidePart) ...[
               IconButton(
                 icon: const Icon(Icons.code),
                 tooltip: 'Edit Raw JSON',
                 onPressed: _openRawJsonEditor,
               ),
-            IconButton(
-              icon: const Icon(Icons.add_box_outlined),
-              tooltip: isInsidePart ? 'Tambah Soal' : 'Tambah Bagian',
-              onPressed: () {
-                if (isInsidePart) {
-                  _showQuestionDialog(activePart!);
-                } else {
-                  _showPartDialog();
-                }
-              },
-            ),
+              IconButton(
+                icon: const Icon(Icons.add_box_outlined),
+                tooltip: 'Tambah Bagian',
+                onPressed: () => _showPartDialog(),
+              ),
+            ] else
+              AppPopupMenuButton<String>(
+                icon: Icons.add_box_outlined,
+                iconColor: Colors.white,
+                tooltip: 'Tambah Soal',
+                items: const [
+                  AppPopupMenuItemData<String>(
+                    value: 'manual',
+                    label: 'Tambah Manual',
+                    icon: Icons.edit_note,
+                    color: Colors.indigo,
+                  ),
+                  AppPopupMenuItemData<String>(
+                    value: 'json',
+                    label: 'Import dari JSON',
+                    icon: Icons.data_object,
+                    color: Colors.teal,
+                  ),
+                ],
+                onSelected: (value) {
+                  if (value == 'manual') {
+                    _showQuestionDialog(activePart!);
+                  } else if (value == 'json') {
+                    _addQuestionViaJson(activePart!);
+                  }
+                },
+              ),
           ],
         ),
         body: _isLoading
