@@ -846,23 +846,46 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          child: SwitchListTile(
-            title: const Text(
-              'Acak Urutan Soal (Semua Bagian)',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-            subtitle: const Text(
-              'Jika aktif, soal di setiap bagian akan diacak saat dimainkan',
-              style: TextStyle(fontSize: 12),
-            ),
-            value: _quizData!.shuffleQuestions,
-            activeThumbColor: _themeColor,
-            onChanged: (val) async {
-              setState(() {
-                _quizData!.shuffleQuestions = val;
-              });
-              await _saveQuiz();
-            },
+          child: Column(
+            children: [
+              SwitchListTile(
+                title: const Text(
+                  'Acak Urutan Soal (Semua Bagian)',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Jika aktif, soal di setiap bagian akan diacak saat dimainkan',
+                  style: TextStyle(fontSize: 12),
+                ),
+                value: _quizData!.shuffleQuestions,
+                activeThumbColor: _themeColor,
+                onChanged: (val) async {
+                  setState(() {
+                    _quizData!.shuffleQuestions = val;
+                  });
+                  await _saveQuiz();
+                },
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
+                title: const Text(
+                  'Acak Urutan Pilihan/Opsi (Semua Bagian)',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Jika aktif, urutan pilihan jawaban A-D akan diacak saat dimainkan',
+                  style: TextStyle(fontSize: 12),
+                ),
+                value: _quizData!.shuffleOptions,
+                activeThumbColor: _themeColor,
+                onChanged: (val) async {
+                  setState(() {
+                    _quizData!.shuffleOptions = val;
+                  });
+                  await _saveQuiz();
+                },
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 8),
@@ -1050,9 +1073,23 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w500),
             ),
-            subtitle: Text(
-              'Jawaban: ${String.fromCharCode(65 + q.correctIndex)}',
-              style: const TextStyle(fontSize: 12),
+            subtitle: Text.rich(
+              TextSpan(
+                style: const TextStyle(fontSize: 12),
+                children: [
+                  TextSpan(
+                    text: 'Jawaban: ',
+                    style: TextStyle(color: Colors.grey.shade700),
+                  ),
+                  TextSpan(
+                    text: String.fromCharCode(65 + q.correctIndex),
+                    style: TextStyle(
+                      color: Colors.green.shade700,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
             ),
             onTap: () => _showQuestionDialog(
               part,

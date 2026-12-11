@@ -101,6 +101,7 @@ class QuizData {
   final String title;
   final String createdAt;
   bool shuffleQuestions;
+  bool shuffleOptions;
   final List<QuizPart> parts;
 
   QuizData({
@@ -108,6 +109,7 @@ class QuizData {
     required this.title,
     required this.createdAt,
     this.shuffleQuestions = false,
+    this.shuffleOptions = false,
     required this.parts,
   });
 
@@ -117,6 +119,7 @@ class QuizData {
       title: json['title'] ?? 'Quiz',
       createdAt: json['createdAt'] ?? DateTime.now().toIso8601String(),
       shuffleQuestions: json['shuffleQuestions'] ?? false,
+      shuffleOptions: json['shuffleOptions'] ?? false,
       parts: (json['parts'] as List<dynamic>? ?? [])
           .map((p) => QuizPart.fromJson(p as Map<String, dynamic>))
           .toList(),
@@ -129,6 +132,7 @@ class QuizData {
       'title': title,
       'createdAt': createdAt,
       'shuffleQuestions': shuffleQuestions,
+      'shuffleOptions': shuffleOptions,
       'parts': parts.map((p) => p.toJson()).toList(),
     };
   }

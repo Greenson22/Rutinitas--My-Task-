@@ -68,9 +68,34 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
 
   void _startPart(int partIndex) {
     final part = _quizData!.parts[partIndex];
-    final questions = List<QuizQuestion>.from(part.questions);
+    var questions = List<QuizQuestion>.from(part.questions);
     if (_quizData!.shuffleQuestions || part.shuffleQuestions) {
       questions.shuffle();
+    }
+    if (_quizData!.shuffleOptions) {
+      questions = questions.map((q) {
+        final indices = List<int>.generate(q.options.length, (i) => i);
+        indices.shuffle();
+        final newOptions = indices.map((i) => q.options[i]).toList();
+        final newCorrectIndex = indices.indexOf(q.correctIndex);
+        final newOptionExplanations = indices
+            .map(
+              (i) => i < q.optionExplanations.length
+                  ? q.optionExplanations[i]
+                  : '',
+            )
+            .toList();
+        return QuizQuestion(
+          id: q.id,
+          question: q.question,
+          options: newOptions,
+          correctIndex: newCorrectIndex,
+          hint: q.hint,
+          explanation: q.explanation,
+          wrongExplanation: q.wrongExplanation,
+          optionExplanations: newOptionExplanations,
+        );
+      }).toList();
     }
     setState(() {
       _activePartIndex = partIndex;
