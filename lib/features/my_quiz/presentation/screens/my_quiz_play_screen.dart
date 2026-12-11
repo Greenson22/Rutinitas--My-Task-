@@ -68,7 +68,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   void _startPart(int partIndex) {
     final part = _quizData!.parts[partIndex];
     final questions = List<QuizQuestion>.from(part.questions);
-    if (part.shuffleQuestions) {
+    if (_quizData!.shuffleQuestions || part.shuffleQuestions) {
       questions.shuffle();
     }
     setState(() {

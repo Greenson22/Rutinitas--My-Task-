@@ -20,6 +20,9 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
 
   QuizData? _quizData;
   bool _isLoading = true;
+  int? _selectedPartIndex;
+  String? _activeActionPartId;
+  String? _activeActionQuestionId;
 
   @override
   void initState() {
@@ -63,6 +66,9 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
       final updated = QuizData.fromJson(decoded);
       setState(() {
         _quizData = updated;
+        _selectedPartIndex = null;
+        _activeActionPartId = null;
+        _activeActionQuestionId = null;
       });
       await _saveQuiz();
       if (!mounted) return;
@@ -154,6 +160,9 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
 
     setState(() {
       _quizData!.parts.removeAt(partIndex);
+      if (_activeActionPartId == part.id) {
+        _activeActionPartId = null;
+      }
     });
     await _saveQuiz();
   }
@@ -313,6 +322,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
   }
 
   Future<void> _deleteQuestion(QuizPart part, int questionIndex) async {
+    final q = part.questions[questionIndex];
     final confirmed = await ConfirmDialog.show(
       context: context,
       title: 'Hapus Soal',
@@ -323,6 +333,9 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
 
     setState(() {
       part.questions.removeAt(questionIndex);
+      if (_activeActionQuestionId == q.id) {
+        _activeActionQuestionId = null;
+      }
     });
     await _saveQuiz();
   }
@@ -339,198 +352,276 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Edit: ${widget.quizItem.title}',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: _themeColor,
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.code),
-            tooltip: 'Edit Raw JSON',
-            onPressed: _openRawJsonEditor,
+    final isInsidePart =
+        _selectedPartIndex != null &&
+        _quizData != null &&
+        _selectedPartIndex! < _quizData!.parts.length;
+    final activePart = isInsidePart
+        ? _quizData!.parts[_selectedPartIndex!]
+        : null;
+
+    return PopScope(
+      canPop: !isInsidePart,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && isInsidePart) {
+          setState(() {
+            _selectedPartIndex = null;
+            _activeActionQuestionId = null;
+          });
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            isInsidePart ? activePart!.title : 'Edit: ${widget.quizItem.title}',
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
-          IconButton(
-            icon: const Icon(Icons.add_box_outlined),
-            tooltip: 'Tambah Bagian',
-            onPressed: () => _showPartDialog(),
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _quizData!.parts.isEmpty
-              ? Center(
-                  child: ElevatedButton.icon(
-                    onPressed: () => _showPartDialog(),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Tambah Bagian Kuis'),
-                  ),
+          backgroundColor: _themeColor,
+          foregroundColor: Colors.white,
+          leading: isInsidePart
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => setState(() {
+                    _selectedPartIndex = null;
+                    _activeActionQuestionId = null;
+                  }),
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: _quizData!.parts.length,
-                  itemBuilder: (context, partIndex) {
-                    final part = _quizData!.parts[partIndex];
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+              : null,
+          actions: [
+            if (!isInsidePart)
+              IconButton(
+                icon: const Icon(Icons.code),
+                tooltip: 'Edit Raw JSON',
+                onPressed: _openRawJsonEditor,
+              ),
+            IconButton(
+              icon: const Icon(Icons.add_box_outlined),
+              tooltip: isInsidePart ? 'Tambah Soal' : 'Tambah Bagian',
+              onPressed: () {
+                if (isInsidePart) {
+                  _showQuestionDialog(activePart!);
+                } else {
+                  _showPartDialog();
+                }
+              },
+            ),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : isInsidePart
+                ? _buildQuestionsList(activePart!)
+                : _buildPartsList(),
+      ),
+    );
+  }
+
+  Widget _buildPartsList() {
+    final parts = _quizData!.parts;
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        Card(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: SwitchListTile(
+            title: const Text(
+              'Acak Urutan Soal (Semua Bagian)',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            ),
+            subtitle: const Text(
+              'Jika aktif, soal di setiap bagian akan diacak saat dimainkan',
+              style: TextStyle(fontSize: 12),
+            ),
+            value: _quizData!.shuffleQuestions,
+            activeThumbColor: _themeColor,
+            onChanged: (val) async {
+              setState(() {
+                _quizData!.shuffleQuestions = val;
+              });
+              await _saveQuiz();
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (parts.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: Center(
+              child: ElevatedButton.icon(
+                onPressed: () => _showPartDialog(),
+                icon: const Icon(Icons.add),
+                label: const Text('Tambah Bagian Kuis'),
+              ),
+            ),
+          )
+        else
+          ...List.generate(parts.length, (partIndex) {
+            final part = parts[partIndex];
+            final showActions = _activeActionPartId == part.id;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: _themeColor.withValues(alpha: 0.12),
+                  child: Text(
+                    '${partIndex + 1}',
+                    style: TextStyle(
+                      color: _themeColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                title: Text(
+                  part.title,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text('${part.questions.length} Soal'),
+                onTap: () {
+                  setState(() {
+                    _selectedPartIndex = partIndex;
+                    _activeActionPartId = null;
+                  });
+                },
+                onLongPress: () {
+                  setState(() {
+                    _activeActionPartId = showActions ? null : part.id;
+                  });
+                },
+                trailing: showActions
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.arrow_upward, size: 20),
+                            onPressed: partIndex == 0
+                                ? null
+                                : () => _movePart(partIndex, -1),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.arrow_downward, size: 20),
+                            onPressed: partIndex == parts.length - 1
+                                ? null
+                                : () => _movePart(partIndex, 1),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.edit, size: 20),
+                            onPressed: () =>
+                                _showPartDialog(existingPart: part),
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              size: 20,
+                              color: Colors.red,
+                            ),
+                            onPressed: () => _deletePart(partIndex),
+                          ),
+                        ],
+                      )
+                    : const Icon(Icons.chevron_right),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildQuestionsList(QuizPart part) {
+    if (part.questions.isEmpty) {
+      return Center(
+        child: ElevatedButton.icon(
+          onPressed: () => _showQuestionDialog(part),
+          icon: const Icon(Icons.add),
+          label: const Text('Tambah Soal'),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: part.questions.length,
+      itemBuilder: (context, qIndex) {
+        final q = part.questions[qIndex];
+        final showActions = _activeActionQuestionId == q.id;
+        return Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: _themeColor.withValues(alpha: 0.12),
+              child: Text(
+                '${qIndex + 1}',
+                style: TextStyle(
+                  color: _themeColor,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            title: Text(
+              q.question,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+            subtitle: Text(
+              'Jawaban: ${String.fromCharCode(65 + q.correctIndex)}',
+              style: const TextStyle(fontSize: 12),
+            ),
+            onTap: () => _showQuestionDialog(
+              part,
+              existingQuestion: q,
+              questionIndex: qIndex,
+            ),
+            onLongPress: () {
+              setState(() {
+                _activeActionQuestionId = showActions ? null : q.id;
+              });
+            },
+            trailing: showActions
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_upward, size: 18),
+                        onPressed: qIndex == 0
+                            ? null
+                            : () => _moveQuestion(part, qIndex, -1),
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    part.title,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.arrow_upward, size: 20),
-                                  tooltip: 'Naikkan Bagian',
-                                  onPressed: partIndex == 0
-                                      ? null
-                                      : () => _movePart(partIndex, -1),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.arrow_downward, size: 20),
-                                  tooltip: 'Turunkan Bagian',
-                                  onPressed:
-                                      partIndex == _quizData!.parts.length - 1
-                                          ? null
-                                          : () => _movePart(partIndex, 1),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.edit, size: 20),
-                                  tooltip: 'Ubah Judul Bagian',
-                                  onPressed: () =>
-                                      _showPartDialog(existingPart: part),
-                                ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    size: 20,
-                                    color: Colors.red,
-                                  ),
-                                  tooltip: 'Hapus Bagian',
-                                  onPressed: () => _deletePart(partIndex),
-                                ),
-                              ],
-                            ),
-                            SwitchListTile(
-                              contentPadding: EdgeInsets.zero,
-                              dense: true,
-                              title: const Text(
-                                'Acak Urutan Soal',
-                                style: TextStyle(fontSize: 13),
-                              ),
-                              value: part.shuffleQuestions,
-                              activeThumbColor: _themeColor,
-                              onChanged: (val) async {
-                                setState(() {
-                                  part.shuffleQuestions = val;
-                                });
-                                await _saveQuiz();
-                              },
-                            ),
-                            const Divider(),
-                            ...List.generate(part.questions.length, (qIndex) {
-                              final q = part.questions[qIndex];
-                              return ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: CircleAvatar(
-                                  radius: 14,
-                                  backgroundColor:
-                                      _themeColor.withValues(alpha: 0.12),
-                                  child: Text(
-                                    '${qIndex + 1}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: _themeColor,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                title: Text(
-                                  q.question,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 14),
-                                ),
-                                subtitle: Text(
-                                  'Jawaban: ${String.fromCharCode(65 + q.correctIndex)}',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.arrow_upward,
-                                        size: 18,
-                                      ),
-                                      onPressed: qIndex == 0
-                                          ? null
-                                          : () => _moveQuestion(part, qIndex, -1),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.arrow_downward,
-                                        size: 18,
-                                      ),
-                                      onPressed:
-                                          qIndex == part.questions.length - 1
-                                              ? null
-                                              : () =>
-                                                  _moveQuestion(part, qIndex, 1),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.edit, size: 18),
-                                      onPressed: () => _showQuestionDialog(
-                                        part,
-                                        existingQuestion: q,
-                                        questionIndex: qIndex,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.delete_outline,
-                                        size: 18,
-                                        color: Colors.red,
-                                      ),
-                                      onPressed: () =>
-                                          _deleteQuestion(part, qIndex),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }),
-                            const SizedBox(height: 6),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton.icon(
-                                onPressed: () => _showQuestionDialog(part),
-                                icon: const Icon(Icons.add),
-                                label: const Text('Tambah Soal'),
-                              ),
-                            ),
-                          ],
+                      IconButton(
+                        icon: const Icon(Icons.arrow_downward, size: 18),
+                        onPressed: qIndex == part.questions.length - 1
+                            ? null
+                            : () => _moveQuestion(part, qIndex, 1),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.edit, size: 18),
+                        onPressed: () => _showQuestionDialog(
+                          part,
+                          existingQuestion: q,
+                          questionIndex: qIndex,
                         ),
                       ),
-                    );
-                  },
-                ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          size: 18,
+                          color: Colors.red,
+                        ),
+                        onPressed: () => _deleteQuestion(part, qIndex),
+                      ),
+                    ],
+                  )
+                : null,
+          ),
+        );
+      },
     );
   }
 }
