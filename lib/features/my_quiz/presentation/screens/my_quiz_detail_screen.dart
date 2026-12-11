@@ -29,17 +29,34 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
   final List<QuizSubFolder> _folderStack = [];
   bool _isLoading = true;
   bool _isSelectMode = false;
+  bool _showSearchAddBar = false;
+  String _searchQuery = '';
   final Set<String> _selectedQuizIds = {};
 
   String? get _currentFolderId =>
       _folderStack.isEmpty ? null : _folderStack.last.id;
 
-  List<QuizSubFolder> get _currentSubFolders => _allSubFolders
-      .where((f) => f.parentId == _currentFolderId)
-      .toList();
+  List<QuizSubFolder> get _currentSubFolders {
+    final query = _searchQuery.trim().toLowerCase();
+    return _allSubFolders.where((f) {
+      if (f.parentId != _currentFolderId) return false;
+      if (query.isNotEmpty && !f.name.toLowerCase().contains(query)) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
 
-  List<QuizItem> get _currentQuizItems =>
-      _allQuizItems.where((q) => q.folderId == _currentFolderId).toList();
+  List<QuizItem> get _currentQuizItems {
+    final query = _searchQuery.trim().toLowerCase();
+    return _allQuizItems.where((q) {
+      if (q.folderId != _currentFolderId) return false;
+      if (query.isNotEmpty && !q.title.toLowerCase().contains(query)) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -522,87 +539,177 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
   Future<void> _handleBulkMoveOrCopy({required bool isCopy}) async {
     if (_selectedQuizIds.isEmpty) return;
 
-    final targets = <String?>[
-      if (isCopy || _currentFolderId != null) null,
-      ..._allSubFolders
-          .where((f) => isCopy || f.id != _currentFolderId)
-          .map((f) => f.id),
-    ];
-
-    if (targets.isEmpty) {
+    final allGroups = await _storage.loadFolders();
+    if (!mounted) return;
+    if (allGroups.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Belum ada folder tujuan lain yang tersedia.'),
-        ),
+        const SnackBar(content: Text('Belum ada grup kuis yang tersedia.')),
       );
       return;
     }
 
-    String targetName(String? folderId) {
-      if (folderId == null) return '${widget.group.name} (Utama)';
-      final found = _allSubFolders.where((f) => f.id == folderId);
-      return found.isEmpty ? 'Folder' : '${found.first.icon} ${found.first.name}';
-    }
+    final sections = allGroups
+        .map((g) => g.sectionCategory.isEmpty ? 'Umum' : g.sectionCategory)
+        .toSet()
+        .toList();
 
-    await MoveTargetPickerDialog.showSingleLevel<String?>(
+    await MoveTargetPickerDialog.showSingleLevel<String>(
       context: context,
-      title: isCopy ? 'Salin Masal Quiz' : 'Pindahkan Masal Quiz',
-      subtitleLabel:
-          '${isCopy ? "Salin" : "Pindahkan"} ${_selectedQuizIds.length} quiz ke:',
+      title: isCopy ? 'Salin Masal - Pilih Seksi' : 'Pindahkan Masal - Pilih Seksi',
+      subtitleLabel: 'Pilih seksi tujuan:',
       themeColor: _themeColor,
-      items: targets,
-      itemTitle: targetName,
-      itemSubtitle: (_) => 'Folder di ${widget.group.name}',
-      itemIcon: Icons.folder_outlined,
-      onSelect: (targetFolderId) async {
-        final selectedItems = _allQuizItems
-            .where((q) => _selectedQuizIds.contains(q.id))
+      items: sections,
+      itemTitle: (s) => s,
+      itemSubtitle: (s) {
+        final count = allGroups
+            .where((g) => (g.sectionCategory.isEmpty ? 'Umum' : g.sectionCategory) == s)
+            .length;
+        return '$count grup kuis';
+      },
+      itemIcon: Icons.folder_special_outlined,
+      onSelect: (selectedSection) async {
+        final groupsInSection = allGroups
+            .where(
+              (g) =>
+                  (g.sectionCategory.isEmpty ? 'Umum' : g.sectionCategory) ==
+                  selectedSection,
+            )
             .toList();
 
-        if (isCopy) {
-          final baseTs = DateTime.now().millisecondsSinceEpoch;
-          for (int i = 0; i < selectedItems.length; i++) {
-            final src = selectedItems[i];
-            final newId = '${baseTs}_$i';
-            final copiedItem = QuizItem(
-              id: newId,
-              groupId: widget.group.id,
-              folderId: targetFolderId,
-              title: '${src.title} (Salinan)',
-              createdAt: DateTime.now().toIso8601String(),
-            );
-            _allQuizItems.add(copiedItem);
-            final srcData = _quizDataMap[src.id];
-            if (srcData != null) {
-              await _quizFileService.saveQuiz(
-                QuizData(
-                  id: newId,
-                  title: copiedItem.title,
-                  createdAt: copiedItem.createdAt,
-                  shuffleQuestions: srcData.shuffleQuestions,
-                  shuffleOptions: srcData.shuffleOptions,
-                  parts: srcData.parts,
+        if (!mounted) return;
+        await MoveTargetPickerDialog.showSingleLevel<QuizFolder>(
+          context: context,
+          title: isCopy
+              ? 'Salin Masal - Pilih Grup'
+              : 'Pindahkan Masal - Pilih Grup',
+          subtitleLabel: 'Pilih grup di seksi "$selectedSection":',
+          themeColor: _themeColor,
+          items: groupsInSection,
+          itemTitle: (g) => '${g.icon} ${g.name}',
+          itemSubtitle: (_) => selectedSection,
+          itemIcon: Icons.quiz_outlined,
+          onSelect: (targetGroup) async {
+            final targetSubFolders = targetGroup.id == widget.group.id
+                ? _allSubFolders
+                : await _storage.loadSubFolders(targetGroup.id);
+
+            final targets = <String?>[
+              if (isCopy ||
+                  targetGroup.id != widget.group.id ||
+                  _currentFolderId != null)
+                null,
+              ...targetSubFolders
+                  .where(
+                    (f) =>
+                        isCopy ||
+                        targetGroup.id != widget.group.id ||
+                        f.id != _currentFolderId,
+                  )
+                  .map((f) => f.id),
+            ];
+
+            if (!mounted) return;
+            if (targets.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Belum ada folder tujuan lain yang tersedia.'),
                 ),
               );
+              return;
             }
-          }
-        } else {
-          for (final item in selectedItems) {
-            item.folderId = targetFolderId;
-          }
-        }
 
-        await _saveQuizItems();
-        _exitSelectMode();
-        await _loadData();
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${selectedItems.length} quiz berhasil ${isCopy ? "disalin" : "dipindahkan"}.',
-            ),
-            backgroundColor: _themeColor,
-          ),
+            String targetName(String? folderId) {
+              if (folderId == null) return '${targetGroup.name} (Utama)';
+              final found = targetSubFolders.where((f) => f.id == folderId);
+              return found.isEmpty
+                  ? 'Folder'
+                  : '${found.first.icon} ${found.first.name}';
+            }
+
+            await MoveTargetPickerDialog.showSingleLevel<String?>(
+              context: context,
+              title: isCopy
+                  ? 'Salin Masal - Pilih Folder'
+                  : 'Pindahkan Masal - Pilih Folder',
+              subtitleLabel:
+                  '${isCopy ? "Salin" : "Pindahkan"} ${_selectedQuizIds.length} quiz ke:',
+              themeColor: _themeColor,
+              items: targets,
+              itemTitle: targetName,
+              itemSubtitle: (_) => 'Folder di ${targetGroup.name}',
+              itemIcon: Icons.folder_outlined,
+              onSelect: (targetFolderId) async {
+                final selectedItems = _allQuizItems
+                    .where((q) => _selectedQuizIds.contains(q.id))
+                    .toList();
+
+                final isSameGroup = targetGroup.id == widget.group.id;
+                final targetItems = isSameGroup
+                    ? _allQuizItems
+                    : await _storage.loadQuizItems(targetGroup.id);
+
+                if (isCopy) {
+                  final baseTs = DateTime.now().millisecondsSinceEpoch;
+                  for (int i = 0; i < selectedItems.length; i++) {
+                    final src = selectedItems[i];
+                    final newId = '${baseTs}_$i';
+                    final copiedItem = QuizItem(
+                      id: newId,
+                      groupId: targetGroup.id,
+                      folderId: targetFolderId,
+                      title: '${src.title} (Salinan)',
+                      createdAt: DateTime.now().toIso8601String(),
+                    );
+                    targetItems.add(copiedItem);
+                    final srcData = _quizDataMap[src.id];
+                    if (srcData != null) {
+                      await _quizFileService.saveQuiz(
+                        QuizData(
+                          id: newId,
+                          title: copiedItem.title,
+                          createdAt: copiedItem.createdAt,
+                          shuffleQuestions: srcData.shuffleQuestions,
+                          shuffleOptions: srcData.shuffleOptions,
+                          parts: srcData.parts,
+                        ),
+                      );
+                    }
+                  }
+                  await _storage.saveQuizItems(targetGroup.id, targetItems);
+                } else {
+                  if (isSameGroup) {
+                    for (final item in selectedItems) {
+                      item.folderId = targetFolderId;
+                    }
+                    await _saveQuizItems();
+                  } else {
+                    _allQuizItems.removeWhere(
+                      (q) => _selectedQuizIds.contains(q.id),
+                    );
+                    for (final item in selectedItems) {
+                      item.groupId = targetGroup.id;
+                      item.folderId = targetFolderId;
+                      targetItems.add(item);
+                    }
+                    await _saveQuizItems();
+                    await _storage.saveQuizItems(targetGroup.id, targetItems);
+                  }
+                }
+
+                _exitSelectMode();
+                await _loadData();
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      '${selectedItems.length} quiz berhasil ${isCopy ? "disalin" : "dipindahkan"} ke ${targetGroup.name}.',
+                    ),
+                    backgroundColor: _themeColor,
+                  ),
+                );
+              },
+            );
+          },
         );
       },
     );
@@ -800,6 +907,22 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                 ]
               : [
                   IconButton(
+                    icon: Icon(
+                      _showSearchAddBar
+                          ? Icons.keyboard_arrow_up
+                          : Icons.keyboard_arrow_down,
+                    ),
+                    tooltip: 'Cari & Tambah Quiz',
+                    onPressed: () {
+                      setState(() {
+                        _showSearchAddBar = !_showSearchAddBar;
+                        if (!_showSearchAddBar) {
+                          _searchQuery = '';
+                        }
+                      });
+                    },
+                  ),
+                  IconButton(
                     icon: const Icon(Icons.create_new_folder_outlined),
                     tooltip: 'Buat Folder Baru',
                     onPressed: _showAddSubFolderDialog,
@@ -813,6 +936,48 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
         ),
         body: Column(
           children: [
+            if (_showSearchAddBar && !_isSelectMode)
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                color: _themeColor.withValues(alpha: 0.08),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        decoration: InputDecoration(
+                          hintText: 'Cari folder atau quiz...',
+                          prefixIcon: const Icon(Icons.search, size: 20),
+                          isDense: true,
+                          filled: true,
+                          fillColor: Colors.white,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        onChanged: (val) => setState(() => _searchQuery = val),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _themeColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: _showAddQuizDialog,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Quiz Baru'),
+                    ),
+                  ],
+                ),
+              ),
             _buildBreadcrumb(),
             Expanded(
               child: _isLoading
