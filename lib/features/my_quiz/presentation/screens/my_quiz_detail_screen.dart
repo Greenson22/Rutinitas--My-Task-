@@ -3,6 +3,7 @@ import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/universal_empty_state.dart';
 import '../../data/models/quiz_folder_model.dart';
+import 'my_quiz_edit_screen.dart';
 import 'my_quiz_play_screen.dart';
 
 class MyQuizDetailScreen extends StatefulWidget {
@@ -588,6 +589,12 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                   trailing: AppPopupMenuButton<String>(
                                     items: const [
                                       AppPopupMenuItemData<String>(
+                                        value: 'edit_quiz',
+                                        label: 'Edit Quiz',
+                                        icon: Icons.tune,
+                                        color: Colors.indigo,
+                                      ),
+                                      AppPopupMenuItemData<String>(
                                         value: 'rename',
                                         label: 'Ubah Judul',
                                         icon: Icons.edit,
@@ -602,7 +609,17 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                       ),
                                     ],
                                     onSelected: (val) {
-                                      if (val == 'rename') {
+                                      if (val == 'edit_quiz') {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                MyQuizEditScreen(
+                                                  quizItem: quiz,
+                                                ),
+                                          ),
+                                        );
+                                      } else if (val == 'rename') {
                                         _showRenameQuizDialog(quiz);
                                       } else if (val == 'delete') {
                                         _confirmDeleteQuiz(quiz);

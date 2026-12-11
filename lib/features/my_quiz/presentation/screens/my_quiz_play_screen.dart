@@ -20,6 +20,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
 
   // State saat bermain satu bagian
   int? _activePartIndex;
+  List<QuizQuestion> _activeQuestions = [];
   int _currentQuestionIndex = 0;
   int? _selectedOptionIndex;
   bool _showHint = false;
@@ -65,8 +66,14 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   }
 
   void _startPart(int partIndex) {
+    final part = _quizData!.parts[partIndex];
+    final questions = List<QuizQuestion>.from(part.questions);
+    if (part.shuffleQuestions) {
+      questions.shuffle();
+    }
     setState(() {
       _activePartIndex = partIndex;
+      _activeQuestions = questions;
       _currentQuestionIndex = 0;
       _selectedOptionIndex = null;
       _showHint = false;
@@ -77,8 +84,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
 
   void _selectOption(int optionIndex) {
     if (_selectedOptionIndex != null) return;
-    final part = _quizData!.parts[_activePartIndex!];
-    final question = part.questions[_currentQuestionIndex];
+    final question = _activeQuestions[_currentQuestionIndex];
     final isCorrect = optionIndex == question.correctIndex;
 
     setState(() {
@@ -89,7 +95,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
 
   Future<void> _nextQuestion() async {
     final part = _quizData!.parts[_activePartIndex!];
-    if (_currentQuestionIndex < part.questions.length - 1) {
+    if (_currentQuestionIndex < _activeQuestions.length - 1) {
       setState(() {
         _currentQuestionIndex++;
         _selectedOptionIndex = null;
@@ -290,8 +296,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   }
 
   Widget _buildQuestionView() {
-    final part = _quizData!.parts[_activePartIndex!];
-    final question = part.questions[_currentQuestionIndex];
+    final question = _activeQuestions[_currentQuestionIndex];
     final hasAnswered = _selectedOptionIndex != null;
     final isCorrect =
         hasAnswered && _selectedOptionIndex == question.correctIndex;
@@ -306,7 +311,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Soal ${_currentQuestionIndex + 1} dari ${part.questions.length}',
+              'Soal ${_currentQuestionIndex + 1} dari ${_activeQuestions.length}',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             Chip(
@@ -317,7 +322,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
         ),
         const SizedBox(height: 6),
         LinearProgressIndicator(
-          value: (_currentQuestionIndex + 1) / part.questions.length,
+          value: (_currentQuestionIndex + 1) / _activeQuestions.length,
           minHeight: 8,
           borderRadius: BorderRadius.circular(8),
           color: _themeColor,
@@ -477,7 +482,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
               ),
               onPressed: _nextQuestion,
               child: Text(
-                _currentQuestionIndex < part.questions.length - 1
+                _currentQuestionIndex < _activeQuestions.length - 1
                     ? 'Lanjut ke Soal Berikutnya'
                     : 'Selesaikan Bagian Ini',
                 style: const TextStyle(fontWeight: FontWeight.bold),

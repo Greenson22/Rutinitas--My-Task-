@@ -44,10 +44,11 @@ class QuizQuestion {
 
 class QuizPart {
   final String id;
-  final String title;
+  String title;
   final List<QuizQuestion> questions;
   bool isCompleted;
   String? completedAt;
+  bool shuffleQuestions;
 
   QuizPart({
     required this.id,
@@ -55,6 +56,7 @@ class QuizPart {
     required this.questions,
     this.isCompleted = false,
     this.completedAt,
+    this.shuffleQuestions = false,
   });
 
   factory QuizPart.fromJson(Map<String, dynamic> json) {
@@ -66,6 +68,7 @@ class QuizPart {
           .toList(),
       isCompleted: json['isCompleted'] ?? false,
       completedAt: json['completedAt'],
+      shuffleQuestions: json['shuffleQuestions'] ?? false,
     );
   }
 
@@ -76,6 +79,7 @@ class QuizPart {
       'questions': questions.map((q) => q.toJson()).toList(),
       'isCompleted': isCompleted,
       'completedAt': completedAt,
+      'shuffleQuestions': shuffleQuestions,
     };
   }
 }
