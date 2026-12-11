@@ -3,7 +3,6 @@ import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
-import 'package:rutinitasku/core/presentation/widgets/universal_empty_state.dart';
 import '../../data/models/quiz_folder_model.dart';
 import '../../data/models/quiz_play_model.dart';
 import 'my_quiz_edit_screen.dart';
@@ -1043,14 +1042,38 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : isEmpty
-                      ? UniversalEmptyState(
-                          icon: Icons.folder_open_outlined,
-                          title: 'Folder ini masih kosong',
-                          description:
-                              'Tambahkan sub-folder bercabang atau buat quiz baru di dalam folder ini.',
-                          buttonLabel: 'Buat Folder / Quiz',
-                          themeColor: _themeColor,
-                          onPressed: _showCreateOptionsSheet,
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 32),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.folder_open_outlined,
+                                  size: 64,
+                                  color: _themeColor.withValues(alpha: 0.6),
+                                ),
+                                const SizedBox(height: 16),
+                                const Text(
+                                  'Folder ini masih kosong',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Untuk menambah folder atau quiz baru, gunakan tombol (+) di pojok kanan atas.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         )
                       : ListView(
                           padding: const EdgeInsets.all(12),

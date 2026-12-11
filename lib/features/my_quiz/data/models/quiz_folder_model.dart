@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class QuizFolder {
@@ -127,6 +129,63 @@ class MyQuizStorageService {
   static const String _storageKey = 'my_quiz_folders_v1';
   static const String _subFoldersPrefix = 'my_quiz_subfolders_v1_';
   static const String _quizItemsPrefix = 'my_quiz_items_v1_';
+  static const String _groupsDirName = 'my_quiz_groups';
+
+  Future<Directory> _getGroupsDir() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final groupsDir = Directory('${dir.path}/$_groupsDirName');
+    if (!await groupsDir.exists()) {
+      await groupsDir.create(recursive: true);
+    }
+    return groupsDir;
+  }
+
+  Future<File> _getGroupFile(String groupId) async {
+    final groupsDir = await _getGroupsDir();
+    return File('${groupsDir.path}/$groupId.json');
+  }
+
+  Future<Map<String, dynamic>> _readGroupData(String groupId) async {
+    final file = await _getGroupFile(groupId);
+    if (await file.exists()) {
+      final content = await file.readAsString();
+      if (content.isNotEmpty) {
+        return jsonDecode(content) as Map<String, dynamic>;
+      }
+      return {'subFolders': <dynamic>[], 'items': <dynamic>[]};
+    }
+
+    // Migrate legacy SharedPreferences data for this group if present.
+    final prefs = await SharedPreferences.getInstance();
+    final subRaw = prefs.getString('$_subFoldersPrefix$groupId');
+    final itemsRaw = prefs.getString('$_quizItemsPrefix$groupId');
+
+    final List<dynamic> subFolders =
+        subRaw != null && subRaw.isNotEmpty ? jsonDecode(subRaw) : <dynamic>[];
+    final List<dynamic> items =
+        itemsRaw != null && itemsRaw.isNotEmpty ? jsonDecode(itemsRaw) : <dynamic>[];
+
+    final data = <String, dynamic>{
+      'subFolders': subFolders,
+      'items': items,
+    };
+
+    if (subRaw != null || itemsRaw != null) {
+      await file.writeAsString(jsonEncode(data));
+      if (subRaw != null) await prefs.remove('$_subFoldersPrefix$groupId');
+      if (itemsRaw != null) await prefs.remove('$_quizItemsPrefix$groupId');
+    }
+
+    return data;
+  }
+
+  Future<void> _writeGroupData(
+    String groupId,
+    Map<String, dynamic> data,
+  ) async {
+    final file = await _getGroupFile(groupId);
+    await file.writeAsString(jsonEncode(data));
+  }
 
   Future<List<QuizFolder>> loadFolders() async {
     final prefs = await SharedPreferences.getInstance();
@@ -145,10 +204,9 @@ class MyQuizStorageService {
   }
 
   Future<List<QuizSubFolder>> loadSubFolders(String groupId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('$_subFoldersPrefix$groupId');
-    if (raw == null || raw.isEmpty) return [];
-    final List<dynamic> decoded = jsonDecode(raw);
+    final data = await _readGroupData(groupId);
+    final List<dynamic> decoded =
+        (data['subFolders'] as List<dynamic>?) ?? <dynamic>[];
     return decoded
         .map((e) => QuizSubFolder.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -158,24 +216,30 @@ class MyQuizStorageService {
     String groupId,
     List<QuizSubFolder> subFolders,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final encoded = jsonEncode(subFolders.map((f) => f.toJson()).toList());
-    await prefs.setString('$_subFoldersPrefix$groupId', encoded);
+    final data = await _readGroupData(groupId);
+    data['subFolders'] = subFolders.map((f) => f.toJson()).toList();
+    await _writeGroupData(groupId, data);
   }
 
   Future<List<QuizItem>> loadQuizItems(String groupId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('$_quizItemsPrefix$groupId');
-    if (raw == null || raw.isEmpty) return [];
-    final List<dynamic> decoded = jsonDecode(raw);
+    final data = await _readGroupData(groupId);
+    final List<dynamic> decoded =
+        (data['items'] as List<dynamic>?) ?? <dynamic>[];
     return decoded
         .map((e) => QuizItem.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 
   Future<void> saveQuizItems(String groupId, List<QuizItem> items) async {
-    final prefs = await SharedPreferences.getInstance();
-    final encoded = jsonEncode(items.map((i) => i.toJson()).toList());
-    await prefs.setString('$_quizItemsPrefix$groupId', encoded);
+    final data = await _readGroupData(groupId);
+    data['items'] = items.map((i) => i.toJson()).toList();
+    await _writeGroupData(groupId, data);
+  }
+
+  Future<void> deleteGroupFile(String groupId) async {
+    final file = await _getGroupFile(groupId);
+    if (await file.exists()) {
+      await file.delete();
+    }
   }
 }

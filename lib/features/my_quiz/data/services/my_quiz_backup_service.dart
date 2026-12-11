@@ -20,24 +20,49 @@ class MyQuizBackupService {
     final Map<String, dynamic> subFoldersByGroup = {};
     final Map<String, dynamic> itemsByGroup = {};
 
+    final dir = await getApplicationDocumentsDirectory();
+    final groupsDir = Directory('${dir.path}/my_quiz_groups');
+    if (await groupsDir.exists()) {
+      for (final entity in groupsDir.listSync()) {
+        if (entity is File && entity.path.endsWith('.json')) {
+          final fileName = entity.uri.pathSegments.last;
+          final groupId = fileName.substring(0, fileName.length - 5);
+          final content = await entity.readAsString();
+          if (content.isNotEmpty) {
+            final decoded = jsonDecode(content) as Map<String, dynamic>;
+            if (decoded['subFolders'] != null) {
+              subFoldersByGroup[groupId] = decoded['subFolders'];
+            }
+            if (decoded['items'] != null) {
+              itemsByGroup[groupId] = decoded['items'];
+            }
+          }
+        }
+      }
+    }
+
+    // Fallback for any unmigrated SharedPreferences keys.
     for (final key in prefs.getKeys()) {
       if (key.startsWith(_subFoldersPrefix)) {
         final groupId = key.substring(_subFoldersPrefix.length);
-        final raw = prefs.getString(key);
-        if (raw != null && raw.isNotEmpty) {
-          subFoldersByGroup[groupId] = jsonDecode(raw);
+        if (!subFoldersByGroup.containsKey(groupId)) {
+          final raw = prefs.getString(key);
+          if (raw != null && raw.isNotEmpty) {
+            subFoldersByGroup[groupId] = jsonDecode(raw);
+          }
         }
       } else if (key.startsWith(_quizItemsPrefix)) {
         final groupId = key.substring(_quizItemsPrefix.length);
-        final raw = prefs.getString(key);
-        if (raw != null && raw.isNotEmpty) {
-          itemsByGroup[groupId] = jsonDecode(raw);
+        if (!itemsByGroup.containsKey(groupId)) {
+          final raw = prefs.getString(key);
+          if (raw != null && raw.isNotEmpty) {
+            itemsByGroup[groupId] = jsonDecode(raw);
+          }
         }
       }
     }
 
     final Map<String, dynamic> quizFiles = {};
-    final dir = await getApplicationDocumentsDirectory();
     final quizDir = Directory('${dir.path}/my_quiz');
     if (await quizDir.exists()) {
       for (final entity in quizDir.listSync()) {
@@ -74,26 +99,33 @@ class MyQuizBackupService {
       );
     }
 
+    final dir = await getApplicationDocumentsDirectory();
+
     final subFoldersByGroup =
         data['subFoldersByGroup'] as Map<String, dynamic>? ?? {};
-    for (final entry in subFoldersByGroup.entries) {
-      await prefs.setString(
-        '$_subFoldersPrefix${entry.key}',
-        jsonEncode(entry.value),
-      );
-    }
-
     final itemsByGroup = data['itemsByGroup'] as Map<String, dynamic>? ?? {};
-    for (final entry in itemsByGroup.entries) {
-      await prefs.setString(
-        '$_quizItemsPrefix${entry.key}',
-        jsonEncode(entry.value),
-      );
+    final allGroupIds = <String>{
+      ...subFoldersByGroup.keys,
+      ...itemsByGroup.keys,
+    };
+
+    if (allGroupIds.isNotEmpty) {
+      final groupsDir = Directory('${dir.path}/my_quiz_groups');
+      if (!await groupsDir.exists()) {
+        await groupsDir.create(recursive: true);
+      }
+      for (final groupId in allGroupIds) {
+        final file = File('${groupsDir.path}/$groupId.json');
+        final groupData = <String, dynamic>{
+          'subFolders': subFoldersByGroup[groupId] ?? <dynamic>[],
+          'items': itemsByGroup[groupId] ?? <dynamic>[],
+        };
+        await file.writeAsString(jsonEncode(groupData));
+      }
     }
 
     final quizFiles = data['quizFiles'] as Map<String, dynamic>? ?? {};
     if (quizFiles.isNotEmpty) {
-      final dir = await getApplicationDocumentsDirectory();
       final quizDir = Directory('${dir.path}/my_quiz');
       if (!await quizDir.exists()) {
         await quizDir.create(recursive: true);
