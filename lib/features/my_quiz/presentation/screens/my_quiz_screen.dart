@@ -8,6 +8,7 @@ import 'package:rutinitasku/core/presentation/widgets/interactive_section_header
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/universal_empty_state.dart';
 import '../../data/models/quiz_folder_model.dart';
+import 'my_quiz_detail_screen.dart';
 
 class MyQuizScreen extends StatefulWidget {
   const MyQuizScreen({super.key});
@@ -449,12 +450,10 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
               isFirst: index == 0,
               isLast: index == sectionItems.length - 1,
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Folder "${folder.name}" dibuka (konten belum tersedia).',
-                    ),
-                    backgroundColor: _themeColor,
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => MyQuizDetailScreen(group: folder),
                   ),
                 );
               },
