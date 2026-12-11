@@ -6,6 +6,7 @@ class QuizFolder {
   String name;
   String icon;
   String sectionCategory;
+  bool isHidden;
   int orderIndex;
 
   QuizFolder({
@@ -13,6 +14,7 @@ class QuizFolder {
     required this.name,
     this.icon = '📁',
     this.sectionCategory = 'Umum',
+    this.isHidden = false,
     this.orderIndex = 0,
   });
 
@@ -22,6 +24,7 @@ class QuizFolder {
       name: json['name'] ?? 'Folder Baru',
       icon: json['icon'] ?? '📁',
       sectionCategory: json['sectionCategory'] ?? 'Umum',
+      isHidden: json['isHidden'] ?? false,
       orderIndex: json['orderIndex'] ?? 0,
     );
   }
@@ -32,6 +35,7 @@ class QuizFolder {
       'name': name,
       'icon': icon,
       'sectionCategory': sectionCategory,
+      'isHidden': isHidden,
       'orderIndex': orderIndex,
     };
   }

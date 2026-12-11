@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/drawer_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/grouped_section_layout.dart';
@@ -26,6 +27,7 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
   bool _isLoading = true;
   bool _isSectionEditMode = false;
   bool _isPageEditMode = false;
+  bool _showHiddenGroups = false;
   String _searchQuery = '';
 
   @override
@@ -51,6 +53,9 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
     final Map<String, List<QuizFolder>> grouped = {};
     final query = _searchQuery.trim().toLowerCase();
     for (final folder in _folders) {
+      if (!_showHiddenGroups && folder.isHidden) {
+        continue;
+      }
       if (query.isNotEmpty &&
           !folder.name.toLowerCase().contains(query) &&
           !folder.sectionCategory.toLowerCase().contains(query)) {
@@ -213,47 +218,88 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
 
   void _showRenameFolderDialog(QuizFolder folder) {
     final nameController = TextEditingController(text: folder.name);
+    final iconController = TextEditingController(text: folder.icon);
     final formKey = GlobalKey<FormState>();
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah Nama Folder'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: nameController,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Nama Folder',
-              border: OutlineInputBorder(),
+      builder: (context) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.edit, color: Colors.white),
+            SizedBox(width: 8),
+            Text(
+              'Ubah Nama & Ikon',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
             ),
-            validator: (val) => val == null || val.trim().isEmpty
-                ? 'Nama folder wajib diisi'
-                : null,
+          ],
+        ),
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: nameController,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama Grup',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (val) => val == null || val.trim().isEmpty
+                      ? 'Nama grup wajib diisi'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: iconController,
+                  decoration: const InputDecoration(
+                    labelText: 'Ikon / Emoji',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (!formKey.currentState!.validate()) return;
+                  final iconText = iconController.text.trim();
+                  setState(() {
+                    folder.name = nameController.text.trim();
+                    folder.icon = iconText.isEmpty ? '📁' : iconText;
+                  });
+                  await _saveData();
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _themeColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              setState(() {
-                folder.name = nameController.text.trim();
-              });
-              await _saveData();
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -406,6 +452,16 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
       enableMultiSelect: false,
       onSearchChanged: (val) => setState(() => _searchQuery = val),
       onAddPressed: _showSequentialAddDialog,
+      additionalAction: IconButton(
+        icon: Icon(
+          _showHiddenGroups ? Icons.visibility : Icons.visibility_off,
+          color: Colors.white,
+        ),
+        tooltip: _showHiddenGroups
+            ? 'Sembunyikan Grup Nonaktif'
+            : 'Tampilkan Grup Tersembunyi',
+        onPressed: () => setState(() => _showHiddenGroups = !_showHiddenGroups),
+      ),
       emptyStateView: UniversalEmptyState(
         icon: Icons.quiz_outlined,
         title: 'Belum ada seksi & folder MyQuiz',
@@ -447,6 +503,7 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
             return InteractiveGridCard(
               themeColor: _themeColor,
               isEditMode: isLayoutEditMode ? true : _isPageEditMode,
+              isHiddenStyle: folder.isHidden,
               isFirst: index == 0,
               isLast: index == sectionItems.length - 1,
               onTap: () {
@@ -462,7 +519,7 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
               popupMenuItems: AppPopupMenuHelper.buildEntries<String>([
                 const AppPopupMenuItemData<String>(
                   value: 'edit',
-                  label: 'Ubah Nama',
+                  label: 'Ubah Nama & Ikon',
                   icon: Icons.edit,
                   color: Colors.teal,
                 ),
@@ -472,19 +529,32 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
                   icon: Icons.drive_file_move_outlined,
                   color: Colors.indigo,
                 ),
+                AppPopupMenuItemData<String>(
+                  value: 'toggle_visibility',
+                  label: folder.isHidden ? 'Tampilkan Grup' : 'Sembunyikan Grup',
+                  icon: folder.isHidden
+                      ? Icons.visibility
+                      : Icons.visibility_off,
+                  color: Colors.blueGrey,
+                ),
                 const AppPopupMenuItemData<String>(
                   value: 'delete',
-                  label: 'Hapus Folder',
+                  label: 'Hapus Grup',
                   icon: Icons.delete_outline,
                   isDestructive: true,
                   showDividerBefore: true,
                 ),
               ]),
-              onPopupSelected: (value) {
+              onPopupSelected: (value) async {
                 if (value == 'edit') {
                   _showRenameFolderDialog(folder);
                 } else if (value == 'move_section') {
                   _showMoveFolderSectionDialog(folder);
+                } else if (value == 'toggle_visibility') {
+                  setState(() {
+                    folder.isHidden = !folder.isHidden;
+                  });
+                  await _saveData();
                 } else if (value == 'delete') {
                   _confirmDeleteFolder(folder);
                 }
