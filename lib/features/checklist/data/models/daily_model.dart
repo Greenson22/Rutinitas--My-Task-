@@ -414,12 +414,21 @@ class SubSubjectItem {
   String? linkedDocumentRelativePath;
   String? linkedDocumentName;
 
+  // Tautan kuis MyQuiz
+  String? linkedQuizId;
+  String? linkedQuizGroupId;
+  String? linkedQuizFolderId;
+  String? linkedQuizTitle;
+
   int? textColor;
 
   bool get hasLinkedDocument =>
       linkedDocumentGroupId != null &&
       linkedDocumentGroupId!.isNotEmpty &&
       linkedDocumentRelativePath != null;
+
+  bool get hasLinkedQuiz =>
+      linkedQuizId != null && linkedQuizId!.isNotEmpty;
 
   // Melacak status expand/collapse UI item list secara runtime harian
   bool isExpanded;
@@ -454,6 +463,10 @@ class SubSubjectItem {
     this.linkedDocumentGroupId,
     this.linkedDocumentRelativePath,
     this.linkedDocumentName,
+    this.linkedQuizId,
+    this.linkedQuizGroupId,
+    this.linkedQuizFolderId,
+    this.linkedQuizTitle,
     this.textColor,
     this.isExpanded = false,
   })  : id = id ?? generateId(),
@@ -483,6 +496,10 @@ class SubSubjectItem {
       linkedDocumentGroupId: linkedDocumentGroupId,
       linkedDocumentRelativePath: linkedDocumentRelativePath,
       linkedDocumentName: linkedDocumentName,
+      linkedQuizId: linkedQuizId,
+      linkedQuizGroupId: linkedQuizGroupId,
+      linkedQuizFolderId: linkedQuizFolderId,
+      linkedQuizTitle: linkedQuizTitle,
       textColor: textColor,
       isExpanded: isExpanded,
     );
@@ -517,6 +534,10 @@ class SubSubjectItem {
       linkedDocumentGroupId: json['linkedDocumentGroupId'],
       linkedDocumentRelativePath: json['linkedDocumentRelativePath'],
       linkedDocumentName: json['linkedDocumentName'],
+      linkedQuizId: json['linkedQuizId'],
+      linkedQuizGroupId: json['linkedQuizGroupId'],
+      linkedQuizFolderId: json['linkedQuizFolderId'],
+      linkedQuizTitle: json['linkedQuizTitle'],
       textColor: json['textColor'],
       isExpanded: false,
     );
@@ -546,6 +567,10 @@ class SubSubjectItem {
       'linkedDocumentGroupId': linkedDocumentGroupId,
       'linkedDocumentRelativePath': linkedDocumentRelativePath,
       'linkedDocumentName': linkedDocumentName,
+      'linkedQuizId': linkedQuizId,
+      'linkedQuizGroupId': linkedQuizGroupId,
+      'linkedQuizFolderId': linkedQuizFolderId,
+      'linkedQuizTitle': linkedQuizTitle,
       'textColor': textColor,
     };
   }

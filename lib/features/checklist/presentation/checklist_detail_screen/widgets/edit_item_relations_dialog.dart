@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import '../../../data/models/daily_model.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/document_target_picker_dialog.dart';
+import 'package:rutinitasku/features/my_quiz/presentation/widgets/quiz_target_picker_dialog.dart';
 
 class EditItemRelationsDialog extends StatefulWidget {
   final SubSubjectItem item;
@@ -70,6 +73,11 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
   String? _localDocGroupId;
   String? _localDocRelativePath;
   String? _localDocName;
+
+  String? _localQuizId;
+  String? _localQuizGroupId;
+  String? _localQuizFolderId;
+  String? _localQuizTitle;
 
   late final List<ChecklistGroup> _validGroupsList;
 
@@ -210,6 +218,10 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
     _localDocGroupId = widget.item.linkedDocumentGroupId;
     _localDocRelativePath = widget.item.linkedDocumentRelativePath;
     _localDocName = widget.item.linkedDocumentName;
+    _localQuizId = widget.item.linkedQuizId;
+    _localQuizGroupId = widget.item.linkedQuizGroupId;
+    _localQuizFolderId = widget.item.linkedQuizFolderId;
+    _localQuizTitle = widget.item.linkedQuizTitle;
 
     if (_localLinkedTarget != null && _localLinkedTarget!.isNotEmpty) {
       for (var group in widget.allAvailableGroups ?? <ChecklistGroup>[]) {
@@ -300,17 +312,20 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-      contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+    final themeColor = Theme.of(context).colorScheme.primary;
+    return BasePopupDialog(
+      themeColor: themeColor,
+      titleColor: Colors.white,
       title: const Text(
         'Ubah Item & Hubungan Lintas Data',
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.bold,
+          color: Colors.white,
+        ),
       ),
       content: SingleChildScrollView(
-        padding: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1005,32 +1020,14 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
                       style: TextStyle(color: Colors.red),
                     ),
                     onPressed: () async {
-                      final confirm = await showDialog<bool>(
+                      final confirm = await ConfirmDialog.show(
                         context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text('Lepas Kaitan Berkas?'),
-                          content: const Text(
+                        title: 'Lepas Kaitan Berkas?',
+                        message:
                             'Tautan ke berkas My Documents ini akan dilepas.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: const Text('Batal'),
-                            ),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.red,
-                              ),
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text(
-                                'Lepas',
-                                style: TextStyle(color: Colors.white),
-                              ),
-                            ),
-                          ],
-                        ),
+                        confirmText: 'Lepas',
                       );
-                      if (confirm == true && mounted) {
+                      if (confirm && mounted) {
                         setState(() {
                           _localDocGroupId = null;
                           _localDocRelativePath = null;
@@ -1041,10 +1038,102 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
                   ),
               ],
             ),
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 8),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Tautan Kuis MyQuiz (Opsional):',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (_localQuizId != null && _localQuizId!.isNotEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.indigo.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '🧩 ${_localQuizTitle ?? 'Kuis Tertaut'}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      'ID: $_localQuizId',
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              )
+            else
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Belum ada kuis tertaut.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.quiz_outlined, size: 18),
+                  label: Text(
+                    _localQuizId == null ? 'Pilih Kuis' : 'Ganti Kuis',
+                  ),
+                  onPressed: () async {
+                    final selected = await QuizTargetPickerDialog.show(context);
+                    if (selected != null && mounted) {
+                      setState(() {
+                        _localQuizId = selected.id;
+                        _localQuizGroupId = selected.groupId;
+                        _localQuizFolderId = selected.folderId;
+                        _localQuizTitle = selected.title;
+                      });
+                    }
+                  },
+                ),
+                if (_localQuizId != null && _localQuizId!.isNotEmpty)
+                  TextButton.icon(
+                    icon: const Icon(Icons.link_off, size: 18, color: Colors.red),
+                    label: const Text(
+                      'Hapus Kaitan',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                    onPressed: () async {
+                      final confirm = await ConfirmDialog.show(
+                        context: context,
+                        title: 'Lepas Kaitan Kuis?',
+                        message: 'Tautan ke kuis MyQuiz ini akan dilepas.',
+                        confirmText: 'Lepas',
+                      );
+                      if (confirm && mounted) {
+                        setState(() {
+                          _localQuizId = null;
+                          _localQuizGroupId = null;
+                          _localQuizFolderId = null;
+                          _localQuizTitle = null;
+                        });
+                      }
+                    },
+                  ),
+              ],
+            ),
           ],
         ),
       ),
-      actions: [
+      footer: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Batal'),
@@ -1063,6 +1152,10 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
               widget.item.linkedDocumentGroupId = _localDocGroupId;
               widget.item.linkedDocumentRelativePath = _localDocRelativePath;
               widget.item.linkedDocumentName = _localDocName;
+              widget.item.linkedQuizId = _localQuizId;
+              widget.item.linkedQuizGroupId = _localQuizGroupId;
+              widget.item.linkedQuizFolderId = _localQuizFolderId;
+              widget.item.linkedQuizTitle = _localQuizTitle;
               widget.item.externalIncrementAmount =
                   (int.tryParse(_extIncrementController.text) ?? 1).clamp(
                     1,
@@ -1103,7 +1196,9 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
           },
           child: const Text('Simpan'),
         ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 }

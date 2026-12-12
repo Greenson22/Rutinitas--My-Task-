@@ -8,6 +8,8 @@ import 'package:rutinitasku/features/documents/data/services/document_file_servi
 import 'package:rutinitasku/features/documents/presentation/controllers/documents_controller.dart';
 import 'package:rutinitasku/features/documents/presentation/screens/document_detail_screen.dart';
 import 'package:rutinitasku/features/multimedia/services/multimedia_opener_service.dart';
+import 'package:rutinitasku/features/my_quiz/presentation/screens/my_quiz_play_screen.dart';
+import 'package:rutinitasku/features/my_quiz/presentation/widgets/quiz_target_picker_dialog.dart';
 import '../../../data/models/daily_model.dart';
 
 class ChecklistTreeView extends StatelessWidget {
@@ -580,6 +582,13 @@ class ChecklistTreeView extends StatelessWidget {
                         icon: Icons.open_in_new,
                         color: Colors.indigo,
                       ),
+                    if (item.hasLinkedQuiz)
+                      const AppPopupMenuItemData<String>(
+                        value: 'open_linked_quiz',
+                        label: 'Buka Kuis',
+                        icon: Icons.quiz_outlined,
+                        color: Colors.indigo,
+                      ),
                     const AppPopupMenuItemData<String>(
                       value: 'add_child',
                       label: 'Tambah Anak',
@@ -632,6 +641,32 @@ class ChecklistTreeView extends StatelessWidget {
                     ),
                   ],
                   onSelected: (String value) async {
+                    if (value == 'open_linked_quiz') {
+                      final quiz = await QuizTargetPickerDialog.findLinkedQuiz(
+                        quizId: item.linkedQuizId!,
+                        groupId: item.linkedQuizGroupId,
+                        folderId: item.linkedQuizFolderId,
+                      );
+                      if (!context.mounted) return;
+                      if (quiz == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'File kuis tidak ditemukan atau telah dihapus.',
+                            ),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                        return;
+                      }
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => MyQuizPlayScreen(quizItem: quiz),
+                        ),
+                      );
+                      return;
+                    }
                     if (value == 'open_linked_file') {
                       final baseDir = await StorageService().getBaseDirSetting();
                       final file = DocumentFileService(baseDir: baseDir)
