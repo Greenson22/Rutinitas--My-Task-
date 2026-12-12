@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
@@ -151,6 +154,173 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
 
   Future<void> _saveQuizItems() async {
     await _storage.saveQuizItems(widget.group.id, _allQuizItems);
+  }
+
+  Future<void> _exportQuizFile(QuizItem quiz) async {
+    QuizData? data = _quizDataMap[quiz.id];
+    if (data == null) {
+      final isLocked = _lockedQuizMap[quiz.id] ?? false;
+      String? pwd;
+      if (isLocked) {
+        final res = await QuizPasswordDialog.show(
+          context,
+          title: 'Verifikasi Export Quiz',
+          fileName: '${quiz.id}.json',
+          confirmLabel: 'Lanjutkan',
+          showRememberCheckbox: false,
+          onVerifyPassword: (p) =>
+              _quizFileService.verifyQuizPassword(quiz.id, p),
+        );
+        if (res == null || !mounted) return;
+        pwd = res.password;
+      }
+      data = await _quizFileService.loadOrCreateDummyQuiz(
+        quizId: quiz.id,
+        title: quiz.title,
+        createdAt: quiz.createdAt,
+        password: pwd,
+      );
+    }
+    if (!mounted) return;
+
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.file_upload_outlined, color: Colors.indigo),
+            SizedBox(width: 8),
+            Text('Export File Kuis'),
+          ],
+        ),
+        content: const Text(
+          'Pilih mode export file kuis (.json):',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.pop(ctx, 'without_user'),
+            icon: const Icon(Icons.restart_alt),
+            label: const Text('Tanpa Data Pengguna (Reset)'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _themeColor,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, 'with_user'),
+            icon: const Icon(Icons.person_outline),
+            label: const Text('Dengan Data Pengguna'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+
+    QuizData exportData = data;
+    if (choice == 'without_user') {
+      exportData = QuizData(
+        id: data.id,
+        title: data.title,
+        createdAt: data.createdAt,
+        shuffleQuestions: data.shuffleQuestions,
+        shuffleOptions: data.shuffleOptions,
+        allowRetryPart: data.allowRetryPart,
+        showResultAfterAllAnswered: data.showResultAfterAllAnswered,
+        unlockPartsSequentially: data.unlockPartsSequentially,
+        sequentialDelaySeconds: data.sequentialDelaySeconds,
+        participantName: '',
+        parts: data.parts
+            .map(
+              (p) => QuizPart(
+                id: p.id,
+                title: p.title,
+                questions: p.questions,
+                isCompleted: false,
+                completedAt: null,
+                lastScore: null,
+                shuffleQuestions: p.shuffleQuestions,
+                durationSeconds: p.durationSeconds,
+                startedAt: null,
+                lastAnswers: const {},
+              ),
+            )
+            .toList(),
+      );
+    } else {
+      final confirmed = await ConfirmDialog.show(
+        context: context,
+        title: 'Export Dengan Data Pengguna',
+        message:
+            'File export akan menyertakan nama peserta, progres bagian, skor, dan riwayat jawaban Anda. Lanjutkan?',
+        confirmText: 'Export',
+      );
+      if (!confirmed || !mounted) return;
+    }
+
+    final jsonStr = const JsonEncoder.withIndent('  ').convert(exportData.toJson());
+    final safeTitle = quiz.title.replaceAll(RegExp(r'[^\w\s-]'), '_').trim();
+    final savedPath = await FilePicker.saveFile(
+      dialogTitle: 'Simpan File Kuis',
+      fileName: '${safeTitle.isEmpty ? quiz.id : safeTitle}.json',
+      bytes: utf8.encode(jsonStr),
+    );
+    if (savedPath == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('File kuis berhasil diexport')),
+    );
+  }
+
+  Future<void> _importQuizFile() async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
+    if (result == null || result.files.single.path == null || !mounted) return;
+
+    try {
+      final file = File(result.files.single.path!);
+      final content = await file.readAsString();
+      final decoded = jsonDecode(content) as Map<String, dynamic>;
+      final parsed = QuizData.fromJson(decoded);
+      final newId = 'quiz_${DateTime.now().millisecondsSinceEpoch}';
+      final newQuizData = QuizData(
+        id: newId,
+        title: parsed.title.isEmpty ? 'Quiz Import' : parsed.title,
+        createdAt: DateTime.now().toIso8601String(),
+        shuffleQuestions: parsed.shuffleQuestions,
+        shuffleOptions: parsed.shuffleOptions,
+        allowRetryPart: parsed.allowRetryPart,
+        showResultAfterAllAnswered: parsed.showResultAfterAllAnswered,
+        unlockPartsSequentially: parsed.unlockPartsSequentially,
+        sequentialDelaySeconds: parsed.sequentialDelaySeconds,
+        participantName: parsed.participantName,
+        parts: parsed.parts,
+      );
+      await _quizFileService.saveQuiz(newQuizData);
+      final newItem = QuizItem(
+        id: newId,
+        groupId: widget.group.id,
+        folderId: null,
+        title: newQuizData.title,
+        createdAt: newQuizData.createdAt,
+      );
+      _allQuizItems.add(newItem);
+      await _saveQuizItems();
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Quiz "${newQuizData.title}" berhasil diimport')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengimport quiz: $e')),
+      );
+    }
   }
 
   void _showCreateOptionsSheet() {
@@ -1053,6 +1223,12 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                             color: Colors.indigo,
                           ),
                           AppPopupMenuItemData<String>(
+                            value: 'import_quiz',
+                            label: 'Import Quiz',
+                            icon: Icons.file_download_outlined,
+                            color: Colors.deepPurple,
+                          ),
+                          AppPopupMenuItemData<String>(
                             value: 'folder',
                             label: 'Buat Folder Baru',
                             icon: Icons.create_new_folder_outlined,
@@ -1062,6 +1238,8 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                         onSelected: (val) {
                           if (val == 'quiz') {
                             _showAddQuizDialog();
+                          } else if (val == 'import_quiz') {
+                            _importQuizFile();
                           } else if (val == 'folder') {
                             _showAddSubFolderDialog();
                           }
@@ -1375,6 +1553,12 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                         icon: Icons.edit,
                                         color: Colors.teal,
                                       ),
+                                      const AppPopupMenuItemData<String>(
+                                        value: 'export',
+                                        label: 'Export File Kuis',
+                                        icon: Icons.file_upload_outlined,
+                                        color: Colors.deepPurple,
+                                      ),
                                       AppPopupMenuItemData<String>(
                                         value: isLocked
                                             ? 'remove_password'
@@ -1404,7 +1588,9 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                       ),
                                     ],
                                     onSelected: (val) async {
-                                      if (val == 'edit_quiz') {
+                                      if (val == 'export') {
+                                        await _exportQuizFile(quiz);
+                                      } else if (val == 'edit_quiz') {
                                         String? editPassword;
                                         if (isLocked) {
                                           final savedEditPwd =
