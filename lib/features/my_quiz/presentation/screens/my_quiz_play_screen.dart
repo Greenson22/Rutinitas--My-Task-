@@ -201,6 +201,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
           explanation: q.explanation,
           wrongExplanation: q.wrongExplanation,
           optionExplanations: newOptionExplanations,
+          weight: q.weight,
         );
       }).toList();
     }
@@ -2458,10 +2459,12 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
               'Soal ${_currentQuestionIndex + 1} dari ${_activeQuestions.length}',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
-            Chip(
-              avatar: const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
-              label: Text('Skor: $_partScore'),
-            ),
+            if (!(_quizData?.showResultAfterAllAnswered ?? false))
+              Chip(
+                avatar:
+                    const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+                label: Text('Skor: $_partScore'),
+              ),
           ],
         ),
         const SizedBox(height: 6),
