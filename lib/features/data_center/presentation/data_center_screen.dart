@@ -300,6 +300,24 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
         documentsDir.createSync(recursive: true);
       }
 
+      bool hasMyQuizInZip = archive.any(
+        (file) => file.isFile && file.name.startsWith('my_quiz/'),
+      );
+      if (hasMyQuizInZip) {
+        final appDir = await getApplicationDocumentsDirectory();
+        final myQuizGroupsDir = Directory('${appDir.path}/my_quiz_groups');
+        if (myQuizGroupsDir.existsSync()) {
+          myQuizGroupsDir.deleteSync(recursive: true);
+        }
+        myQuizGroupsDir.createSync(recursive: true);
+
+        final myQuizDir = Directory('${appDir.path}/my_quiz');
+        if (myQuizDir.existsSync()) {
+          myQuizDir.deleteSync(recursive: true);
+        }
+        myQuizDir.createSync(recursive: true);
+      }
+
       for (ArchiveFile file in archive) {
         if (file.isFile) {
           if (file.name == taskEntryName) {
