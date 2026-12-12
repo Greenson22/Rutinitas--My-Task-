@@ -1175,7 +1175,7 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                               int totalPoints = 0;
                               if (data != null) {
                                 for (final part in data.parts) {
-                                  totalPoints += part.questions.length;
+                                  totalPoints += part.totalWeight;
                                   if (part.isCompleted) {
                                     earnedPoints += part.lastScore ?? 0;
                                   }

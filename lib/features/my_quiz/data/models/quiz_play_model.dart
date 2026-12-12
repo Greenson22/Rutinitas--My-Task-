@@ -13,6 +13,7 @@ class QuizQuestion {
   final String explanation;
   final String wrongExplanation;
   final List<String> optionExplanations;
+  final int weight;
 
   QuizQuestion({
     required this.id,
@@ -23,9 +24,17 @@ class QuizQuestion {
     required this.explanation,
     this.wrongExplanation = '',
     this.optionExplanations = const [],
+    this.weight = 1,
   });
 
   factory QuizQuestion.fromJson(Map<String, dynamic> json) {
+    final rawWeight = json['weight'];
+    int parsedWeight = 1;
+    if (rawWeight is int && rawWeight > 0) {
+      parsedWeight = rawWeight;
+    } else if (rawWeight is num && rawWeight > 0) {
+      parsedWeight = rawWeight.toInt();
+    }
     return QuizQuestion(
       id: json['id'] ?? '',
       question: json['question'] ?? '',
@@ -35,6 +44,7 @@ class QuizQuestion {
       explanation: json['explanation'] ?? '',
       wrongExplanation: json['wrongExplanation'] ?? '',
       optionExplanations: List<String>.from(json['optionExplanations'] ?? []),
+      weight: parsedWeight,
     );
   }
 
@@ -48,6 +58,7 @@ class QuizQuestion {
       'explanation': explanation,
       'wrongExplanation': wrongExplanation,
       'optionExplanations': optionExplanations,
+      'weight': weight,
     };
   }
 }
@@ -76,6 +87,8 @@ class QuizPart {
     this.startedAt,
     this.lastAnswers = const {},
   });
+
+  int get totalWeight => questions.fold(0, (sum, q) => sum + q.weight);
 
   factory QuizPart.fromJson(Map<String, dynamic> json) {
     final rawAnswers = json['lastAnswers'];

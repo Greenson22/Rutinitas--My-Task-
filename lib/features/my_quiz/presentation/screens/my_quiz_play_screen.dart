@@ -356,7 +356,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     setState(() {
       _selectedOptionIndex = optionIndex;
       _answeredOptions[_currentQuestionIndex] = optionIndex;
-      if (isCorrect) _partScore++;
+      if (isCorrect) _partScore += question.weight;
     });
   }
 
@@ -745,7 +745,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                             ),
                           ),
                           subtitle: Text(
-                            'Poin: ${part.lastScore ?? 0} / ${part.questions.length}',
+                            'Poin: ${part.lastScore ?? 0} / ${part.totalWeight}',
                             style: const TextStyle(fontSize: 12),
                           ),
                           onChanged: (val) {
@@ -803,7 +803,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     int earnedFromCompleted = 0;
     int totalFromCompleted = 0;
     for (final part in chosenParts) {
-      totalFromCompleted += part.questions.length;
+      totalFromCompleted += part.totalWeight;
       earnedFromCompleted += part.lastScore ?? 0;
     }
 
@@ -825,7 +825,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
 
     for (final part in chosenParts) {
       buffer.writeln(
-        '=== ${part.title} (Poin: ${part.lastScore ?? 0} / ${part.questions.length}) ===',
+        '=== ${part.title} (Poin: ${part.lastScore ?? 0} / ${part.totalWeight}) ===',
       );
       for (int i = 0; i < part.questions.length; i++) {
         final q = part.questions[i];
@@ -875,7 +875,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     int earnedPoints = 0;
     int totalPoints = 0;
     for (final part in quiz.parts) {
-      totalPoints += part.questions.length;
+      totalPoints += part.totalWeight;
       if (part.isCompleted) {
         earnedPoints += part.lastScore ?? 0;
       }
@@ -1267,7 +1267,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                       0);
           final Color? scoreColor =
               (part.isCompleted && part.questions.isNotEmpty)
-                  ? _getScoreColor(part.lastScore ?? 0, part.questions.length)
+                  ? _getScoreColor(part.lastScore ?? 0, part.totalWeight)
                   : null;
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
@@ -1352,10 +1352,10 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                           _buildColoredCompletedDateTime(part.completedAt!),
                           const SizedBox(height: 2),
                           Text(
-                            'Poin: ${part.lastScore ?? 0} / ${part.questions.length}',
+                            'Poin: ${part.lastScore ?? 0} / ${part.totalWeight}',
                             style: TextStyle(
                               color: (part.lastScore ?? 0) ==
-                                      part.questions.length
+                                      part.totalWeight
                                   ? Colors.green.shade700
                                   : _themeColor,
                               fontSize: 12,
@@ -1767,7 +1767,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Skor Kamu: $_partScore / ${part.questions.length}',
+                  'Skor Kamu: $_partScore / ${part.totalWeight}',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,

@@ -344,6 +344,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
       'question': 'Contoh pertanyaan: Apa ibu kota Indonesia?',
       'options': ['Bandung', 'Jakarta', 'Surabaya', 'Medan'],
       'correctIndex': 1,
+      'weight': 10,
       'hint': 'Kota metropolitan terbesar di Pulau Jawa.',
       'explanation':
           'Jakarta adalah ibu kota negara Republik Indonesia saat ini.',
@@ -382,6 +383,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
         explanation: rawQuestion.explanation,
         wrongExplanation: rawQuestion.wrongExplanation,
         optionExplanations: rawQuestion.optionExplanations,
+        weight: rawQuestion.weight,
       );
       setState(() {
         part.questions.add(newQuestion);
@@ -431,6 +433,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
         'question': 'Contoh Soal 2: Berapa hasil dari 5 × 6?',
         'options': ['25', '30', '35', '40'],
         'correctIndex': 1,
+        'weight': 10,
         'hint': 'Penjumlahan berulang angka 6 sebanyak 5 kali.',
         'explanation': '5 × 6 = 30.',
         'wrongExplanation': 'Hasil perkalian 5 × 6 yang tepat adalah 30.',
@@ -468,6 +471,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
               explanation: raw.explanation,
               wrongExplanation: raw.wrongExplanation,
               optionExplanations: raw.optionExplanations,
+              weight: raw.weight,
             );
           }(),
       ];
@@ -509,6 +513,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
             'question': 'Contoh Soal 1: Apa ibu kota Indonesia?',
             'options': ['Bandung', 'Jakarta', 'Surabaya', 'Medan'],
             'correctIndex': 1,
+            'weight': 10,
             'hint': 'Kota metropolitan terbesar di Pulau Jawa.',
             'explanation':
                 'Jakarta adalah ibu kota negara Republik Indonesia saat ini.',
@@ -533,6 +538,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
             'question': 'Contoh Soal 2: Berapa hasil dari 5 × 6?',
             'options': ['25', '30', '35', '40'],
             'correctIndex': 1,
+            'weight': 5,
             'hint': 'Penjumlahan berulang angka 6 sebanyak 5 kali.',
             'explanation': '5 × 6 = 30.',
             'wrongExplanation': 'Hasil perkalian 5 × 6 yang tepat adalah 30.',
@@ -577,6 +583,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                   wrongExplanation: rawPart.questions[qIdx].wrongExplanation,
                   optionExplanations:
                       rawPart.questions[qIdx].optionExplanations,
+                  weight: rawPart.questions[qIdx].weight,
                 ),
             ];
             return QuizPart(
@@ -623,6 +630,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
           'question': 'Contoh pertanyaan pertama?',
           'options': ['Pilihan A', 'Pilihan B', 'Pilihan C', 'Pilihan D'],
           'correctIndex': 0,
+          'weight': 10,
           'hint': 'Petunjuk singkat untuk membantu menjawab (opsional)',
           'explanation': 'Penjelasan singkat mengapa jawaban ini benar (opsional)',
           'wrongExplanation':
@@ -662,6 +670,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
             explanation: rawPart.questions[i].explanation,
             wrongExplanation: rawPart.questions[i].wrongExplanation,
             optionExplanations: rawPart.questions[i].optionExplanations,
+            weight: rawPart.questions[i].weight,
           ),
       ];
       final newPart = QuizPart(
@@ -1823,6 +1832,9 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
       ),
     );
     final hintCtrl = TextEditingController(text: existingQuestion?.hint ?? '');
+    final weightCtrl = TextEditingController(
+      text: (existingQuestion?.weight ?? 1).toString(),
+    );
     final explanationCtrl = TextEditingController(
       text: existingQuestion?.explanation ?? '',
     );
@@ -1970,6 +1982,23 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                   }),
                   const SizedBox(height: 8),
                   TextFormField(
+                    controller: weightCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Bobot Nilai (Poin)',
+                      helperText: 'Minimal 1 poin per soal',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (val) {
+                      final parsed = int.tryParse(val?.trim() ?? '');
+                      if (parsed == null || parsed < 1) {
+                        return 'Bobot harus angka minimal 1';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
                     controller: hintCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Hint (Opsional)',
@@ -2027,6 +2056,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                       wrongExplanation: wrongExplanationCtrl.text.trim(),
                       optionExplanations:
                           optionExpCtrls.map((c) => c.text.trim()).toList(),
+                      weight: int.tryParse(weightCtrl.text.trim()) ?? 1,
                     );
                     setState(() {
                       if (existingQuestion == null || questionIndex == null) {
