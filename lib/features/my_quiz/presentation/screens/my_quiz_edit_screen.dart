@@ -1396,6 +1396,29 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                       },
                     ),
                     const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text(
+                        'Buka Bagian Secara Berurutan',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Jika aktif, bagian selanjutnya terkunci sampai bagian sebelumnya selesai dikerjakan',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      value: _quizData!.unlockPartsSequentially,
+                      activeThumbColor: _themeColor,
+                      onChanged: (val) async {
+                        setState(() {
+                          _quizData!.unlockPartsSequentially = val;
+                        });
+                        setDialogState(() {});
+                        await _saveQuiz();
+                      },
+                    ),
+                    const Divider(height: 1),
                     ListTile(
                       leading: Icon(Icons.timer_outlined, color: _themeColor),
                       title: const Text(

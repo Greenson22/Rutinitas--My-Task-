@@ -248,6 +248,16 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     }
   }
 
+  Color _getScoreColor(int score, int total) {
+    if (total <= 0) return Colors.green;
+    final ratio = (score / total).clamp(0.0, 1.0);
+    if (ratio >= 0.5) {
+      return Color.lerp(Colors.orange, Colors.green, (ratio - 0.5) * 2) ??
+          Colors.green;
+    }
+    return Color.lerp(Colors.red, Colors.orange, ratio * 2) ?? Colors.red;
+  }
+
   Color _getSmoothTimerColor() {
     if (_totalPartSeconds <= 0) return Colors.green;
     final progress = (_remainingSeconds / _totalPartSeconds).clamp(0.0, 1.0);
@@ -1177,10 +1187,22 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
         const SizedBox(height: 10),
         ...List.generate(quiz.parts.length, (index) {
           final part = quiz.parts[index];
+          final isLockedBySequence =
+              (_quizData?.unlockPartsSequentially ?? false) &&
+                  index > 0 &&
+                  !quiz.parts[index - 1].isCompleted;
+          final Color? scoreColor =
+              (part.isCompleted && part.questions.isNotEmpty)
+                  ? _getScoreColor(part.lastScore ?? 0, part.questions.length)
+                  : null;
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
+            color: scoreColor?.withValues(alpha: 0.08),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
+              side: scoreColor != null
+                  ? BorderSide(color: scoreColor.withValues(alpha: 0.45))
+                  : BorderSide.none,
             ),
             elevation: 2,
             child: Padding(
@@ -1189,14 +1211,18 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                 children: [
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: part.isCompleted
-                        ? Colors.green.withValues(alpha: 0.15)
-                        : _themeColor.withValues(alpha: 0.12),
+                    backgroundColor: isLockedBySequence
+                        ? Colors.grey.withValues(alpha: 0.15)
+                        : (scoreColor ?? _themeColor).withValues(alpha: 0.15),
                     child: Icon(
-                      part.isCompleted
-                          ? Icons.check_circle_rounded
-                          : Icons.play_arrow_rounded,
-                      color: part.isCompleted ? Colors.green : _themeColor,
+                      isLockedBySequence
+                          ? Icons.lock_outline
+                          : (part.isCompleted
+                              ? Icons.check_circle_rounded
+                              : Icons.play_arrow_rounded),
+                      color: isLockedBySequence
+                          ? Colors.grey.shade600
+                          : (scoreColor ?? _themeColor),
                       size: 28,
                     ),
                   ),
@@ -1270,14 +1296,25 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   Builder(
                     builder: (btnContext) => ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor:
-                            part.isCompleted ? Colors.teal : _themeColor,
+                        backgroundColor: isLockedBySequence
+                            ? Colors.grey.shade400
+                            : (part.isCompleted ? Colors.teal : _themeColor),
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
                       onPressed: () async {
+                        if (isLockedBySequence) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Selesaikan bagian sebelumnya terlebih dahulu.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
                         if (!part.isCompleted) {
                           _startPart(index);
                           return;
@@ -1330,7 +1367,11 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                         _startReviewPart(index);
                       }
                     },
-                      child: Text(part.isCompleted ? 'Opsi' : 'Mulai'),
+                      child: Text(
+                        isLockedBySequence
+                            ? 'Terkunci'
+                            : (part.isCompleted ? 'Opsi' : 'Mulai'),
+                      ),
                     ),
                   ),
                 ],
@@ -1379,9 +1420,11 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
             final isCurrent = index == _currentQuestionIndex;
             Color segmentColor;
             if (answeredOpt == null) {
-              segmentColor = isCurrent
-                  ? _themeColor.withValues(alpha: 0.45)
-                  : Colors.grey.shade300;
+              segmentColor = _isReviewMode
+                  ? Colors.red
+                  : (isCurrent
+                      ? _themeColor.withValues(alpha: 0.45)
+                      : Colors.grey.shade300);
             } else if ((_quizData?.showResultAfterAllAnswered ?? false) &&
                 !allAnsweredInPart) {
               segmentColor = _themeColor;
