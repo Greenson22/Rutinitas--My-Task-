@@ -1479,7 +1479,6 @@ class BackupTabState extends State<BackupTab> {
       title: title,
       message: content,
       confirmText: 'Hapus',
-      headerColor: Colors.red,
     );
   }
 

@@ -86,7 +86,6 @@ class LocalSharingTabState extends State<LocalSharingTab> {
       title: title,
       message: content,
       confirmText: 'Hapus',
-      headerColor: Colors.red,
     );
   }
 
