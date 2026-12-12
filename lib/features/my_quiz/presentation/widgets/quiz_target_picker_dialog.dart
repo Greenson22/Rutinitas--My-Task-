@@ -63,6 +63,7 @@ class _QuizTargetPickerDialogState extends State<QuizTargetPickerDialog> {
 
   bool _isLoading = true;
   List<QuizFolder> _folders = [];
+  String? _selectedSection;
   QuizFolder? _selectedGroup;
   List<QuizSubFolder> _subFolders = [];
   List<QuizItem> _quizItems = [];
@@ -109,7 +110,95 @@ class _QuizTargetPickerDialogState extends State<QuizTargetPickerDialog> {
         _subFolders = [];
         _quizItems = [];
       });
+    } else if (_selectedSection != null) {
+      setState(() => _selectedSection = null);
     }
+  }
+
+  String _sectionOf(QuizFolder folder) {
+    final s = folder.sectionCategory.trim();
+    return s.isEmpty ? 'Umum' : s;
+  }
+
+  Future<void> _showCreateQuizDialog() async {
+    final group = _selectedGroup;
+    if (group == null) return;
+    final controller = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final createdTitle = await showDialog<String>(
+      context: context,
+      builder: (ctx) => BasePopupDialog(
+        themeColor: _themeColor,
+        titleColor: Colors.white,
+        title: const Text(
+          'Buat Kuis Baru',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Nama Kuis',
+                border: OutlineInputBorder(),
+              ),
+              validator: (val) =>
+                  (val == null || val.trim().isEmpty) ? 'Wajib diisi' : null,
+            ),
+          ),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () {
+                  if (!formKey.currentState!.validate()) return;
+                  Navigator.pop(ctx, controller.text.trim());
+                },
+                child: const Text('Simpan & Pilih'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (createdTitle == null || !mounted) return;
+
+    final currentFolderId = _folderStack.isEmpty ? null : _folderStack.last.id;
+    final newQuiz = QuizItem(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      groupId: group.id,
+      folderId: currentFolderId,
+      title: createdTitle,
+      createdAt: DateTime.now().toIso8601String(),
+    );
+
+    final existing = await _storage.loadQuizItems(group.id);
+    existing.add(newQuiz);
+    await _storage.saveQuizItems(group.id, existing);
+
+    if (!mounted) return;
+    Navigator.pop(context, newQuiz);
   }
 
   @override
@@ -124,26 +213,34 @@ class _QuizTargetPickerDialogState extends State<QuizTargetPickerDialog> {
         .where((q) => q.folderId == currentFolderId)
         .toList();
 
+    final sections = _folders.map(_sectionOf).toSet().toList()..sort();
+    final sectionGroups = _selectedSection == null
+        ? <QuizFolder>[]
+        : _folders
+            .where((f) => _sectionOf(f) == _selectedSection)
+            .toList();
+
     return BasePopupDialog(
       themeColor: _themeColor,
       titleColor: Colors.white,
       title: Row(
         children: [
-          if (_selectedGroup != null)
+          if (_selectedSection != null)
             IconButton(
               icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
               onPressed: _goBack,
             ),
-          if (_selectedGroup != null) const SizedBox(width: 8),
+          if (_selectedSection != null) const SizedBox(width: 8),
           const Icon(Icons.quiz_outlined, color: Colors.white, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               _folderStack.isNotEmpty
                   ? _folderStack.last.name
-                  : (_selectedGroup?.name ?? 'Pilih Kuis MyQuiz'),
+                  : (_selectedGroup?.name ??
+                      (_selectedSection ?? 'Pilih Seksi MyQuiz')),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 16,
@@ -159,70 +256,124 @@ class _QuizTargetPickerDialogState extends State<QuizTargetPickerDialog> {
         height: 360,
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
-            : _selectedGroup == null
-                ? _folders.isEmpty
+            : _selectedSection == null
+                ? sections.isEmpty
                     ? const Center(
                         child: Text(
-                          'Belum ada grup MyQuiz.',
+                          'Belum ada seksi MyQuiz.',
                           style: TextStyle(color: Colors.grey),
                         ),
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.all(8),
-                        itemCount: _folders.length,
+                        itemCount: sections.length,
                         itemBuilder: (context, index) {
-                          final group = _folders[index];
+                          final section = sections[index];
+                          final count = _folders
+                              .where((f) => _sectionOf(f) == section)
+                              .length;
                           return ListTile(
-                            leading: Text(
-                              group.icon,
-                              style: const TextStyle(fontSize: 24),
+                            leading: CircleAvatar(
+                              backgroundColor:
+                                  _themeColor.withValues(alpha: 0.12),
+                              child: Icon(
+                                Icons.folder_special_outlined,
+                                color: _themeColor,
+                              ),
                             ),
-                            title: Text(group.name),
-                            subtitle: Text(group.sectionCategory),
+                            title: Text(section),
+                            subtitle: Text('$count Grup Kuis'),
                             trailing: const Icon(Icons.chevron_right),
-                            onTap: () => _openGroup(group),
+                            onTap: () =>
+                                setState(() => _selectedSection = section),
                           );
                         },
                       )
-                : (visibleSubFolders.isEmpty && visibleQuizzes.isEmpty)
-                    ? const Center(
-                        child: Text(
-                          'Folder ini kosong.',
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.all(8),
-                        children: [
-                          ...visibleSubFolders.map(
-                            (folder) => ListTile(
-                              leading: Text(
-                                folder.icon,
-                                style: const TextStyle(fontSize: 24),
-                              ),
-                              title: Text(folder.name),
-                              subtitle: const Text('Folder'),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () =>
-                                  setState(() => _folderStack.add(folder)),
+                : _selectedGroup == null
+                    ? sectionGroups.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'Belum ada grup di seksi ini.',
+                              style: TextStyle(color: Colors.grey),
                             ),
-                          ),
-                          ...visibleQuizzes.map(
-                            (quiz) => ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    _themeColor.withValues(alpha: 0.12),
-                                child: Icon(
-                                  Icons.quiz_outlined,
-                                  color: _themeColor,
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.all(8),
+                            itemCount: sectionGroups.length,
+                            itemBuilder: (context, index) {
+                              final group = sectionGroups[index];
+                              return ListTile(
+                                leading: Text(
+                                  group.icon,
+                                  style: const TextStyle(fontSize: 24),
+                                ),
+                                title: Text(group.name),
+                                subtitle: Text(group.sectionCategory),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => _openGroup(group),
+                              );
+                            },
+                          )
+                    : (visibleSubFolders.isEmpty && visibleQuizzes.isEmpty)
+                        ? const Center(
+                            child: Text(
+                              'Folder ini kosong.',
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.all(8),
+                            children: [
+                              ...visibleSubFolders.map(
+                                (folder) => ListTile(
+                                  leading: Text(
+                                    folder.icon,
+                                    style: const TextStyle(fontSize: 24),
+                                  ),
+                                  title: Text(folder.name),
+                                  subtitle: const Text('Folder'),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () =>
+                                      setState(() => _folderStack.add(folder)),
                                 ),
                               ),
-                              title: Text(quiz.title),
-                              onTap: () => Navigator.pop(context, quiz),
-                            ),
+                              ...visibleQuizzes.map(
+                                (quiz) => ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor:
+                                        _themeColor.withValues(alpha: 0.12),
+                                    child: Icon(
+                                      Icons.quiz_outlined,
+                                      color: _themeColor,
+                                    ),
+                                  ),
+                                  title: Text(quiz.title),
+                                  onTap: () => Navigator.pop(context, quiz),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+      ),
+      footer: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (_selectedGroup != null) ...[
+              OutlinedButton.icon(
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Buat Kuis Baru'),
+                onPressed: _showCreateQuizDialog,
+              ),
+              const Spacer(),
+            ],
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context),
+              style: ElevatedButton.styleFrom(backgroundColor: _themeColor),
+              child: const Text('Tutup', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
       ),
     );
   }
