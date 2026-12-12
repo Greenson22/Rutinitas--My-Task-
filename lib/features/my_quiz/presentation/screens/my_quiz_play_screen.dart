@@ -169,11 +169,23 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
       } else {
         part.startedAt = DateTime.now().toIso8601String();
         part.isCompleted = false;
+        part.lastScore = null;
+        part.completedAt = null;
+        part.lastAnswers = {};
         _fileService.saveQuiz(
           _quizData!,
           password: widget.encryptionPassword,
         );
       }
+    } else if (part.isCompleted) {
+      part.isCompleted = false;
+      part.lastScore = null;
+      part.completedAt = null;
+      part.lastAnswers = {};
+      _fileService.saveQuiz(
+        _quizData!,
+        password: widget.encryptionPassword,
+      );
     }
 
     setState(() {
@@ -1197,11 +1209,10 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   : null;
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
-            color: scoreColor?.withValues(alpha: 0.08),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
               side: scoreColor != null
-                  ? BorderSide(color: scoreColor.withValues(alpha: 0.45))
+                  ? BorderSide(color: scoreColor, width: 1.5)
                   : BorderSide.none,
             ),
             elevation: 2,
