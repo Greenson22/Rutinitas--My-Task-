@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
@@ -9,8 +10,13 @@ import '../../data/models/quiz_play_model.dart';
 
 class MyQuizEditScreen extends StatefulWidget {
   final QuizItem quizItem;
+  final String? encryptionPassword;
 
-  const MyQuizEditScreen({super.key, required this.quizItem});
+  const MyQuizEditScreen({
+    super.key,
+    required this.quizItem,
+    this.encryptionPassword,
+  });
 
   @override
   State<MyQuizEditScreen> createState() => _MyQuizEditScreenState();
@@ -50,6 +56,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
       quizId: widget.quizItem.id,
       title: widget.quizItem.title,
       createdAt: widget.quizItem.createdAt,
+      password: widget.encryptionPassword,
     );
     if (!mounted) return;
     setState(() {
@@ -60,7 +67,114 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
 
   Future<void> _saveQuiz() async {
     if (_quizData == null) return;
-    await _fileService.saveQuiz(_quizData!);
+    await _fileService.saveQuiz(
+      _quizData!,
+      password: widget.encryptionPassword,
+    );
+  }
+
+  void _showPasswordQrDialog() {
+    final pwd = widget.encryptionPassword;
+    if (pwd == null || pwd.isEmpty) return;
+    bool obscure = true;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return BasePopupDialog(
+            themeColor: Colors.amber.shade700,
+            titleColor: Colors.white,
+            title: const Row(
+              children: [
+                Icon(Icons.qr_code_2, color: Colors.white, size: 20),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'QR Code & Password Kuis',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: QrImageView(
+                    data: pwd,
+                    version: QrVersions.auto,
+                    size: 180,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.key_outlined, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          obscure ? '••••••••••••' : pwd,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: obscure
+                            ? 'Tampilkan password'
+                            : 'Sembunyikan password',
+                        icon: Icon(
+                          obscure ? Icons.visibility_off : Icons.visibility,
+                          size: 20,
+                        ),
+                        onPressed: () {
+                          setDialogState(() {
+                            obscure = !obscure;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            footer: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Tutup'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _editCreatedAt() async {
@@ -1185,6 +1299,23 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                   await _saveQuiz();
                 },
               ),
+              if (widget.encryptionPassword != null &&
+                  widget.encryptionPassword!.isNotEmpty) ...[
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.qr_code_2, color: Colors.amber.shade800),
+                  title: const Text(
+                    'QR Code & Password Kuis',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  subtitle: const Text(
+                    'Lihat QR code dan password enkripsi kuis ini',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _showPasswordQrDialog,
+                ),
+              ],
             ],
           ),
         ),

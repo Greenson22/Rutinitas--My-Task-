@@ -5,6 +5,7 @@ import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import '../../data/models/quiz_folder_model.dart';
 import '../../data/models/quiz_play_model.dart';
+import '../widgets/quiz_password_dialog.dart';
 import 'my_quiz_edit_screen.dart';
 import 'my_quiz_play_screen.dart';
 
@@ -25,6 +26,7 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
   List<QuizSubFolder> _allSubFolders = [];
   List<QuizItem> _allQuizItems = [];
   final Map<String, QuizData> _quizDataMap = {};
+  final Map<String, bool> _lockedQuizMap = {};
   final List<QuizSubFolder> _folderStack = [];
   bool _isLoading = true;
   bool _isSelectMode = false;
@@ -95,12 +97,29 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     final folders = await _storage.loadSubFolders(widget.group.id);
     final items = await _storage.loadQuizItems(widget.group.id);
     final Map<String, QuizData> loadedMap = {};
+    final Map<String, bool> lockedMap = {};
     for (final item in items) {
-      loadedMap[item.id] = await _quizFileService.loadOrCreateDummyQuiz(
-        quizId: item.id,
-        title: item.title,
-        createdAt: item.createdAt,
-      );
+      final isLocked = await _quizFileService.isQuizEncrypted(item.id);
+      lockedMap[item.id] = isLocked;
+      if (!isLocked) {
+        loadedMap[item.id] = await _quizFileService.loadOrCreateDummyQuiz(
+          quizId: item.id,
+          title: item.title,
+          createdAt: item.createdAt,
+        );
+      } else {
+        final savedPwd = await _quizFileService.getSavedPassword(item.id);
+        if (savedPwd != null &&
+            savedPwd.isNotEmpty &&
+            await _quizFileService.verifyQuizPassword(item.id, savedPwd)) {
+          loadedMap[item.id] = await _quizFileService.loadOrCreateDummyQuiz(
+            quizId: item.id,
+            title: item.title,
+            createdAt: item.createdAt,
+            password: savedPwd,
+          );
+        }
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -109,6 +128,9 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
       _quizDataMap
         ..clear()
         ..addAll(loadedMap);
+      _lockedQuizMap
+        ..clear()
+        ..addAll(lockedMap);
       _isLoading = false;
     });
   }
@@ -1153,6 +1175,9 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                   totalPoints > 0 && earnedPoints == totalPoints;
 
                               final isSelected = _selectedQuizIds.contains(quiz.id);
+                              final isLocked = _lockedQuizMap[quiz.id] ?? false;
+                              final isInfoHidden =
+                                  isLocked && !_quizDataMap.containsKey(quiz.id);
 
                               return Card(
                                 margin: const EdgeInsets.only(bottom: 8),
@@ -1178,39 +1203,64 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                           },
                                         )
                                       : CircleAvatar(
-                                          backgroundColor: _themeColor
-                                              .withValues(alpha: 0.12),
+                                          backgroundColor: isInfoHidden
+                                              ? Colors.amber.withValues(alpha: 0.16)
+                                              : _themeColor
+                                                  .withValues(alpha: 0.12),
                                           child: Icon(
-                                            Icons.quiz_outlined,
-                                            color: _themeColor,
+                                            isInfoHidden
+                                                ? Icons.lock
+                                                : Icons.quiz_outlined,
+                                            color: isInfoHidden
+                                                ? Colors.amber.shade800
+                                                : _themeColor,
                                           ),
                                         ),
                                   title: Text(
-                                    quiz.title,
+                                    isInfoHidden ? '${quiz.id}.json' : quiz.title,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  subtitle: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const SizedBox(height: 2),
-                                      _buildColoredDateTime(createdAt),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Poin: $earnedPoints / $totalPoints',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color: isAllCorrect
-                                              ? Colors.green.shade700
-                                              : _themeColor,
+                                  subtitle: isInfoHidden
+                                      ? Padding(
+                                          padding: const EdgeInsets.only(top: 4),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                Icons.lock_outline,
+                                                size: 15,
+                                                color: Colors.amber.shade700,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Icon(
+                                                Icons.vpn_key_outlined,
+                                                size: 15,
+                                                color: Colors.grey.shade600,
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const SizedBox(height: 2),
+                                            _buildColoredDateTime(createdAt),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Poin: $earnedPoints / $totalPoints',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                                color: isAllCorrect
+                                                    ? Colors.green.shade700
+                                                    : _themeColor,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                  onTap: () {
+                                  onTap: () async {
                                     if (_isSelectMode) {
                                       setState(() {
                                         if (isSelected) {
@@ -1224,11 +1274,50 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                       });
                                       return;
                                     }
+                                    String? playPassword;
+                                    if (isLocked) {
+                                      final savedPwd = await _quizFileService
+                                          .getSavedPassword(quiz.id);
+                                      if (savedPwd != null &&
+                                          savedPwd.isNotEmpty &&
+                                          await _quizFileService
+                                              .verifyQuizPassword(
+                                                  quiz.id, savedPwd)) {
+                                        playPassword = savedPwd;
+                                      } else {
+                                        if (savedPwd != null) {
+                                          await _quizFileService
+                                              .clearSavedPassword(quiz.id);
+                                        }
+                                        if (!context.mounted) return;
+                                        final res =
+                                            await QuizPasswordDialog.show(
+                                          context,
+                                          title: 'Buka File Terkunci',
+                                          fileName: '${quiz.id}.json',
+                                          confirmLabel: 'Buka',
+                                          showRememberCheckbox: true,
+                                          onVerifyPassword: (pwd) =>
+                                              _quizFileService
+                                                  .verifyQuizPassword(
+                                                      quiz.id, pwd),
+                                        );
+                                        if (res == null) return;
+                                        if (res.remember) {
+                                          await _quizFileService.savePassword(
+                                              quiz.id, res.password);
+                                        }
+                                        playPassword = res.password;
+                                      }
+                                    }
+                                    if (!context.mounted) return;
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (context) =>
-                                            MyQuizPlayScreen(quizItem: quiz),
+                                        builder: (context) => MyQuizPlayScreen(
+                                          quizItem: quiz,
+                                          encryptionPassword: playPassword,
+                                        ),
                                       ),
                                     ).then((_) => _loadData());
                                   },
@@ -1241,20 +1330,32 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                   trailing: _isSelectMode
                                       ? null
                                       : AppPopupMenuButton<String>(
-                                    items: const [
-                                      AppPopupMenuItemData<String>(
+                                    items: [
+                                      const AppPopupMenuItemData<String>(
                                         value: 'edit_quiz',
                                         label: 'Edit Quiz',
                                         icon: Icons.tune,
                                         color: Colors.indigo,
                                       ),
-                                      AppPopupMenuItemData<String>(
+                                      const AppPopupMenuItemData<String>(
                                         value: 'rename',
                                         label: 'Ubah Judul',
                                         icon: Icons.edit,
                                         color: Colors.teal,
                                       ),
                                       AppPopupMenuItemData<String>(
+                                        value: isLocked
+                                            ? 'remove_password'
+                                            : 'set_password',
+                                        label: isLocked
+                                            ? 'Hapus Kunci Password'
+                                            : 'Kunci dengan Password',
+                                        icon: isLocked
+                                            ? Icons.lock_open
+                                            : Icons.lock_outline,
+                                        color: Colors.amber.shade800,
+                                      ),
+                                      const AppPopupMenuItemData<String>(
                                         value: 'delete',
                                         label: 'Hapus Quiz',
                                         icon: Icons.delete_outline,
@@ -1262,19 +1363,94 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                         showDividerBefore: true,
                                       ),
                                     ],
-                                    onSelected: (val) {
+                                    onSelected: (val) async {
                                       if (val == 'edit_quiz') {
+                                        String? editPassword;
+                                        if (isLocked) {
+                                          final savedEditPwd =
+                                              await _quizFileService
+                                                  .getSavedEditPassword(quiz.id);
+                                          if (savedEditPwd != null &&
+                                              savedEditPwd.isNotEmpty &&
+                                              await _quizFileService
+                                                  .verifyQuizPassword(
+                                                      quiz.id, savedEditPwd)) {
+                                            editPassword = savedEditPwd;
+                                          } else {
+                                            if (savedEditPwd != null) {
+                                              await _quizFileService
+                                                  .clearSavedEditPassword(
+                                                      quiz.id);
+                                            }
+                                            if (!context.mounted) return;
+                                            final res =
+                                                await QuizPasswordDialog.show(
+                                              context,
+                                              title: 'Verifikasi Edit Quiz',
+                                              fileName: '${quiz.id}.json',
+                                              confirmLabel: 'Buka Editor',
+                                              showRememberCheckbox: true,
+                                              onVerifyPassword: (pwd) =>
+                                                  _quizFileService
+                                                      .verifyQuizPassword(
+                                                          quiz.id, pwd),
+                                            );
+                                            if (res == null) return;
+                                            if (res.remember) {
+                                              await _quizFileService
+                                                  .saveEditPassword(
+                                                      quiz.id, res.password);
+                                            }
+                                            editPassword = res.password;
+                                          }
+                                        }
+                                        if (!context.mounted) return;
                                         Navigator.push(
                                           context,
                                           MaterialPageRoute(
                                             builder: (context) =>
                                                 MyQuizEditScreen(
-                                                  quizItem: quiz,
-                                                ),
+                                              quizItem: quiz,
+                                              encryptionPassword: editPassword,
+                                            ),
                                           ),
                                         ).then((_) => _loadData());
                                       } else if (val == 'rename') {
                                         _showRenameQuizDialog(quiz);
+                                      } else if (val == 'set_password') {
+                                        final res =
+                                            await QuizPasswordDialog.show(
+                                          context,
+                                          title: 'Kunci File dengan Password',
+                                          fileName: '${quiz.id}.json',
+                                          confirmLabel: 'Kunci',
+                                          showRememberCheckbox: false,
+                                        );
+                                        if (res != null) {
+                                          await _quizFileService
+                                              .encryptQuizFile(
+                                                  quiz.id, res.password);
+                                          _loadData();
+                                        }
+                                      } else if (val == 'remove_password') {
+                                        final res =
+                                            await QuizPasswordDialog.show(
+                                          context,
+                                          title: 'Hapus Kunci Password',
+                                          fileName: '${quiz.id}.json',
+                                          confirmLabel: 'Hapus Kunci',
+                                          showRememberCheckbox: false,
+                                          onVerifyPassword: (pwd) =>
+                                              _quizFileService
+                                                  .verifyQuizPassword(
+                                                      quiz.id, pwd),
+                                        );
+                                        if (res != null) {
+                                          await _quizFileService
+                                              .decryptQuizFile(
+                                                  quiz.id, res.password);
+                                          _loadData();
+                                        }
                                       } else if (val == 'delete') {
                                         _confirmDeleteQuiz(quiz);
                                       }

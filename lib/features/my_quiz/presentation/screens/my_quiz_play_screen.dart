@@ -4,12 +4,18 @@ import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import '../../data/models/quiz_folder_model.dart';
 import '../../data/models/quiz_play_model.dart';
+import '../widgets/quiz_password_dialog.dart';
 import 'my_quiz_edit_screen.dart';
 
 class MyQuizPlayScreen extends StatefulWidget {
   final QuizItem quizItem;
+  final String? encryptionPassword;
 
-  const MyQuizPlayScreen({super.key, required this.quizItem});
+  const MyQuizPlayScreen({
+    super.key,
+    required this.quizItem,
+    this.encryptionPassword,
+  });
 
   @override
   State<MyQuizPlayScreen> createState() => _MyQuizPlayScreenState();
@@ -56,6 +62,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
       quizId: widget.quizItem.id,
       title: widget.quizItem.title,
       createdAt: widget.quizItem.createdAt,
+      password: widget.encryptionPassword,
     );
     if (!mounted) return;
     setState(() {
@@ -179,7 +186,10 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
           if (_answeredOptions.containsKey(i))
             _activeQuestions[i].id: _answeredOptions[i]!,
       };
-      await _fileService.saveQuiz(_quizData!);
+      await _fileService.saveQuiz(
+        _quizData!,
+        password: widget.encryptionPassword,
+      );
       if (!mounted) return;
       setState(() {
         _partFinished = true;
@@ -342,11 +352,51 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                     icon: const Icon(Icons.tune, size: 20),
                     tooltip: 'Edit Kuis',
                     onPressed: () async {
+                      String? editPassword;
+                      final isEncrypted = await _fileService.isQuizEncrypted(
+                        widget.quizItem.id,
+                      );
+                      if (isEncrypted) {
+                        final savedEditPwd = await _fileService
+                            .getSavedEditPassword(widget.quizItem.id);
+                        if (savedEditPwd != null &&
+                            savedEditPwd.isNotEmpty &&
+                            await _fileService.verifyQuizPassword(
+                                widget.quizItem.id, savedEditPwd)) {
+                          editPassword = savedEditPwd;
+                        } else {
+                          if (savedEditPwd != null) {
+                            await _fileService
+                                .clearSavedEditPassword(widget.quizItem.id);
+                          }
+                          if (!context.mounted) return;
+                          final res = await QuizPasswordDialog.show(
+                            context,
+                            title: 'Verifikasi Edit Quiz',
+                            fileName: '${widget.quizItem.id}.json',
+                            confirmLabel: 'Buka Editor',
+                            showRememberCheckbox: true,
+                            onVerifyPassword: (pwd) =>
+                                _fileService.verifyQuizPassword(
+                              widget.quizItem.id,
+                              pwd,
+                            ),
+                          );
+                          if (res == null) return;
+                          if (res.remember) {
+                            await _fileService.saveEditPassword(
+                                widget.quizItem.id, res.password);
+                          }
+                          editPassword = res.password;
+                        }
+                      }
+                      if (!context.mounted) return;
                       await Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (context) => MyQuizEditScreen(
                             quizItem: widget.quizItem,
+                            encryptionPassword: editPassword,
                           ),
                         ),
                       );

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/utils/crypto_helper.dart';
 
 class QuizQuestion {
   final String id;
@@ -161,16 +163,106 @@ class QuizJsonFileService {
     return File('${quizDir.path}/$quizId.json');
   }
 
+  static const String _savedPwdPrefix = 'my_quiz_pwd_';
+  static const String _savedEditPwdPrefix = 'my_quiz_edit_pwd_';
+
+  bool _isEncryptedContent(String raw) {
+    final trimmed = raw.trim();
+    return trimmed.isNotEmpty &&
+        !trimmed.startsWith('{') &&
+        trimmed.contains(':');
+  }
+
+  Future<bool> isQuizEncrypted(String quizId) async {
+    final file = await _getQuizFile(quizId);
+    if (!await file.exists()) return false;
+    final raw = await file.readAsString();
+    return _isEncryptedContent(raw);
+  }
+
+  Future<String?> getSavedPassword(String quizId) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('$_savedPwdPrefix$quizId');
+  }
+
+  Future<void> savePassword(String quizId, String password) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('$_savedPwdPrefix$quizId', password);
+  }
+
+  Future<void> clearSavedPassword(String quizId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('$_savedPwdPrefix$quizId');
+  }
+
+  Future<String?> getSavedEditPassword(String quizId) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('$_savedEditPwdPrefix$quizId');
+  }
+
+  Future<void> saveEditPassword(String quizId, String password) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('$_savedEditPwdPrefix$quizId', password);
+  }
+
+  Future<void> clearSavedEditPassword(String quizId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('$_savedEditPwdPrefix$quizId');
+  }
+
+  Future<bool> verifyQuizPassword(String quizId, String password) async {
+    try {
+      final file = await _getQuizFile(quizId);
+      if (!await file.exists()) return false;
+      final raw = await file.readAsString();
+      if (!_isEncryptedContent(raw)) return true;
+      final decrypted = CryptoHelper.decrypt(raw, password);
+      jsonDecode(decrypted);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> encryptQuizFile(String quizId, String password) async {
+    final file = await _getQuizFile(quizId);
+    if (!await file.exists()) return;
+    final raw = await file.readAsString();
+    if (_isEncryptedContent(raw)) return;
+    final encrypted = CryptoHelper.encrypt(raw, password);
+    await file.writeAsString(encrypted, flush: true);
+  }
+
+  Future<void> decryptQuizFile(String quizId, String password) async {
+    final file = await _getQuizFile(quizId);
+    if (!await file.exists()) return;
+    final raw = await file.readAsString();
+    if (!_isEncryptedContent(raw)) return;
+    final decrypted = CryptoHelper.decrypt(raw, password);
+    jsonDecode(decrypted); // validate JSON
+    await file.writeAsString(decrypted, flush: true);
+    await clearSavedPassword(quizId);
+    await clearSavedEditPassword(quizId);
+  }
+
   Future<QuizData> loadOrCreateDummyQuiz({
     required String quizId,
     required String title,
     required String createdAt,
+    String? password,
   }) async {
     final file = await _getQuizFile(quizId);
     if (await file.exists()) {
       final raw = await file.readAsString();
       if (raw.isNotEmpty) {
-        return QuizData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+        String jsonStr = raw;
+        if (_isEncryptedContent(raw)) {
+          if (password == null || password.isEmpty) {
+            throw Exception('File kuis terenkripsi, password diperlukan.');
+          }
+          jsonStr = CryptoHelper.decrypt(raw, password);
+        }
+        return QuizData.fromJson(jsonDecode(jsonStr) as Map<String, dynamic>);
       }
     }
 
@@ -180,13 +272,19 @@ class QuizJsonFileService {
       createdAt: createdAt,
       parts: [],
     );
-    await saveQuiz(emptyQuiz);
+    await saveQuiz(emptyQuiz, password: password);
     return emptyQuiz;
   }
 
-  Future<void> saveQuiz(QuizData quiz) async {
+  Future<void> saveQuiz(QuizData quiz, {String? password}) async {
     final file = await _getQuizFile(quiz.id);
-    await file.writeAsString(jsonEncode(quiz.toJson()));
+    final jsonStr = jsonEncode(quiz.toJson());
+    if (password != null && password.isNotEmpty) {
+      final encrypted = CryptoHelper.encrypt(jsonStr, password);
+      await file.writeAsString(encrypted, flush: true);
+    } else {
+      await file.writeAsString(jsonStr, flush: true);
+    }
   }
 
   QuizData _buildDummyQuiz({
