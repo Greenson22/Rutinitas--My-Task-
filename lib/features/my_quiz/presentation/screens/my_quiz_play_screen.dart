@@ -1963,28 +1963,67 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                               color: Colors.amber.withValues(alpha: 0.25),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: Colors.amberAccent.withValues(alpha: 0.7),
+                                color: ((() {
+                                  final dur = p.durationSeconds ?? 1;
+                                  final prog = (rem / dur).clamp(0.0, 1.0);
+                                  if (prog >= 0.5) {
+                                    return Color.lerp(Colors.orange,
+                                            Colors.green, (prog - 0.5) * 2) ??
+                                        Colors.green;
+                                  }
+                                  return Color.lerp(
+                                          Colors.red, Colors.orange, prog * 2) ??
+                                      Colors.red;
+                                })())
+                                    .withValues(alpha: 0.8),
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.timer_outlined,
-                                  color: Colors.amberAccent,
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Sedang berjalan: ${p.title} (sisa ${_formatRemainingTime(rem)})',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 12.5,
+                            child: Builder(
+                              builder: (context) {
+                                final dur = p.durationSeconds ?? 1;
+                                final prog = (rem / dur).clamp(0.0, 1.0);
+                                final timerColor = prog >= 0.5
+                                    ? (Color.lerp(Colors.orange, Colors.green,
+                                            (prog - 0.5) * 2) ??
+                                        Colors.green)
+                                    : (Color.lerp(Colors.red, Colors.orange,
+                                            prog * 2) ??
+                                        Colors.red);
+                                return Row(
+                                  children: [
+                                    Icon(
+                                      Icons.timer_outlined,
+                                      color: timerColor,
+                                      size: 18,
                                     ),
-                                  ),
-                                ),
-                              ],
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text.rich(
+                                        TextSpan(
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 12.5,
+                                          ),
+                                          children: [
+                                            TextSpan(
+                                              text: 'Sedang berjalan: ${p.title} ',
+                                            ),
+                                            TextSpan(
+                                              text:
+                                                  '(sisa ${_formatRemainingTime(rem)})',
+                                              style: TextStyle(
+                                                color: timerColor,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                           ),
                         );
