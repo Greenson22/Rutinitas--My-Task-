@@ -1010,7 +1010,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${part.questions.length} Soal',
+                          '${part.questions.length} Soal • ${part.durationSeconds != null && part.durationSeconds! > 0 ? '⏱ ${_formatRemainingTime(part.durationSeconds!)}' : 'Tanpa batas waktu'}',
                           style: TextStyle(
                             color: Colors.grey.shade600,
                             fontSize: 12,

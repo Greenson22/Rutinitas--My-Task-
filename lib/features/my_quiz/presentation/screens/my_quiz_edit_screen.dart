@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
@@ -29,6 +30,8 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
   QuizData? _quizData;
   bool _isLoading = true;
   bool _hasRememberedEditPassword = false;
+  int _savedCustomDurationSeconds = 0;
+  static const String _customDurationPrefKey = 'my_quiz_custom_duration_sec';
   int? _selectedPartIndex;
   String? _activeActionPartId;
   String? _activeActionQuestionId;
@@ -61,11 +64,14 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
     );
     final savedEditPwd =
         await _fileService.getSavedEditPassword(widget.quizItem.id);
+    final prefs = await SharedPreferences.getInstance();
+    final savedCustomSec = prefs.getInt(_customDurationPrefKey) ?? 0;
     if (!mounted) return;
     setState(() {
       _quizData = data;
       _hasRememberedEditPassword =
           savedEditPwd != null && savedEditPwd.isNotEmpty;
+      _savedCustomDurationSeconds = savedCustomSec;
       _isLoading = false;
     });
   }
@@ -872,7 +878,16 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                             label: const Text('Custom'),
                             selected: selectedPreset == 'custom',
                             onSelected: (_) {
-                              setDialogState(() => selectedPreset = 'custom');
+                              if (_savedCustomDurationSeconds > 0) {
+                                applyPreset(
+                                  'custom',
+                                  _savedCustomDurationSeconds ~/ 3600,
+                                  (_savedCustomDurationSeconds % 3600) ~/ 60,
+                                  _savedCustomDurationSeconds % 60,
+                                );
+                              } else {
+                                setDialogState(() => selectedPreset = 'custom');
+                              }
                             },
                           ),
                         ],
@@ -965,6 +980,11 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                       final totalSec =
                           (hours * 3600) + (minutes * 60) + seconds;
                       final durationSeconds = totalSec > 0 ? totalSec : null;
+                      if (selectedPreset == 'custom' && totalSec > 0) {
+                        _savedCustomDurationSeconds = totalSec;
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setInt(_customDurationPrefKey, totalSec);
+                      }
                       setState(() {
                         if (existingPart == null) {
                           final newPart = QuizPart(
@@ -1157,9 +1177,14 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                       backgroundColor: _themeColor,
                       foregroundColor: Colors.white,
                     ),
-                    onPressed: () {
+                    onPressed: () async {
                       final total = (hours * 3600) + (minutes * 60) + seconds;
-                      Navigator.pop(context, total);
+                      if (selectedPreset == 'custom' && total > 0) {
+                        _savedCustomDurationSeconds = total;
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setInt(_customDurationPrefKey, total);
+                      }
+                      if (context.mounted) Navigator.pop(context, total);
                     },
                     child: const Text('Terapkan'),
                   ),
