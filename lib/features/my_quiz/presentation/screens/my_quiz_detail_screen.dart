@@ -1259,13 +1259,15 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                             _buildColoredDateTime(createdAt),
                                             const SizedBox(height: 2),
                                             Text(
-                                              'Poin: $earnedPoints / $totalPoints',
+                                              'Poin: $earnedPoints / $totalPoints  •  Nilai: ${totalPoints <= 0 ? 0 : ((earnedPoints / totalPoints) * 100).round().clamp(0, 100)}',
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.bold,
-                                                color: isAllCorrect
-                                                    ? Colors.green.shade700
-                                                    : _themeColor,
+                                                color: totalPoints <= 0
+                                                    ? Colors.green
+                                                    : ((earnedPoints / totalPoints) >= 0.5
+                                                        ? (Color.lerp(Colors.orange, Colors.green, ((earnedPoints / totalPoints) - 0.5) * 2) ?? Colors.green)
+                                                        : (Color.lerp(Colors.red, Colors.orange, (earnedPoints / totalPoints) * 2) ?? Colors.red)),
                                               ),
                                             ),
                                           ],

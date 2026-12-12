@@ -282,6 +282,11 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     }
   }
 
+  int _calculateGrade(int score, int total) {
+    if (total <= 0) return 0;
+    return ((score / total) * 100).round().clamp(0, 100);
+  }
+
   Color _getScoreColor(int score, int total) {
     if (total <= 0) return Colors.green;
     final ratio = (score / total).clamp(0.0, 1.0);
@@ -1006,11 +1011,9 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Poin: $earnedPoints / $totalPoints',
+                          'Poin: $earnedPoints / $totalPoints  •  Nilai: ${_calculateGrade(earnedPoints, totalPoints)}',
                           style: TextStyle(
-                            color: isPerfectScore
-                                ? Colors.amberAccent
-                                : Colors.white,
+                            color: _getScoreColor(earnedPoints, totalPoints),
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -1352,12 +1355,10 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                           _buildColoredCompletedDateTime(part.completedAt!),
                           const SizedBox(height: 2),
                           Text(
-                            'Poin: ${part.lastScore ?? 0} / ${part.totalWeight}',
+                            'Poin: ${part.lastScore ?? 0} / ${part.totalWeight}  •  Nilai: ${_calculateGrade(part.lastScore ?? 0, part.totalWeight)}',
                             style: TextStyle(
-                              color: (part.lastScore ?? 0) ==
-                                      part.totalWeight
-                                  ? Colors.green.shade700
-                                  : _themeColor,
+                              color: _getScoreColor(
+                                  part.lastScore ?? 0, part.totalWeight),
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
                             ),
