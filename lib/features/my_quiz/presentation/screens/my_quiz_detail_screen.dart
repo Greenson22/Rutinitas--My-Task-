@@ -1080,8 +1080,18 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                       : ListView(
                           padding: const EdgeInsets.all(12),
                           children: [
-                            ...subFolders.map(
-                              (folder) => Card(
+                            ...subFolders.map((folder) {
+                              final childFolders = _allSubFolders
+                                  .where((f) => f.parentId == folder.id)
+                                  .length;
+                              final childFiles = _allQuizItems
+                                  .where((q) => q.folderId == folder.id)
+                                  .length;
+                              final infoParts = <String>[
+                                if (childFolders > 0) '$childFolders Folder',
+                                if (childFiles > 0) '$childFiles Quiz',
+                              ];
+                              return Card(
                                 margin: const EdgeInsets.only(bottom: 8),
                                 child: ListTile(
                                   leading: Text(
@@ -1094,7 +1104,9 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  subtitle: const Text('Folder'),
+                                  subtitle: infoParts.isEmpty
+                                      ? null
+                                      : Text(infoParts.join(' • ')),
                                   onTap: () =>
                                       setState(() => _folderStack.add(folder)),
                                   trailing: AppPopupMenuButton<String>(
@@ -1122,8 +1134,8 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                     },
                                   ),
                                 ),
-                              ),
-                            ),
+                              );
+                            }),
                             ...quizItems.map((quiz) {
                               final data = _quizDataMap[quiz.id];
                               final createdAt = data?.createdAt ?? quiz.createdAt;

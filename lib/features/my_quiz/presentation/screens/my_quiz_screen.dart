@@ -24,6 +24,7 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
   final Color _themeColor = Colors.indigo;
 
   List<QuizFolder> _folders = [];
+  Map<String, ({int folders, int files})> _groupCounts = {};
   final Set<String> _collapsedSections = {};
   final Set<String> _hiddenSections = {};
   bool _isLoading = true;
@@ -40,11 +41,21 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
 
   Future<void> _loadData() async {
     final loaded = await _storage.loadFolders();
+    final counts = <String, ({int folders, int files})>{};
+    for (final folder in loaded) {
+      final subs = await _storage.loadSubFolders(folder.id);
+      final items = await _storage.loadQuizItems(folder.id);
+      counts[folder.id] = (
+        folders: subs.where((f) => f.parentId == null).length,
+        files: items.where((q) => q.folderId == null).length,
+      );
+    }
     final prefs = await SharedPreferences.getInstance();
     final hiddenList = prefs.getStringList('my_quiz_hidden_sections_v1') ?? [];
     if (!mounted) return;
     setState(() {
       _folders = loaded;
+      _groupCounts = counts;
       _hiddenSections
         ..clear()
         ..addAll(hiddenList);
@@ -586,13 +597,14 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
               isHiddenStyle: folder.isHidden,
               isFirst: index == 0,
               isLast: index == sectionItems.length - 1,
-              onTap: () {
-                Navigator.push(
+              onTap: () async {
+                await Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => MyQuizDetailScreen(group: folder),
                   ),
                 );
+                if (mounted) _loadData();
               },
               onLongPress: () =>
                   setState(() => _isPageEditMode = !_isPageEditMode),
@@ -657,6 +669,25 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
                       ),
                     ),
                   ),
+                  if ((_groupCounts[folder.id]?.folders ?? 0) > 0 ||
+                      (_groupCounts[folder.id]?.files ?? 0) > 0) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      [
+                        if ((_groupCounts[folder.id]?.folders ?? 0) > 0)
+                          '${_groupCounts[folder.id]!.folders} Folder',
+                        if ((_groupCounts[folder.id]?.files ?? 0) > 0)
+                          '${_groupCounts[folder.id]!.files} Quiz',
+                      ].join(' • '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             );
