@@ -520,6 +520,8 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
       }
       myQuizDir.createSync(recursive: true);
 
+      await MyQuizBackupService().clearAll();
+
       for (ArchiveFile file in archive) {
         if (file.isFile) {
           if (file.name == taskEntryName) {
@@ -601,6 +603,8 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
 
       if (taskContent != null) {
         await _taskRepository.importJson(taskContent);
+      } else {
+        await _taskRepository.importJson('{"tasks":[],"groups":[],"sections":[]}');
       }
 
       _loadBaseDirectory();

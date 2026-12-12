@@ -86,6 +86,17 @@ class MyQuizBackupService {
     };
   }
 
+  Future<void> clearAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_foldersKey);
+    await prefs.remove(_hiddenSectionsKey);
+    for (final key in prefs.getKeys().toList()) {
+      if (key.startsWith(_subFoldersPrefix) || key.startsWith(_quizItemsPrefix)) {
+        await prefs.remove(key);
+      }
+    }
+  }
+
   Future<void> importAll(Map<String, dynamic> data) async {
     final prefs = await SharedPreferences.getInstance();
 
