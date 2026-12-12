@@ -245,7 +245,19 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
 
     try {
       final decoded = jsonDecode(result) as Map<String, dynamic>;
-      final newQuestion = QuizQuestion.fromJson(decoded);
+      final rawQuestion = QuizQuestion.fromJson(decoded);
+      final newQuestion = QuizQuestion(
+        id: rawQuestion.id.isEmpty
+            ? '${DateTime.now().millisecondsSinceEpoch}_q'
+            : rawQuestion.id,
+        question: rawQuestion.question,
+        options: rawQuestion.options,
+        correctIndex: rawQuestion.correctIndex,
+        hint: rawQuestion.hint,
+        explanation: rawQuestion.explanation,
+        wrongExplanation: rawQuestion.wrongExplanation,
+        optionExplanations: rawQuestion.optionExplanations,
+      );
       setState(() {
         part.questions.add(newQuestion);
       });
@@ -316,9 +328,24 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
 
     try {
       final decoded = jsonDecode(result) as List<dynamic>;
-      final newQuestions = decoded
-          .map((e) => QuizQuestion.fromJson(e as Map<String, dynamic>))
-          .toList();
+      final baseTs = DateTime.now().millisecondsSinceEpoch;
+      final newQuestions = <QuizQuestion>[
+        for (int i = 0; i < decoded.length; i++)
+          () {
+            final raw =
+                QuizQuestion.fromJson(decoded[i] as Map<String, dynamic>);
+            return QuizQuestion(
+              id: raw.id.isEmpty ? '${baseTs}_q$i' : raw.id,
+              question: raw.question,
+              options: raw.options,
+              correctIndex: raw.correctIndex,
+              hint: raw.hint,
+              explanation: raw.explanation,
+              wrongExplanation: raw.wrongExplanation,
+              optionExplanations: raw.optionExplanations,
+            );
+          }(),
+      ];
       setState(() {
         part.questions.addAll(newQuestions);
       });
@@ -471,7 +498,16 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
           'question': 'Contoh pertanyaan pertama?',
           'options': ['Pilihan A', 'Pilihan B', 'Pilihan C', 'Pilihan D'],
           'correctIndex': 0,
-          'explanation': 'Penjelasan jawaban benar (opsional)',
+          'hint': 'Petunjuk singkat untuk membantu menjawab (opsional)',
+          'explanation': 'Penjelasan singkat mengapa jawaban ini benar (opsional)',
+          'wrongExplanation':
+              'Penjelasan umum jika jawaban salah (opsional)',
+          'optionExplanations': [
+            'Penjelasan opsi A (benar)',
+            'Penjelasan mengapa opsi B salah',
+            'Penjelasan mengapa opsi C salah',
+            'Penjelasan mengapa opsi D salah',
+          ],
         },
       ],
     });
