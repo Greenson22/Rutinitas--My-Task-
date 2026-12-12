@@ -640,7 +640,10 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     setState(() {
       _quizData!.participantName = newName;
     });
-    await _fileService.saveQuiz(_quizData!);
+    await _fileService.saveQuiz(
+      _quizData!,
+      password: widget.encryptionPassword,
+    );
   }
 
   Future<void> _confirmExitPart() async {

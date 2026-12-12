@@ -253,6 +253,9 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
         showResultAfterAllAnswered: data.showResultAfterAllAnswered,
         unlockPartsSequentially: data.unlockPartsSequentially,
         sequentialDelaySeconds: data.sequentialDelaySeconds,
+        requireParticipantName: data.requireParticipantName,
+        expiresAt: data.expiresAt,
+        expiryWarningSeconds: data.expiryWarningSeconds,
         participantName: '',
         parts: data.parts
             .map(
@@ -333,6 +336,9 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
           showResultAfterAllAnswered: parsed.showResultAfterAllAnswered,
           unlockPartsSequentially: parsed.unlockPartsSequentially,
           sequentialDelaySeconds: parsed.sequentialDelaySeconds,
+          requireParticipantName: parsed.requireParticipantName,
+          expiresAt: parsed.expiresAt,
+          expiryWarningSeconds: parsed.expiryWarningSeconds,
           participantName: parsed.participantName,
           parts: parsed.parts,
         );

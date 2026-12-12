@@ -327,7 +327,9 @@ class QuizJsonFileService {
           }
           jsonStr = CryptoHelper.decrypt(raw, password);
         }
-        return QuizData.fromJson(jsonDecode(jsonStr) as Map<String, dynamic>);
+        final decoded = jsonDecode(jsonStr) as Map<String, dynamic>;
+        decoded['id'] = quizId;
+        return QuizData.fromJson(decoded);
       }
     }
 
