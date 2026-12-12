@@ -58,6 +58,7 @@ class QuizPart {
   String? completedAt;
   int? lastScore;
   bool shuffleQuestions;
+  Map<String, int> lastAnswers;
 
   QuizPart({
     required this.id,
@@ -67,9 +68,19 @@ class QuizPart {
     this.completedAt,
     this.lastScore,
     this.shuffleQuestions = false,
+    this.lastAnswers = const {},
   });
 
   factory QuizPart.fromJson(Map<String, dynamic> json) {
+    final rawAnswers = json['lastAnswers'];
+    final parsedAnswers = <String, int>{};
+    if (rawAnswers is Map) {
+      rawAnswers.forEach((k, v) {
+        if (v is int) {
+          parsedAnswers[k.toString()] = v;
+        }
+      });
+    }
     return QuizPart(
       id: json['id'] ?? '',
       title: json['title'] ?? '',
@@ -80,6 +91,7 @@ class QuizPart {
       completedAt: json['completedAt'],
       lastScore: json['lastScore'],
       shuffleQuestions: json['shuffleQuestions'] ?? false,
+      lastAnswers: parsedAnswers,
     );
   }
 
@@ -92,6 +104,7 @@ class QuizPart {
       'completedAt': completedAt,
       'lastScore': lastScore,
       'shuffleQuestions': shuffleQuestions,
+      'lastAnswers': lastAnswers,
     };
   }
 }

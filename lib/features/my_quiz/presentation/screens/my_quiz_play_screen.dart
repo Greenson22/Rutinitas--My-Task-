@@ -31,6 +31,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   bool _showHint = false;
   int _partScore = 0;
   bool _partFinished = false;
+  bool _isReviewMode = false;
 
   static const List<String> _correctAppreciations = [
     'Luar biasa! Jawabanmu tepat! 🎉',
@@ -110,11 +111,47 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
       _showHint = false;
       _partScore = 0;
       _partFinished = false;
+      _isReviewMode = false;
+    });
+  }
+
+  void _startReviewPart(int partIndex) {
+    final part = _quizData!.parts[partIndex];
+    if (part.questions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Bagian ini belum memiliki soal.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    final restoredAnswers = <int, int>{};
+    for (int i = 0; i < part.questions.length; i++) {
+      final ans = part.lastAnswers[part.questions[i].id];
+      if (ans != null) {
+        restoredAnswers[i] = ans;
+      }
+    }
+
+    setState(() {
+      _activePartIndex = partIndex;
+      _activeQuestions = List<QuizQuestion>.from(part.questions);
+      _currentQuestionIndex = 0;
+      _answeredOptions
+        ..clear()
+        ..addAll(restoredAnswers);
+      _selectedOptionIndex = _answeredOptions[0];
+      _showHint = false;
+      _partScore = part.lastScore ?? 0;
+      _partFinished = false;
+      _isReviewMode = true;
     });
   }
 
   void _selectOption(int optionIndex) {
-    if (_selectedOptionIndex != null) return;
+    if (_isReviewMode || _selectedOptionIndex != null) return;
     final question = _activeQuestions[_currentQuestionIndex];
     final isCorrect = optionIndex == question.correctIndex;
 
@@ -137,6 +174,11 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
       part.isCompleted = true;
       part.completedAt = DateTime.now().toIso8601String();
       part.lastScore = _partScore;
+      part.lastAnswers = {
+        for (int i = 0; i < _activeQuestions.length; i++)
+          if (_answeredOptions.containsKey(i))
+            _activeQuestions[i].id: _answeredOptions[i]!,
+      };
       await _fileService.saveQuiz(_quizData!);
       if (!mounted) return;
       setState(() {
@@ -252,7 +294,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   }
 
   Future<void> _confirmExitPart() async {
-    if (_partFinished) {
+    if (_partFinished || _isReviewMode) {
       _backToParts();
       return;
     }
@@ -856,8 +898,82 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    onPressed: () => _startPart(index),
-                    child: Text(part.isCompleted ? 'Ulangi' : 'Mulai'),
+                    onPressed: () {
+                      if (!part.isCompleted) {
+                        _startPart(index);
+                        return;
+                      }
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => BasePopupDialog(
+                          themeColor: _themeColor,
+                          titleColor: Colors.white,
+                          title: Text(
+                            part.title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          content: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor:
+                                        _themeColor.withValues(alpha: 0.12),
+                                    child: Icon(
+                                      Icons.replay_rounded,
+                                      color: _themeColor,
+                                    ),
+                                  ),
+                                  title: const Text(
+                                    'Ulangi Bagian',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.w600),
+                                  ),
+                                  subtitle: const Text(
+                                    'Kerjakan ulang soal dari awal',
+                                  ),
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    _startPart(index);
+                                  },
+                                ),
+                                const SizedBox(height: 6),
+                                ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor:
+                                        Colors.teal.withValues(alpha: 0.12),
+                                    child: const Icon(
+                                      Icons.visibility_outlined,
+                                      color: Colors.teal,
+                                    ),
+                                  ),
+                                  title: const Text(
+                                    'Tinjau Ulang',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.w600),
+                                  ),
+                                  subtitle: const Text(
+                                    'Lihat kembali jawaban terakhir',
+                                  ),
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    _startReviewPart(index);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    child: Text(part.isCompleted ? 'Opsi' : 'Mulai'),
                   ),
                 ],
               ),
@@ -1165,6 +1281,31 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   onPressed: _backToParts,
                   icon: const Icon(Icons.list_alt),
                   label: const Text('Kembali ke Daftar Bagian'),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _themeColor,
+                      side: BorderSide(color: _themeColor),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _partFinished = false;
+                        _isReviewMode = true;
+                        _currentQuestionIndex = 0;
+                        _selectedOptionIndex = _answeredOptions[0];
+                        _showHint = false;
+                      });
+                    },
+                    icon: const Icon(Icons.visibility_outlined),
+                    label: const Text('Lihat Semua Jawaban'),
+                  ),
                 ),
               ],
             ),
