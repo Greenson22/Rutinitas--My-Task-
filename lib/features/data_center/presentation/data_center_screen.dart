@@ -7,6 +7,7 @@ import '../../../core/services/assistive_ball_service.dart';
 import 'package:rutinitasku/features/data_center/presentation/backup/backup_tab.dart';
 import 'package:rutinitasku/features/data_center/presentation/local_sharing/local_sharing_tab.dart';
 import 'package:rutinitasku/core/presentation/widgets/adaptive_banner_ad.dart'; // <--- IMPORT WIDGET ADMOB BARU DARI CORE[cite: 2, 4]
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../core/presentation/widgets/drawer_menu.dart';
 import '../../task_master_new/data/repositories/task_repository_factory.dart';
@@ -239,21 +240,192 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
   // =========================================================================
   // LOGIKA OVERWRITE TOTAL SELURUH ISI ZIP (Dibutuhkan oleh kedua Tab)
   // =========================================================================
+  Widget _buildZipSummaryRow(String label, int count, {bool isSingle = false}) {
+    final bool exists = count > 0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Icon(
+            exists ? Icons.check_circle : Icons.cancel,
+            size: 16,
+            color: exists ? Colors.green : Colors.grey,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+          Text(
+            exists ? (isSingle ? 'Ada' : '$count file') : 'Tidak ada',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: exists ? Colors.green[700] : Colors.grey[600],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _importAllFromZip(File zipFile) async {
     try {
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => BasePopupDialog(
+          title: const Text(
+            'Menganalisis File Backup',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
+          themeColor: Colors.indigo,
+          titleColor: Colors.white,
+          content: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text(
+                  'Sedang memeriksa isi file ZIP...',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
       List<int> bytes = await zipFile.readAsBytes();
       Archive archive = ZipDecoder().decodeBytes(bytes);
 
-      // Validasi file Task Master lebih dulu. Bila file di dalam ZIP tidak
-      // valid, seluruh proses restore dibatalkan sebelum data lama disentuh.
       const taskEntryName = 'my_tasks.json';
       ArchiveFile? taskArchiveFile;
+      int jurnalCount = 0;
+      int checklistCount = 0;
+      int notesCount = 0;
+      int promptsCount = 0;
+      int myQuizCount = 0;
+      int documentsCount = 0;
+
       for (final file in archive.files) {
-        if (file.isFile && file.name == taskEntryName) {
+        if (!file.isFile) continue;
+        if (file.name == taskEntryName) {
           taskArchiveFile = file;
-          break;
+        } else if (file.name.startsWith('jurnal_aktivitas/')) {
+          jurnalCount++;
+        } else if (file.name.startsWith('checklist/')) {
+          checklistCount++;
+        } else if (file.name.startsWith('notes/')) {
+          notesCount++;
+        } else if (file.name.startsWith('prompts/')) {
+          promptsCount++;
+        } else if (file.name.startsWith('my_quiz/')) {
+          myQuizCount++;
+        } else if (file.name.startsWith('my_documents/')) {
+          documentsCount++;
         }
       }
+
+      if (mounted && Navigator.of(context, rootNavigator: true).canPop()) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+      if (!mounted) return;
+
+      final bool? confirmed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => BasePopupDialog(
+          title: const Text(
+            'Konfirmasi Import Backup',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
+          themeColor: Colors.indigo,
+          titleColor: Colors.white,
+          content: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'File: ${zipFile.path.split('/').last}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Isi di dalam ZIP:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                const SizedBox(height: 6),
+                _buildZipSummaryRow('Task Master', taskArchiveFile != null ? 1 : 0, isSingle: true),
+                _buildZipSummaryRow('Activity Jurnal', jurnalCount),
+                _buildZipSummaryRow('My Checklist', checklistCount),
+                _buildZipSummaryRow('MyNote', notesCount),
+                _buildZipSummaryRow('My Prompt', promptsCount),
+                _buildZipSummaryRow('MyQuiz', myQuizCount),
+                _buildZipSummaryRow('My Documents', documentsCount),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Colors.amber.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  child: Text(
+                    documentsCount > 0
+                        ? 'Perhatian: Semua data fitur (termasuk My Documents) akan dihapus dan diganti dengan isi ZIP.'
+                        : 'Perhatian: Data Task Master, Activity Jurnal, My Checklist, MyNote, My Prompt, dan MyQuiz akan dihapus dan diganti dengan isi ZIP (meskipun kosong di ZIP).\nMy Documents tidak ada di ZIP sehingga tetap aman dan tidak dihapus.',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('Batal'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.indigo,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Lanjutkan Import'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      if (confirmed != true) return;
+
+      // Validasi file Task Master lebih dulu. Bila file di dalam ZIP tidak
+      // valid, seluruh proses restore dibatalkan sebelum data lama disentuh.
       String? taskContent;
       if (taskArchiveFile != null) {
         taskContent = utf8.decode(taskArchiveFile.content as List<int>);
@@ -300,23 +472,18 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
         documentsDir.createSync(recursive: true);
       }
 
-      bool hasMyQuizInZip = archive.any(
-        (file) => file.isFile && file.name.startsWith('my_quiz/'),
-      );
-      if (hasMyQuizInZip) {
-        final appDir = await getApplicationDocumentsDirectory();
-        final myQuizGroupsDir = Directory('${appDir.path}/my_quiz_groups');
-        if (myQuizGroupsDir.existsSync()) {
-          myQuizGroupsDir.deleteSync(recursive: true);
-        }
-        myQuizGroupsDir.createSync(recursive: true);
-
-        final myQuizDir = Directory('${appDir.path}/my_quiz');
-        if (myQuizDir.existsSync()) {
-          myQuizDir.deleteSync(recursive: true);
-        }
-        myQuizDir.createSync(recursive: true);
+      final appDir = await getApplicationDocumentsDirectory();
+      final myQuizGroupsDir = Directory('${appDir.path}/my_quiz_groups');
+      if (myQuizGroupsDir.existsSync()) {
+        myQuizGroupsDir.deleteSync(recursive: true);
       }
+      myQuizGroupsDir.createSync(recursive: true);
+
+      final myQuizDir = Directory('${appDir.path}/my_quiz');
+      if (myQuizDir.existsSync()) {
+        myQuizDir.deleteSync(recursive: true);
+      }
+      myQuizDir.createSync(recursive: true);
 
       for (ArchiveFile file in archive) {
         if (file.isFile) {
@@ -449,49 +616,7 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
         File selectedZipFile = File(result.files.single.path!);
 
         if (!mounted) return;
-        final bool confirm =
-            await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                title: Row(
-                  children: const [
-                    Icon(Icons.warning_amber_rounded, color: Colors.amber),
-                    SizedBox(width: 8),
-                    Text('Import & Restore ZIP?'),
-                  ],
-                ),
-                content: Text(
-                  'Apakah Anda yakin ingin memulihkan data dari berkas luar "${selectedZipFile.path.split('/').last}"?\n\n*Peringatan: Seluruh data aktif aplikasi saat ini akan dihapus dan ditimpa.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text(
-                      'Batal',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.indigo,
-                    ),
-                    child: const Text(
-                      'Ya, Restore',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
-            ) ??
-            false;
-
-        if (confirm) {
-          _importAllFromZip(selectedZipFile);
-        }
+        _importAllFromZip(selectedZipFile);
       }
     } catch (e) {
       debugPrint("Gagal mengimport file cadangan ZIP: $e");
