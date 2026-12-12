@@ -137,7 +137,7 @@ class QuizPart {
 
 class QuizData {
   final String id;
-  final String title;
+  String title;
   String createdAt;
   bool shuffleQuestions;
   bool shuffleOptions;

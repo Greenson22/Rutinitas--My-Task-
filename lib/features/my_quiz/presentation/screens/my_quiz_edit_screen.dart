@@ -1526,6 +1526,63 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                       ),
                     ),
                     const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(Icons.title_rounded, color: _themeColor),
+                      title: const Text(
+                        'Judul Kuis',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        _quizData!.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.edit_outlined, size: 20),
+                      onTap: () async {
+                        final ctrl = TextEditingController(
+                          text: _quizData!.title,
+                        );
+                        final newTitle = await showDialog<String>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Ubah Judul Kuis'),
+                            content: TextField(
+                              controller: ctrl,
+                              autofocus: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Judul Kuis',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('Batal'),
+                              ),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: _themeColor,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () {
+                                  final t = ctrl.text.trim();
+                                  if (t.isNotEmpty) Navigator.pop(ctx, t);
+                                },
+                                child: const Text('Simpan'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (newTitle == null) return;
+                        setState(() {
+                          _quizData!.title = newTitle;
+                        });
+                        setDialogState(() {});
+                        await _saveQuiz();
+                      },
+                    ),
+                    const Divider(height: 1),
                     SwitchListTile(
                       title: const Text(
                         'Acak Urutan Soal (Semua Bagian)',
