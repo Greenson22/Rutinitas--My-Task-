@@ -98,7 +98,19 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
             p.durationSeconds != null &&
             p.durationSeconds! > 0,
       );
-      if (hasRunning) {
+      final hasSequentialDelay = (_quizData!.unlockPartsSequentially &&
+              (_quizData!.sequentialDelaySeconds ?? 0) > 0) &&
+          _quizData!.parts.asMap().entries.any((e) {
+            if (e.key == 0 || e.value.isCompleted) return false;
+            final prev = _quizData!.parts[e.key - 1];
+            if (!prev.isCompleted || prev.completedAt == null) return false;
+            final completedAt = DateTime.tryParse(prev.completedAt!);
+            if (completedAt == null) return false;
+            final rem = (_quizData!.sequentialDelaySeconds ?? 0) -
+                DateTime.now().difference(completedAt).inSeconds;
+            return rem > -3;
+          });
+      if (hasRunning || hasSequentialDelay) {
         setState(() {});
       }
     });
@@ -898,14 +910,14 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    isAllCompleted
-                        ? Icons.emoji_events_rounded
-                        : Icons.quiz_rounded,
-                    color: isAllCompleted ? Colors.amberAccent : Colors.white,
-                    size: 28,
-                  ),
-                  const SizedBox(width: 10),
+                  if (isAllCompleted) ...[
+                    const Icon(
+                      Icons.emoji_events_rounded,
+                      color: Colors.amberAccent,
+                      size: 28,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
                     child: Text(
                       quiz.title,
@@ -1213,6 +1225,46 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
               (_quizData?.unlockPartsSequentially ?? false) &&
                   index > 0 &&
                   !quiz.parts[index - 1].isCompleted;
+          int? delayRemaining;
+          final delaySec = _quizData?.sequentialDelaySeconds ?? 0;
+          if (!isLockedBySequence &&
+              (_quizData?.unlockPartsSequentially ?? false) &&
+              index > 0 &&
+              !part.isCompleted &&
+              delaySec > 0) {
+            final prevPart = quiz.parts[index - 1];
+            if (prevPart.completedAt != null) {
+              final completedAt = DateTime.tryParse(prevPart.completedAt!);
+              if (completedAt != null) {
+                final elapsed =
+                    DateTime.now().difference(completedAt).inSeconds;
+                final rem = delaySec - elapsed;
+                if (rem > -3) {
+                  delayRemaining = rem;
+                }
+              }
+            }
+          }
+          final isWaitingDelay = delayRemaining != null && delayRemaining > 0;
+          final isDelayGreenHold =
+              delayRemaining != null && delayRemaining <= 0;
+          final Color? delayButtonColor = isWaitingDelay
+              ? Color.lerp(
+                  Colors.green,
+                  Colors.redAccent,
+                  (delayRemaining / delaySec).clamp(0.0, 1.0),
+                )
+              : (isDelayGreenHold ? Colors.green : null);
+          final isPartInProgress = !part.isCompleted &&
+              part.startedAt != null &&
+              part.durationSeconds != null &&
+              part.durationSeconds! > 0 &&
+              (DateTime.tryParse(part.startedAt!) != null &&
+                  part.durationSeconds! -
+                          DateTime.now()
+                              .difference(DateTime.parse(part.startedAt!))
+                              .inSeconds >
+                      0);
           final Color? scoreColor =
               (part.isCompleted && part.questions.isNotEmpty)
                   ? _getScoreColor(part.lastScore ?? 0, part.questions.length)
@@ -1319,7 +1371,12 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isLockedBySequence
                             ? Colors.grey.shade400
-                            : (part.isCompleted ? Colors.teal : _themeColor),
+                            : (delayButtonColor ??
+                                (part.isCompleted
+                                    ? Colors.teal
+                                    : (isPartInProgress
+                                        ? Colors.amber.shade700
+                                        : _themeColor))),
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
@@ -1336,8 +1393,22 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                           );
                           return;
                         }
+                        if (isWaitingDelay) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Tunggu jedah waktu selesai (${_formatRemainingTime(delayRemaining!)}).',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
                         if (!part.isCompleted) {
                           _startPart(index);
+                          return;
+                        }
+                        if (!_quizData!.allowRetryPart) {
+                          _startReviewPart(index);
                           return;
                         }
                         final renderBox =
@@ -1391,7 +1462,17 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                       child: Text(
                         isLockedBySequence
                             ? 'Terkunci'
-                            : (part.isCompleted ? 'Opsi' : 'Mulai'),
+                            : (isWaitingDelay
+                                ? 'Tunggu ${_formatRemainingTime(delayRemaining!)}'
+                                : (isDelayGreenHold
+                                    ? 'Terbuka!'
+                                    : (part.isCompleted
+                                        ? (_quizData!.allowRetryPart
+                                            ? 'Opsi'
+                                            : 'Tinjau')
+                                        : (isPartInProgress
+                                            ? 'Lanjut'
+                                            : 'Mulai')))),
                       ),
                     ),
                   ),
