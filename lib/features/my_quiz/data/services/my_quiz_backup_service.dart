@@ -71,7 +71,12 @@ class MyQuizBackupService {
           final quizId = fileName.substring(0, fileName.length - 5);
           final content = await entity.readAsString();
           if (content.isNotEmpty) {
-            quizFiles[quizId] = jsonDecode(content);
+            if (content.trimLeft().startsWith('{')) {
+              quizFiles[quizId] = jsonDecode(content);
+            } else {
+              // File terenkripsi (AES-256), simpan apa adanya sebagai String
+              quizFiles[quizId] = content;
+            }
           }
         }
       }
@@ -143,7 +148,11 @@ class MyQuizBackupService {
       }
       for (final entry in quizFiles.entries) {
         final file = File('${quizDir.path}/${entry.key}.json');
-        await file.writeAsString(jsonEncode(entry.value));
+        if (entry.value is String) {
+          await file.writeAsString(entry.value as String);
+        } else {
+          await file.writeAsString(jsonEncode(entry.value));
+        }
       }
     }
   }
