@@ -8,6 +8,7 @@ import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
+import '../../../../core/utils/crypto_helper.dart';
 import '../../data/models/quiz_folder_model.dart';
 import '../../data/models/quiz_play_model.dart';
 import '../widgets/quiz_password_dialog.dart';
@@ -162,14 +163,15 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     QuizItem quiz, {
     BuildContext? anchorContext,
   }) async {
-    QuizData? data = _quizDataMap[quiz.id];
-    if (data == null) {
-      final isLocked = _lockedQuizMap[quiz.id] ?? false;
-      String? pwd;
-      if (isLocked) {
+    final isLocked = _lockedQuizMap[quiz.id] ?? false;
+    String? pwd;
+    if (isLocked) {
+      pwd = await _quizFileService.getSavedPassword(quiz.id) ??
+          await _quizFileService.getSavedEditPassword(quiz.id);
+      if ((pwd == null || pwd.isEmpty) && mounted) {
         final res = await QuizPasswordDialog.show(
           context,
-          title: 'Verifikasi Export Quiz',
+          title: 'Verifikasi Bagikan Quiz',
           fileName: '${quiz.id}.json',
           confirmLabel: 'Lanjutkan',
           showRememberCheckbox: false,
@@ -179,6 +181,9 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
         if (res == null || !mounted) return;
         pwd = res.password;
       }
+    }
+    QuizData? data = _quizDataMap[quiz.id];
+    if (data == null) {
       data = await _quizFileService.loadOrCreateDummyQuiz(
         quizId: quiz.id,
         title: quiz.title,
@@ -277,10 +282,13 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     }
 
     final jsonStr = const JsonEncoder.withIndent('  ').convert(exportData.toJson());
+    final outputStr = (isLocked && pwd != null && pwd.isNotEmpty)
+        ? CryptoHelper.encrypt(jsonStr, pwd)
+        : jsonStr;
     final tempDir = await getTemporaryDirectory();
     final fileName = '${quiz.id}.json';
     final tempFile = File('${tempDir.path}/$fileName');
-    await tempFile.writeAsString(jsonStr);
+    await tempFile.writeAsString(outputStr);
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(tempFile.path)],
@@ -299,36 +307,50 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     try {
       final file = File(result.files.single.path!);
       final content = await file.readAsString();
-      final decoded = jsonDecode(content) as Map<String, dynamic>;
-      final parsed = QuizData.fromJson(decoded);
       final newId = 'quiz_${DateTime.now().millisecondsSinceEpoch}';
-      final newQuizData = QuizData(
-        id: newId,
-        title: parsed.title.isEmpty ? 'Quiz Import' : parsed.title,
-        createdAt: DateTime.now().toIso8601String(),
-        shuffleQuestions: parsed.shuffleQuestions,
-        shuffleOptions: parsed.shuffleOptions,
-        allowRetryPart: parsed.allowRetryPart,
-        showResultAfterAllAnswered: parsed.showResultAfterAllAnswered,
-        unlockPartsSequentially: parsed.unlockPartsSequentially,
-        sequentialDelaySeconds: parsed.sequentialDelaySeconds,
-        participantName: parsed.participantName,
-        parts: parsed.parts,
-      );
-      await _quizFileService.saveQuiz(newQuizData);
+      final nowIso = DateTime.now().toIso8601String();
+      String quizTitle;
+
+      if (!content.trimLeft().startsWith('{')) {
+        // File terenkripsi: langsung salin apa adanya agar terkunci dan minta password saat dibuka
+        await _quizFileService.saveRawQuizContent(newId, content);
+        final rawName = result.files.single.name
+            .replaceAll(RegExp(r'\.json$', caseSensitive: false), '')
+            .trim();
+        quizTitle = rawName.isEmpty ? 'Quiz Terenkripsi' : rawName;
+      } else {
+        final decoded = jsonDecode(content) as Map<String, dynamic>;
+        final parsed = QuizData.fromJson(decoded);
+        quizTitle = parsed.title.isEmpty ? 'Quiz Import' : parsed.title;
+        final newQuizData = QuizData(
+          id: newId,
+          title: quizTitle,
+          createdAt: nowIso,
+          shuffleQuestions: parsed.shuffleQuestions,
+          shuffleOptions: parsed.shuffleOptions,
+          allowRetryPart: parsed.allowRetryPart,
+          showResultAfterAllAnswered: parsed.showResultAfterAllAnswered,
+          unlockPartsSequentially: parsed.unlockPartsSequentially,
+          sequentialDelaySeconds: parsed.sequentialDelaySeconds,
+          participantName: parsed.participantName,
+          parts: parsed.parts,
+        );
+        await _quizFileService.saveQuiz(newQuizData);
+      }
+
       final newItem = QuizItem(
         id: newId,
         groupId: widget.group.id,
         folderId: null,
-        title: newQuizData.title,
-        createdAt: newQuizData.createdAt,
+        title: quizTitle,
+        createdAt: nowIso,
       );
       _allQuizItems.add(newItem);
       await _saveQuizItems();
       await _loadData();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Quiz "${newQuizData.title}" berhasil diimport')),
+        SnackBar(content: Text('Quiz "$quizTitle" berhasil diimport')),
       );
     } catch (e) {
       if (!mounted) return;

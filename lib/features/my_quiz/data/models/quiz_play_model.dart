@@ -320,6 +320,11 @@ class QuizJsonFileService {
     return emptyQuiz;
   }
 
+  Future<void> saveRawQuizContent(String quizId, String rawContent) async {
+    final file = await _getQuizFile(quizId);
+    await file.writeAsString(rawContent, flush: true);
+  }
+
   Future<void> saveQuiz(QuizData quiz, {String? password}) async {
     final file = await _getQuizFile(quiz.id);
     final jsonStr = jsonEncode(quiz.toJson());
