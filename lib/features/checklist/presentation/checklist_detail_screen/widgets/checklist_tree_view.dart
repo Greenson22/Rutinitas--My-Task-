@@ -181,7 +181,7 @@ class ChecklistTreeView extends StatelessWidget {
                               Expanded(
                                 child: RichText(
                                   text: TextSpan(
-                                    text: item.hasLinkedDocument ? '📎 ${item.subjectName}' : item.subjectName,
+                                    text: _formatItemTitle(item),
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontFamily:
@@ -350,9 +350,7 @@ class ChecklistTreeView extends StatelessWidget {
                                         children: [
                                           RichText(
                                             text: TextSpan(
-                                              text: item.hasLinkedDocument
-                                                  ? '📎 ${item.subjectName}'
-                                                  : item.subjectName,
+                                              text: _formatItemTitle(item),
                                           style: TextStyle(
                                             fontSize: 14,
                                             fontFamily: 'Roboto',
@@ -835,5 +833,14 @@ class ChecklistTreeView extends StatelessWidget {
                 ),
       ],
     );
+  }
+
+  String _formatItemTitle(SubSubjectItem item) {
+    final suffixes = <String>[
+      if (item.hasLinkedDocument) '📎',
+      if (item.hasLinkedQuiz) '🧩',
+    ];
+    if (suffixes.isEmpty) return item.subjectName;
+    return '${item.subjectName} ${suffixes.join(' ')}';
   }
 }
