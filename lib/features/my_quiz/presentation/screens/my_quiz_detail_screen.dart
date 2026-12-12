@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
@@ -183,37 +185,31 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     }
     if (!mounted) return;
 
-    final choice = await showDialog<String>(
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final center = overlay.size.center(Offset.zero);
+    final choice = await showMenu<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.file_upload_outlined, color: Colors.indigo),
-            SizedBox(width: 8),
-            Text('Export File Kuis'),
-          ],
-        ),
-        content: const Text(
-          'Pilih mode export file kuis (.json):',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
+      position: RelativeRect.fromLTRB(
+        center.dx - 120,
+        center.dy - 60,
+        center.dx + 120,
+        center.dy + 60,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      items: AppPopupMenuHelper.buildEntries<String>(
+        [
+          const AppPopupMenuItemData<String>(
+            value: 'without_user',
+            label: 'Tanpa Data Pengguna (Reset)',
+            icon: Icons.restart_alt,
+            color: Colors.teal,
           ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.pop(ctx, 'without_user'),
-            icon: const Icon(Icons.restart_alt),
-            label: const Text('Tanpa Data Pengguna (Reset)'),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _themeColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(ctx, 'with_user'),
-            icon: const Icon(Icons.person_outline),
-            label: const Text('Dengan Data Pengguna'),
+          AppPopupMenuItemData<String>(
+            value: 'with_user',
+            label: 'Dengan Data Pengguna',
+            icon: Icons.person_outline,
+            color: _themeColor,
           ),
         ],
       ),
@@ -253,24 +249,25 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     } else {
       final confirmed = await ConfirmDialog.show(
         context: context,
-        title: 'Export Dengan Data Pengguna',
+        title: 'Bagikan Dengan Data Pengguna',
         message:
-            'File export akan menyertakan nama peserta, progres bagian, skor, dan riwayat jawaban Anda. Lanjutkan?',
-        confirmText: 'Export',
+            'File yang dibagikan akan menyertakan nama peserta, progres bagian, skor, dan riwayat jawaban Anda. Lanjutkan?',
+        confirmText: 'Bagikan',
       );
       if (!confirmed || !mounted) return;
     }
 
     final jsonStr = const JsonEncoder.withIndent('  ').convert(exportData.toJson());
     final safeTitle = quiz.title.replaceAll(RegExp(r'[^\w\s-]'), '_').trim();
-    final savedPath = await FilePicker.saveFile(
-      dialogTitle: 'Simpan File Kuis',
-      fileName: '${safeTitle.isEmpty ? quiz.id : safeTitle}.json',
-      bytes: utf8.encode(jsonStr),
-    );
-    if (savedPath == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('File kuis berhasil diexport')),
+    final tempDir = await getTemporaryDirectory();
+    final fileName = '${safeTitle.isEmpty ? quiz.id : safeTitle}.json';
+    final tempFile = File('${tempDir.path}/$fileName');
+    await tempFile.writeAsString(jsonStr);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(tempFile.path)],
+        text: quiz.title,
+      ),
     );
   }
 
@@ -1555,8 +1552,8 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                       ),
                                       const AppPopupMenuItemData<String>(
                                         value: 'export',
-                                        label: 'Export File Kuis',
-                                        icon: Icons.file_upload_outlined,
+                                        label: 'Bagikan File Kuis',
+                                        icon: Icons.share_outlined,
                                         color: Colors.deepPurple,
                                       ),
                                       AppPopupMenuItemData<String>(
