@@ -1173,14 +1173,26 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                               final createdAt = data?.createdAt ?? quiz.createdAt;
                               int earnedPoints = 0;
                               int totalPoints = 0;
+                              int completedTotalPoints = 0;
                               if (data != null) {
                                 for (final part in data.parts) {
                                   totalPoints += part.totalWeight;
                                   if (part.isCompleted) {
                                     earnedPoints += part.lastScore ?? 0;
+                                    completedTotalPoints += part.totalWeight;
                                   }
                                 }
                               }
+                              final gradeValue = completedTotalPoints <= 0
+                                  ? 0
+                                  : ((earnedPoints / completedTotalPoints) * 100)
+                                      .round()
+                                      .clamp(0, 100);
+                              final gradeColor = completedTotalPoints <= 0
+                                  ? Colors.grey.shade700
+                                  : ((earnedPoints / completedTotalPoints) >= 0.5
+                                      ? (Color.lerp(Colors.orange.shade800, Colors.green.shade700, ((earnedPoints / completedTotalPoints) - 0.5) * 2) ?? Colors.green.shade700)
+                                      : (Color.lerp(Colors.red.shade700, Colors.orange.shade800, (earnedPoints / completedTotalPoints) * 2) ?? Colors.red.shade700));
                               final isAllCorrect =
                                   totalPoints > 0 && earnedPoints == totalPoints;
 
@@ -1258,16 +1270,24 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                             const SizedBox(height: 2),
                                             _buildColoredDateTime(createdAt),
                                             const SizedBox(height: 2),
-                                            Text(
-                                              'Poin: $earnedPoints / $totalPoints  •  Nilai: ${totalPoints <= 0 ? 0 : ((earnedPoints / totalPoints) * 100).round().clamp(0, 100)}',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.bold,
-                                                color: totalPoints <= 0
-                                                    ? Colors.green
-                                                    : ((earnedPoints / totalPoints) >= 0.5
-                                                        ? (Color.lerp(Colors.orange, Colors.green, ((earnedPoints / totalPoints) - 0.5) * 2) ?? Colors.green)
-                                                        : (Color.lerp(Colors.red, Colors.orange, (earnedPoints / totalPoints) * 2) ?? Colors.red)),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 3,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: gradeColor.withValues(
+                                                    alpha: 0.12),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                'Poin: $earnedPoints / $totalPoints  •  Nilai: $gradeValue',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: gradeColor,
+                                                ),
                                               ),
                                             ),
                                           ],

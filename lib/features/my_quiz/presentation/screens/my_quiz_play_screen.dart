@@ -879,13 +879,17 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
 
     int earnedPoints = 0;
     int totalPoints = 0;
+    int completedTotalPoints = 0;
     for (final part in quiz.parts) {
       totalPoints += part.totalWeight;
       if (part.isCompleted) {
         earnedPoints += part.lastScore ?? 0;
+        completedTotalPoints += part.totalWeight;
       }
     }
     final isPerfectScore = totalPoints > 0 && earnedPoints == totalPoints;
+    final gradeValue = _calculateGrade(earnedPoints, completedTotalPoints);
+    final gradeColor = _getScoreColor(earnedPoints, completedTotalPoints);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -996,8 +1000,12 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
+                      color: Colors.black.withValues(alpha: 0.45),
                       borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: gradeColor.withValues(alpha: 0.5),
+                        width: 1,
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1011,9 +1019,9 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Poin: $earnedPoints / $totalPoints  •  Nilai: ${_calculateGrade(earnedPoints, totalPoints)}',
+                          'Poin: $earnedPoints / $totalPoints  •  Nilai: $gradeValue',
                           style: TextStyle(
-                            color: _getScoreColor(earnedPoints, totalPoints),
+                            color: gradeColor,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
