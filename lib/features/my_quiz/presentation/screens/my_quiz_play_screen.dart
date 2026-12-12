@@ -369,6 +369,16 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   }
 
   void _startReviewPart(int partIndex) {
+    if (_quizData!.isReviewLocked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Tinjauan belum dapat dibuka. Tersedia pada ${_formatDateTime(_quizData!.reviewAvailableAt!)}.',
+          ),
+        ),
+      );
+      return;
+    }
     final part = _quizData!.parts[partIndex];
     if (part.questions.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1861,6 +1871,52 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   },
                 ),
               ],
+              if (quiz.reviewAvailableAt != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: (quiz.isReviewLocked
+                              ? Colors.amberAccent
+                              : Colors.lightGreenAccent)
+                          .withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        quiz.isReviewLocked
+                            ? Icons.lock_clock_outlined
+                            : Icons.visibility_outlined,
+                        color: quiz.isReviewLocked
+                            ? Colors.amberAccent
+                            : Colors.lightGreenAccent,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          quiz.isReviewLocked
+                              ? 'Tinjauan dibuka pada: ${_formatDateTime(quiz.reviewAvailableAt!)}'
+                              : 'Tinjauan telah dibuka (${_formatDateTime(quiz.reviewAvailableAt!)})',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (quiz.isExpired) ...[
                 const SizedBox(height: 10),
                 Container(
@@ -2248,9 +2304,14 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   Builder(
                     builder: (btnContext) => ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: quiz.isExpired
-                            ? Colors.green.shade600
-                            : isLockedBySequence
+                        backgroundColor: ((quiz.isExpired ||
+                                    (part.isCompleted &&
+                                        !_quizData!.allowRetryPart)) &&
+                                quiz.isReviewLocked)
+                            ? Colors.grey.shade500
+                            : quiz.isExpired
+                                ? Colors.green.shade600
+                                : isLockedBySequence
                             ? Colors.grey.shade400
                             : (delayButtonColor ??
                                 (part.isCompleted
@@ -2753,31 +2814,33 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   icon: const Icon(Icons.list_alt),
                   label: const Text('Kembali ke Daftar Bagian'),
                 ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _themeColor,
-                      side: BorderSide(color: _themeColor),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                if (!_quizData!.isReviewLocked) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _themeColor,
+                        side: BorderSide(color: _themeColor),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
+                      onPressed: () {
+                        setState(() {
+                          _partFinished = false;
+                          _isReviewMode = true;
+                          _currentQuestionIndex = 0;
+                          _selectedOptionIndex = _answeredOptions[0];
+                          _showHint = false;
+                        });
+                      },
+                      icon: const Icon(Icons.visibility_outlined),
+                      label: const Text('Lihat Semua Jawaban'),
                     ),
-                    onPressed: () {
-                      setState(() {
-                        _partFinished = false;
-                        _isReviewMode = true;
-                        _currentQuestionIndex = 0;
-                        _selectedOptionIndex = _answeredOptions[0];
-                        _showHint = false;
-                      });
-                    },
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: const Text('Lihat Semua Jawaban'),
                   ),
-                ),
+                ],
               ],
             ),
           ),

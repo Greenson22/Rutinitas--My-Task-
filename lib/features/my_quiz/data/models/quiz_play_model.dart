@@ -149,6 +149,7 @@ class QuizData {
   bool requireParticipantName;
   String? expiresAt;
   int? expiryWarningSeconds;
+  String? reviewAvailableAt;
   final List<QuizPart> parts;
 
   QuizData({
@@ -165,6 +166,7 @@ class QuizData {
     this.requireParticipantName = false,
     this.expiresAt,
     this.expiryWarningSeconds = 60,
+    this.reviewAvailableAt,
     required this.parts,
   });
 
@@ -173,6 +175,13 @@ class QuizData {
     final dt = DateTime.tryParse(expiresAt!);
     if (dt == null) return false;
     return DateTime.now().isAfter(dt);
+  }
+
+  bool get isReviewLocked {
+    if (reviewAvailableAt == null || reviewAvailableAt!.isEmpty) return false;
+    final dt = DateTime.tryParse(reviewAvailableAt!);
+    if (dt == null) return false;
+    return DateTime.now().isBefore(dt);
   }
 
   factory QuizData.fromJson(Map<String, dynamic> json) {
@@ -192,6 +201,7 @@ class QuizData {
       expiryWarningSeconds: json.containsKey('expiryWarningSeconds')
           ? json['expiryWarningSeconds'] as int?
           : 60,
+      reviewAvailableAt: json['reviewAvailableAt'] as String?,
       parts: (json['parts'] as List<dynamic>? ?? [])
           .map((p) => QuizPart.fromJson(p as Map<String, dynamic>))
           .toList(),
@@ -213,6 +223,7 @@ class QuizData {
       'requireParticipantName': requireParticipantName,
       'expiresAt': expiresAt,
       'expiryWarningSeconds': expiryWarningSeconds,
+      'reviewAvailableAt': reviewAvailableAt,
       'parts': parts.map((p) => p.toJson()).toList(),
     };
   }

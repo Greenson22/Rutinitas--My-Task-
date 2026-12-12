@@ -1698,6 +1698,57 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                     const Divider(height: 1),
                     SwitchListTile(
                       title: const Text(
+                        'Jadwalkan Waktu Tinjau',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        _quizData!.reviewAvailableAt == null
+                            ? 'Tinjauan langsung tersedia setelah selesai'
+                            : 'Dibuka: ${_formatExpiryText(_quizData!.reviewAvailableAt!)}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      value: _quizData!.reviewAvailableAt != null,
+                      activeThumbColor: _themeColor,
+                      onChanged: (val) async {
+                        if (!val) {
+                          setState(() {
+                            _quizData!.reviewAvailableAt = null;
+                          });
+                          setDialogState(() {});
+                          await _saveQuiz();
+                          return;
+                        }
+                        final now = DateTime.now();
+                        final pickedDate = await showDatePicker(
+                          context: context,
+                          initialDate: now.add(const Duration(days: 1)),
+                          firstDate: now,
+                          lastDate: DateTime(2100),
+                        );
+                        if (pickedDate == null || !context.mounted) return;
+                        final pickedTime = await showTimePicker(
+                          context: context,
+                          initialTime: const TimeOfDay(hour: 12, minute: 0),
+                        );
+                        if (pickedTime == null || !context.mounted) return;
+                        final reviewDt = DateTime(
+                          pickedDate.year,
+                          pickedDate.month,
+                          pickedDate.day,
+                          pickedTime.hour,
+                          pickedTime.minute,
+                        );
+                        setState(() {
+                          _quizData!.reviewAvailableAt =
+                              reviewDt.toIso8601String();
+                        });
+                        setDialogState(() {});
+                        await _saveQuiz();
+                      },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text(
                         'Wajib Isi Nama Sebelum Bermain',
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
