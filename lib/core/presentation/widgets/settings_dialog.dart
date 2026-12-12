@@ -12,6 +12,7 @@ import 'package:rutinitasku/core/config/task_master_rollout.dart';
 import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:rutinitasku/features/multimedia/services/multimedia_opener_service.dart';
 import 'package:rutinitasku/features/myserver/presentation/screens/my_server_screen.dart';
+import 'package:rutinitasku/features/data_center/presentation/data_center_screen.dart';
 
 class SettingsDialog extends StatefulWidget {
   final String currentBaseDir;
@@ -1060,6 +1061,50 @@ class _SettingsDialogState extends State<SettingsDialog> {
                               MaterialPageRoute(
                                 builder: (_) => const MyServerScreen(),
                                 settings: const RouteSettings(name: 'MyServer'),
+                              ),
+                            );
+                          },
+                        ),
+                        ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 4,
+                          ),
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.indigo.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.storage,
+                              color: Colors.indigo,
+                              size: 19,
+                            ),
+                          ),
+                          title: const Text(
+                            'Data Center',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                          subtitle: const Text(
+                            'Backup, restore, dan berbagi data antar perangkat.',
+                            style: TextStyle(fontSize: 11, color: Colors.black54),
+                          ),
+                          trailing: const Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 14,
+                            color: Colors.grey,
+                          ),
+                          onTap: () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const DataCenterScreen(),
+                                settings: const RouteSettings(name: 'DataCenter'),
                               ),
                             );
                           },

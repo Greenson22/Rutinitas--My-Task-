@@ -394,24 +394,6 @@ class _DrawerMenuState extends State<DrawerMenu> {
               },
             ),
 
-          // 8. Menu Data Center (Utilitas Penyimpanan)
-          _buildMenuTile(
-            icon: Icons.storage,
-            title: 'Data Center',
-            isActive: widget.isDataCenterActive,
-            onTap: () {
-              Navigator.pop(context);
-              if (!widget.isDataCenterActive) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const DataCenterScreen(),
-                  ),
-                );
-              }
-            },
-          ),
-
           const Divider(),
 
           // 9. Settings

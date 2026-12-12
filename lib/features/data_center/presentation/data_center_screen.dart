@@ -774,7 +774,6 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
             ],
           ),
         ),
-        drawer: const DrawerMenu(isDataCenterActive: true),
         body: Stack(
           children: [
             TabBarView(
