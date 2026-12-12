@@ -237,10 +237,20 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     part.startedAt = null;
     part.completedAt = DateTime.now().toIso8601String();
     part.lastScore = _partScore;
+    final originalById = {for (final q in part.questions) q.id: q};
     part.lastAnswers = {
       for (int i = 0; i < _activeQuestions.length; i++)
         if (_answeredOptions.containsKey(i))
-          _activeQuestions[i].id: _answeredOptions[i]!,
+          _activeQuestions[i].id: () {
+            final chosenText =
+                _activeQuestions[i].options[_answeredOptions[i]!];
+            final origIdx = originalById[_activeQuestions[i].id]
+                ?.options
+                .indexOf(chosenText);
+            return (origIdx != null && origIdx >= 0)
+                ? origIdx
+                : _answeredOptions[i]!;
+          }(),
     };
     await _fileService.saveQuiz(
       _quizData!,
