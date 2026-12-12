@@ -1545,33 +1545,54 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                         );
                         final newTitle = await showDialog<String>(
                           context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Ubah Judul Kuis'),
-                            content: TextField(
-                              controller: ctrl,
-                              autofocus: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Judul Kuis',
-                                border: OutlineInputBorder(),
+                          builder: (ctx) => BasePopupDialog(
+                            title: const Row(
+                              children: [
+                                Icon(Icons.title_rounded, color: Colors.white),
+                                SizedBox(width: 8),
+                                Text('Ubah Judul Kuis'),
+                              ],
+                            ),
+                            titleColor: Colors.white,
+                            themeColor: _themeColor,
+                            content: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: TextField(
+                                controller: ctrl,
+                                autofocus: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Judul Kuis',
+                                  border: OutlineInputBorder(),
+                                ),
                               ),
                             ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx),
-                                child: const Text('Batal'),
+                            footer: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
                               ),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: _themeColor,
-                                  foregroundColor: Colors.white,
-                                ),
-                                onPressed: () {
-                                  final t = ctrl.text.trim();
-                                  if (t.isNotEmpty) Navigator.pop(ctx, t);
-                                },
-                                child: const Text('Simpan'),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx),
+                                    child: const Text('Batal'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _themeColor,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    onPressed: () {
+                                      final t = ctrl.text.trim();
+                                      if (t.isNotEmpty) Navigator.pop(ctx, t);
+                                    },
+                                    child: const Text('Simpan'),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         );
                         if (newTitle == null) return;

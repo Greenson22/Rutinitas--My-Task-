@@ -1,6 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' as ui;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
@@ -554,85 +559,97 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
 
     final newName = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => BasePopupDialog(
         title: Row(
           children: [
-            Icon(Icons.badge_rounded, color: _themeColor),
+            const Icon(Icons.badge_rounded, color: Colors.white),
             const SizedBox(width: 8),
             Text(hasExistingName ? 'Ubah Nama Peserta' : 'Tambah Nama Peserta'),
           ],
         ),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.amber.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: Colors.amber.withValues(alpha: 0.45),
+        titleColor: Colors.white,
+        themeColor: _themeColor,
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Colors.amber.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 18,
+                        color: Colors.amber.shade800,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Nama hanya dapat diisi sekali tanpa password. Untuk mengubah nama di kemudian hari, diperlukan verifikasi password seperti pada Verifikasi Edit Quiz.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 18,
-                      color: Colors.amber.shade800,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Nama hanya dapat diisi sekali tanpa password. Untuk mengubah nama di kemudian hari, diperlukan verifikasi password seperti pada Verifikasi Edit Quiz.',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: nameCtrl,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama Peserta',
+                    hintText: 'Masukkan nama Anda',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.person_outline),
+                  ),
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) {
+                      return 'Nama tidak boleh kosong';
+                    }
+                    return null;
+                  },
                 ),
+              ],
+            ),
+          ),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal'),
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: nameCtrl,
-                autofocus: true,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Peserta',
-                  hintText: 'Masukkan nama Anda',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.person_outline),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themeColor,
+                  foregroundColor: Colors.white,
                 ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Nama tidak boleh kosong';
-                  }
-                  return null;
+                onPressed: () {
+                  if (!formKey.currentState!.validate()) return;
+                  Navigator.pop(ctx, nameCtrl.text.trim());
                 },
+                child: const Text('Simpan'),
               ),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _themeColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              if (!formKey.currentState!.validate()) return;
-              Navigator.pop(ctx, nameCtrl.text.trim());
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
       ),
     );
 
@@ -819,6 +836,339 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                 : _partFinished
                     ? _buildPartSummary()
                     : _buildQuestionView(),
+      ),
+    );
+  }
+
+  String _formatDurationLabel(Duration d) {
+    final totalSec = d.inSeconds < 0 ? 0 : d.inSeconds;
+    final h = totalSec ~/ 3600;
+    final m = (totalSec % 3600) ~/ 60;
+    final s = totalSec % 60;
+    if (h > 0) return '${h}j ${m}m ${s}d';
+    if (m > 0) return '${m}m ${s}d';
+    return '${s}d';
+  }
+
+  Future<void> _showUserReportDialog(QuizData quiz) async {
+    final completedParts = quiz.parts.where((p) => p.isCompleted).toList();
+    int earnedPoints = 0;
+    int totalPoints = 0;
+    int completedTotalPoints = 0;
+    DateTime? firstStart;
+    DateTime? lastEnd;
+
+    for (final part in quiz.parts) {
+      totalPoints += part.totalWeight;
+      if (part.startedAt != null) {
+        final sDt = DateTime.tryParse(part.startedAt!);
+        if (sDt != null && (firstStart == null || sDt.isBefore(firstStart))) {
+          firstStart = sDt;
+        }
+      }
+      if (part.completedAt != null) {
+        final eDt = DateTime.tryParse(part.completedAt!);
+        if (eDt != null && (lastEnd == null || eDt.isAfter(lastEnd))) {
+          lastEnd = eDt;
+        }
+      }
+      if (part.isCompleted) {
+        earnedPoints += part.lastScore ?? 0;
+        completedTotalPoints += part.totalWeight;
+      }
+    }
+    final gradeValue = _calculateGrade(earnedPoints, completedTotalPoints);
+    final gradeColor = _getScoreColor(earnedPoints, completedTotalPoints);
+    final totalDuration = (firstStart != null && lastEnd != null)
+        ? lastEnd.difference(firstStart)
+        : null;
+
+    final qrKey = GlobalKey();
+    final qrPayload = jsonEncode({
+      'quiz': quiz.title,
+      'nama': quiz.participantName.isEmpty ? '-' : quiz.participantName,
+      'selesai': '${completedParts.length}/${quiz.parts.length}',
+      'poin': '$earnedPoints/$totalPoints',
+      'nilai': gradeValue,
+      if (firstStart != null) 'mulai': _formatDateTime(firstStart.toIso8601String()),
+      if (lastEnd != null) 'akhir': _formatDateTime(lastEnd.toIso8601String()),
+      if (totalDuration != null) 'durasi': _formatDurationLabel(totalDuration),
+      'bagian': quiz.parts
+          .map((p) => {
+                'judul': p.title,
+                'status': p.isCompleted ? 'Selesai' : 'Belum',
+                'poin': '${p.lastScore ?? 0}/${p.totalWeight}',
+                if (p.startedAt != null) 'mulai': _formatDateTime(p.startedAt!),
+                if (p.completedAt != null) 'selesai': _formatDateTime(p.completedAt!),
+              })
+          .toList(),
+    });
+
+    final clipboardBuffer = StringBuffer()
+      ..writeln('=== LAPORAN HASIL KUIS ===')
+      ..writeln('Judul: ${quiz.title}')
+      ..writeln(
+        'Nama Peserta: ${quiz.participantName.isEmpty ? '-' : quiz.participantName}',
+      )
+      ..writeln('Bagian Selesai: ${completedParts.length} / ${quiz.parts.length}')
+      ..writeln('Total Poin: $earnedPoints / $totalPoints')
+      ..writeln('Nilai Akhir: $gradeValue / 100');
+    if (firstStart != null) {
+      clipboardBuffer.writeln(
+        'Waktu Mulai: ${_formatDateTime(firstStart.toIso8601String())}',
+      );
+    }
+    if (lastEnd != null) {
+      clipboardBuffer.writeln(
+        'Waktu Selesai: ${_formatDateTime(lastEnd.toIso8601String())}',
+      );
+    }
+    if (totalDuration != null) {
+      clipboardBuffer.writeln(
+        'Total Durasi: ${_formatDurationLabel(totalDuration)}',
+      );
+    }
+    clipboardBuffer.writeln('\n--- Rincian Per Bagian ---');
+    for (final p in quiz.parts) {
+      clipboardBuffer.writeln(
+        '• ${p.title}: ${p.isCompleted ? '${p.lastScore ?? 0}/${p.totalWeight} (Selesai)' : 'Belum'}',
+      );
+      if (p.startedAt != null) {
+        clipboardBuffer.writeln('  Mulai: ${_formatDateTime(p.startedAt!)}');
+      }
+      if (p.completedAt != null) {
+        clipboardBuffer.writeln('  Selesai: ${_formatDateTime(p.completedAt!)}');
+      }
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => BasePopupDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.assessment_outlined, color: Colors.white),
+            SizedBox(width: 8),
+            Text('Laporan & QR Hasil Kuis'),
+          ],
+        ),
+        titleColor: Colors.white,
+        themeColor: _themeColor,
+        content: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: RepaintBoundary(
+                  key: qrKey,
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade300),
+                    ),
+                    child: QrImageView(
+                      data: qrPayload,
+                      version: QrVersions.auto,
+                      size: 160,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _themeColor.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      quiz.title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Nama Peserta: ${quiz.participantName.isEmpty ? '-' : quiz.participantName}',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    Text(
+                      'Bagian Selesai: ${completedParts.length} / ${quiz.parts.length}',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    Text(
+                      'Total Poin: $earnedPoints / $totalPoints',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    if (firstStart != null)
+                      Text(
+                        'Mulai Keseluruhan: ${_formatDateTime(firstStart.toIso8601String())}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    if (lastEnd != null)
+                      Text(
+                        'Akhir Keseluruhan: ${_formatDateTime(lastEnd.toIso8601String())}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    if (totalDuration != null)
+                      Text(
+                        'Lama Waktu: ${_formatDurationLabel(totalDuration)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Nilai Akhir: $gradeValue / 100',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: gradeColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Rincian Per Bagian',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              const SizedBox(height: 6),
+              ...quiz.parts.map((part) {
+                final partScore = part.lastScore ?? 0;
+                final partTotal = part.totalWeight;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            part.isCompleted
+                                ? Icons.check_circle
+                                : Icons.radio_button_unchecked,
+                            size: 16,
+                            color: part.isCompleted ? Colors.green : Colors.grey,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              part.title,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            part.isCompleted
+                                ? '$partScore / $partTotal'
+                                : 'Belum',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: part.isCompleted
+                                  ? _getScoreColor(partScore, partTotal)
+                                  : Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (part.startedAt != null || part.completedAt != null) ...[
+                        const SizedBox(height: 4),
+                        if (part.startedAt != null)
+                          Text(
+                            'Mulai: ${_formatDateTime(part.startedAt!)}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                        if (part.completedAt != null)
+                          Text(
+                            'Selesai: ${_formatDateTime(part.completedAt!)}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              TextButton.icon(
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                label: const Text('Salin'),
+                onPressed: () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: clipboardBuffer.toString()),
+                  );
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Laporan berhasil disalin ke clipboard'),
+                    ),
+                  );
+                },
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.download_rounded, size: 18),
+                label: const Text('Simpan QR'),
+                onPressed: () async {
+                  final boundary = qrKey.currentContext?.findRenderObject()
+                      as RenderRepaintBoundary?;
+                  if (boundary == null) return;
+                  final image = await boundary.toImage(pixelRatio: 3.0);
+                  final byteData =
+                      await image.toByteData(format: ui.ImageByteFormat.png);
+                  if (byteData == null) return;
+                  final savedPath = await FilePicker.saveFile(
+                    dialogTitle: 'Simpan QR Code',
+                    fileName: 'qr_${quiz.id}.png',
+                    bytes: byteData.buffer.asUint8List(),
+                  );
+                  if (savedPath == null || !mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('QR Code berhasil disimpan')),
+                  );
+                },
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Tutup'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1286,6 +1636,42 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                           SizedBox(width: 5),
                           Text(
                             'Salin Prompt AI',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => _showUserReportDialog(quiz),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.qr_code_2_rounded,
+                            color: Colors.white,
+                            size: 15,
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'Laporan & QR',
                             style: TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w600,
