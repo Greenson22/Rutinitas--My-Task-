@@ -240,6 +240,41 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
   // =========================================================================
   // LOGIKA OVERWRITE TOTAL SELURUH ISI ZIP (Dibutuhkan oleh kedua Tab)
   // =========================================================================
+  Widget _buildImportResultRow(
+    String label,
+    bool isSuccess,
+    String statusText, {
+    bool isPreserved = false,
+  }) {
+    final Color statusColor = isSuccess
+        ? Colors.green[700]!
+        : (isPreserved ? Colors.blue[700]! : Colors.orange[700]!);
+    final IconData icon = isSuccess
+        ? Icons.check_circle
+        : (isPreserved ? Icons.shield_outlined : Icons.info_outline);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: statusColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(label, style: const TextStyle(fontSize: 13)),
+          ),
+          Text(
+            statusText,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: statusColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildZipSummaryRow(String label, int count, {bool isSingle = false}) {
     final bool exists = count > 0;
     return Padding(
@@ -323,7 +358,7 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
           taskArchiveFile = file;
         } else if (file.name.startsWith('jurnal_aktivitas/')) {
           jurnalCount++;
-        } else if (file.name.startsWith('checklist/')) {
+        } else if (file.name.startsWith('my_checklist/')) {
           checklistCount++;
         } else if (file.name.startsWith('notes/')) {
           notesCount++;
@@ -593,12 +628,98 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
       await _storageService.saveLastRestoreInfo(jsonEncode(infoData));
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Restore Berhasil! Seluruh data disinkronkan dari "$fileName".',
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => BasePopupDialog(
+          title: const Text(
+            'Hasil Import Backup',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
           ),
-          backgroundColor: Colors.teal,
+          themeColor: Colors.teal,
+          titleColor: Colors.white,
+          content: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'File: $fileName',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Waktu: $timeString',
+                  style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Ringkasan Status Fitur:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                const SizedBox(height: 6),
+                _buildImportResultRow(
+                  'Task Master',
+                  taskContent != null,
+                  taskContent != null ? 'Berhasil diimpor' : 'Dikosongkan (tidak ada di ZIP)',
+                ),
+                _buildImportResultRow(
+                  'Activity Jurnal',
+                  jurnalCount > 0,
+                  jurnalCount > 0 ? 'Berhasil ($jurnalCount file)' : 'Dikosongkan (tidak ada di ZIP)',
+                ),
+                _buildImportResultRow(
+                  'My Checklist',
+                  checklistCount > 0,
+                  checklistCount > 0 ? 'Berhasil ($checklistCount file)' : 'Dikosongkan (tidak ada di ZIP)',
+                ),
+                _buildImportResultRow(
+                  'MyNote',
+                  notesCount > 0,
+                  notesCount > 0 ? 'Berhasil ($notesCount file)' : 'Dikosongkan (tidak ada di ZIP)',
+                ),
+                _buildImportResultRow(
+                  'My Prompt',
+                  promptsCount > 0,
+                  promptsCount > 0 ? 'Berhasil ($promptsCount file)' : 'Dikosongkan (tidak ada di ZIP)',
+                ),
+                _buildImportResultRow(
+                  'MyQuiz',
+                  myQuizCount > 0,
+                  myQuizCount > 0 ? 'Berhasil ($myQuizCount file)' : 'Dikosongkan (tidak ada di ZIP)',
+                ),
+                _buildImportResultRow(
+                  'My Documents',
+                  documentsCount > 0,
+                  documentsCount > 0 ? 'Berhasil ($documentsCount file)' : 'Tetap aman (tidak dihapus)',
+                  isPreserved: documentsCount == 0,
+                ),
+              ],
+            ),
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.teal,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Tutup'),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     } catch (e) {
