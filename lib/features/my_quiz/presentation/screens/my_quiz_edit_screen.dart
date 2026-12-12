@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1706,32 +1707,266 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () async {
+                          final initialTotal =
+                              _quizData!.expiryWarningSeconds ?? 60;
+                          int hours = initialTotal ~/ 3600;
+                          int minutes = (initialTotal % 3600) ~/ 60;
+                          int seconds = initialTotal % 60;
+
                           final selected = await showDialog<int?>(
                             context: context,
-                            builder: (ctx) => SimpleDialog(
-                              title: const Text('Peringatan Hitung Mundur'),
-                              children: [
-                                SimpleDialogOption(
-                                  onPressed: () => Navigator.pop(ctx, 0),
-                                  child: const Text('Nonaktif'),
-                                ),
-                                SimpleDialogOption(
-                                  onPressed: () => Navigator.pop(ctx, 60),
-                                  child: const Text('1 Menit Sebelumnya (Default)'),
-                                ),
-                                SimpleDialogOption(
-                                  onPressed: () => Navigator.pop(ctx, 180),
-                                  child: const Text('3 Menit Sebelumnya'),
-                                ),
-                                SimpleDialogOption(
-                                  onPressed: () => Navigator.pop(ctx, 300),
-                                  child: const Text('5 Menit Sebelumnya'),
-                                ),
-                                SimpleDialogOption(
-                                  onPressed: () => Navigator.pop(ctx, 600),
-                                  child: const Text('10 Menit Sebelumnya'),
-                                ),
-                              ],
+                            builder: (ctx) => StatefulBuilder(
+                              builder: (ctx, setPickerState) {
+                                return BasePopupDialog(
+                                  title: const Row(
+                                    children: [
+                                      Icon(
+                                        Icons.timer_outlined,
+                                        color: Colors.white,
+                                      ),
+                                      SizedBox(width: 8),
+                                      Text('Peringatan Hitung Mundur'),
+                                    ],
+                                  ),
+                                  titleColor: Colors.white,
+                                  themeColor: _themeColor,
+                                  content: SingleChildScrollView(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        const Text(
+                                          'Pilih cepat atau geser waktu manual:',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: [
+                                            ActionChip(
+                                              label: const Text('Nonaktif'),
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, 0),
+                                            ),
+                                            ActionChip(
+                                              label: const Text('1 Menit'),
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, 60),
+                                            ),
+                                            ActionChip(
+                                              label: const Text('3 Menit'),
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, 180),
+                                            ),
+                                            ActionChip(
+                                              label: const Text('5 Menit'),
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, 300),
+                                            ),
+                                            ActionChip(
+                                              label: const Text('10 Menit'),
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, 600),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 16),
+                                        const Divider(),
+                                        const SizedBox(height: 8),
+                                        const Text(
+                                          'Atur Manual (Jam : Menit : Detik)',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        SizedBox(
+                                          height: 130,
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Column(
+                                                  children: [
+                                                    const Text(
+                                                      'Jam',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: Colors.grey,
+                                                      ),
+                                                    ),
+                                                    Expanded(
+                                                      child: CupertinoPicker(
+                                                        scrollController:
+                                                            FixedExtentScrollController(
+                                                          initialItem: hours,
+                                                        ),
+                                                        itemExtent: 34,
+                                                        onSelectedItemChanged:
+                                                            (val) {
+                                                          setPickerState(() {
+                                                            hours = val;
+                                                          });
+                                                        },
+                                                        children: List.generate(
+                                                          24,
+                                                          (i) => Center(
+                                                            child: Text(
+                                                              i
+                                                                  .toString()
+                                                                  .padLeft(
+                                                                      2, '0'),
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 16,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: Column(
+                                                  children: [
+                                                    const Text(
+                                                      'Menit',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: Colors.grey,
+                                                      ),
+                                                    ),
+                                                    Expanded(
+                                                      child: CupertinoPicker(
+                                                        scrollController:
+                                                            FixedExtentScrollController(
+                                                          initialItem: minutes,
+                                                        ),
+                                                        itemExtent: 34,
+                                                        onSelectedItemChanged:
+                                                            (val) {
+                                                          setPickerState(() {
+                                                            minutes = val;
+                                                          });
+                                                        },
+                                                        children: List.generate(
+                                                          60,
+                                                          (i) => Center(
+                                                            child: Text(
+                                                              i
+                                                                  .toString()
+                                                                  .padLeft(
+                                                                      2, '0'),
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 16,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: Column(
+                                                  children: [
+                                                    const Text(
+                                                      'Detik',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: Colors.grey,
+                                                      ),
+                                                    ),
+                                                    Expanded(
+                                                      child: CupertinoPicker(
+                                                        scrollController:
+                                                            FixedExtentScrollController(
+                                                          initialItem: seconds,
+                                                        ),
+                                                        itemExtent: 34,
+                                                        onSelectedItemChanged:
+                                                            (val) {
+                                                          setPickerState(() {
+                                                            seconds = val;
+                                                          });
+                                                        },
+                                                        children: List.generate(
+                                                          60,
+                                                          (i) => Center(
+                                                            child: Text(
+                                                              i
+                                                                  .toString()
+                                                                  .padLeft(
+                                                                      2, '0'),
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 16,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  footer: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 8,
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(ctx),
+                                          child: const Text('Batal'),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        ElevatedButton(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: _themeColor,
+                                            foregroundColor: Colors.white,
+                                          ),
+                                          onPressed: () {
+                                            final total = (hours * 3600) +
+                                                (minutes * 60) +
+                                                seconds;
+                                            Navigator.pop(ctx, total);
+                                          },
+                                          child: const Text('Simpan'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           );
                           if (selected == null) return;

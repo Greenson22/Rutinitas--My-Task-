@@ -415,6 +415,11 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
         _selectedOptionIndex = _answeredOptions[_currentQuestionIndex];
         _showHint = false;
       });
+    } else if (_isReviewMode) {
+      setState(() {
+        _activePartIndex = null;
+        _isReviewMode = false;
+      });
     } else {
       await _finishPart();
     }
@@ -2047,7 +2052,74 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
             ),
           ),
         ],
-        if (hasAnswered) ...[
+        if (_isReviewMode) ...[
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _themeColor,
+                      side: BorderSide(
+                        color: _currentQuestionIndex > 0
+                            ? _themeColor
+                            : Colors.grey.shade300,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _currentQuestionIndex > 0
+                        ? () {
+                            setState(() {
+                              _currentQuestionIndex--;
+                              _selectedOptionIndex =
+                                  _answeredOptions[_currentQuestionIndex];
+                              _showHint = false;
+                            });
+                          }
+                        : null,
+                    icon: const Icon(Icons.chevron_left),
+                    label: const Text(
+                      'Sebelumnya',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _themeColor,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _nextQuestion,
+                    icon: Icon(
+                      _currentQuestionIndex < _activeQuestions.length - 1
+                          ? Icons.chevron_right
+                          : Icons.check_circle_outline,
+                    ),
+                    iconAlignment: IconAlignment.end,
+                    label: Text(
+                      _currentQuestionIndex < _activeQuestions.length - 1
+                          ? 'Berikutnya'
+                          : 'Selesai',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ] else if (hasAnswered) ...[
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
