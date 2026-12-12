@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
+import '../../../multimedia/presentation/dialogs/multimedia_image_dialog.dart';
 import '../../data/models/quiz_folder_model.dart';
 import '../../data/models/quiz_play_model.dart';
 import '../widgets/quiz_password_dialog.dart';
@@ -293,7 +296,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     if (_activePartIndex == null || _quizData == null) return;
     final part = _quizData!.parts[_activePartIndex!];
     part.isCompleted = true;
-    part.startedAt = null;
+    // Pertahankan part.startedAt agar riwayat waktu mulai tetap tercatat di laporan.
     part.completedAt = DateTime.now().toIso8601String();
     part.lastScore = _partScore;
     final originalById = {for (final q in part.questions) q.id: q};
@@ -842,12 +845,14 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
 
   String _formatDurationLabel(Duration d) {
     final totalSec = d.inSeconds < 0 ? 0 : d.inSeconds;
-    final h = totalSec ~/ 3600;
+    final days = totalSec ~/ 86400;
+    final h = (totalSec % 86400) ~/ 3600;
     final m = (totalSec % 3600) ~/ 60;
     final s = totalSec % 60;
-    if (h > 0) return '${h}j ${m}m ${s}d';
-    if (m > 0) return '${m}m ${s}d';
-    return '${s}d';
+    if (days > 0) return '$days hari $h jam $m menit $s detik';
+    if (h > 0) return '$h jam $m menit $s detik';
+    if (m > 0) return '$m menit $s detik';
+    return '$s detik';
   }
 
   Future<void> _showUserReportDialog(QuizData quiz) async {
@@ -868,8 +873,13 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
       }
       if (part.completedAt != null) {
         final eDt = DateTime.tryParse(part.completedAt!);
-        if (eDt != null && (lastEnd == null || eDt.isAfter(lastEnd))) {
-          lastEnd = eDt;
+        if (eDt != null) {
+          if (lastEnd == null || eDt.isAfter(lastEnd)) {
+            lastEnd = eDt;
+          }
+          if (firstStart == null || eDt.isBefore(firstStart)) {
+            firstStart = eDt;
+          }
         }
       }
       if (part.isCompleted) {
@@ -960,19 +970,36 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
-                child: RepaintBoundary(
-                  key: qrKey,
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey.shade300),
-                    ),
-                    child: QrImageView(
-                      data: qrPayload,
-                      version: QrVersions.auto,
-                      size: 160,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () async {
+                    final boundary = qrKey.currentContext?.findRenderObject()
+                        as RenderRepaintBoundary?;
+                    if (boundary == null) return;
+                    final image = await boundary.toImage(pixelRatio: 3.0);
+                    final byteData =
+                        await image.toByteData(format: ui.ImageByteFormat.png);
+                    if (byteData == null || !ctx.mounted) return;
+                    final tempDir = await getTemporaryDirectory();
+                    final tempFile = File('${tempDir.path}/qr_${quiz.id}.png');
+                    await tempFile.writeAsBytes(byteData.buffer.asUint8List());
+                    if (!ctx.mounted) return;
+                    await MultimediaImageDialog.show(ctx, tempFile);
+                  },
+                  child: RepaintBoundary(
+                    key: qrKey,
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: QrImageView(
+                        data: qrPayload,
+                        version: QrVersions.auto,
+                        size: 160,
+                      ),
                     ),
                   ),
                 ),
@@ -1119,52 +1146,142 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
           ),
         ),
         footer: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 8,
-            runSpacing: 4,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              TextButton.icon(
-                icon: const Icon(Icons.copy_rounded, size: 18),
-                label: const Text('Salin'),
-                onPressed: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: clipboardBuffer.toString()),
-                  );
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Laporan berhasil disalin ke clipboard'),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: const Text('Salin', style: TextStyle(fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: clipboardBuffer.toString()),
+                        );
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Laporan berhasil disalin ke clipboard'),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.share_outlined, size: 16),
+                      label: const Text('QR', style: TextStyle(fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
+                      onPressed: () async {
+                        final boundary = qrKey.currentContext?.findRenderObject()
+                            as RenderRepaintBoundary?;
+                        if (boundary == null) return;
+                        final image = await boundary.toImage(pixelRatio: 3.0);
+                        final byteData = await image.toByteData(
+                            format: ui.ImageByteFormat.png);
+                        if (byteData == null) return;
+                        final tempDir = await getTemporaryDirectory();
+                        final tempFile =
+                            File('${tempDir.path}/qr_${quiz.id}.png');
+                        await tempFile
+                            .writeAsBytes(byteData.buffer.asUint8List());
+                        await SharePlus.instance.share(
+                          ShareParams(
+                            files: [XFile(tempFile.path)],
+                            text: 'Laporan Kuis: ${quiz.title}',
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Builder(
+                      builder: (btnCtx) => OutlinedButton.icon(
+                        icon: const Icon(Icons.description_outlined, size: 16),
+                        label: const Text('.md/.txt',
+                            style: TextStyle(fontSize: 12)),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                        onPressed: () async {
+                          final overlay = Overlay.of(btnCtx)
+                              .context
+                              .findRenderObject() as RenderBox;
+                          final box = btnCtx.findRenderObject() as RenderBox;
+                          final offset = box.localToGlobal(
+                            Offset.zero,
+                            ancestor: overlay,
+                          );
+                          final ext = await showMenu<String>(
+                            context: btnCtx,
+                            position: RelativeRect.fromRect(
+                              Rect.fromLTWH(
+                                offset.dx,
+                                offset.dy,
+                                box.size.width,
+                                box.size.height,
+                              ),
+                              Offset.zero & overlay.size,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            items: AppPopupMenuHelper.buildEntries<String>(
+                              [
+                                const AppPopupMenuItemData<String>(
+                                  value: 'md',
+                                  label: 'Markdown (.md)',
+                                  icon: Icons.code_rounded,
+                                  color: Colors.indigo,
+                                ),
+                                const AppPopupMenuItemData<String>(
+                                  value: 'txt',
+                                  label: 'Teks Biasa (.txt)',
+                                  icon: Icons.text_snippet_outlined,
+                                  color: Colors.teal,
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ext == null) return;
+                          final tempDir = await getTemporaryDirectory();
+                          final tempFile = File(
+                            '${tempDir.path}/laporan_${quiz.id}.$ext',
+                          );
+                          await tempFile
+                              .writeAsString(clipboardBuffer.toString());
+                          await SharePlus.instance.share(
+                            ShareParams(
+                              files: [XFile(tempFile.path)],
+                              text: 'Laporan Kuis: ${quiz.title}',
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.download_rounded, size: 18),
-                label: const Text('Simpan QR'),
-                onPressed: () async {
-                  final boundary = qrKey.currentContext?.findRenderObject()
-                      as RenderRepaintBoundary?;
-                  if (boundary == null) return;
-                  final image = await boundary.toImage(pixelRatio: 3.0);
-                  final byteData =
-                      await image.toByteData(format: ui.ImageByteFormat.png);
-                  if (byteData == null) return;
-                  final savedPath = await FilePicker.saveFile(
-                    dialogTitle: 'Simpan QR Code',
-                    fileName: 'qr_${quiz.id}.png',
-                    bytes: byteData.buffer.asUint8List(),
-                  );
-                  if (savedPath == null || !mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('QR Code berhasil disimpan')),
-                  );
-                },
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Tutup'),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _themeColor,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Tutup'),
+                ),
               ),
             ],
           ),
