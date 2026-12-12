@@ -562,8 +562,21 @@ class _RawJsonEditorDialogState extends State<RawJsonEditorDialog> {
       footer: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
           children: [
+            OutlinedButton.icon(
+              icon: const Icon(Icons.content_paste_rounded, size: 17),
+              label: const Text('Tempel'),
+              onPressed: () async {
+                final data = await Clipboard.getData(Clipboard.kTextPlain);
+                final text = data?.text;
+                if (text != null && text.isNotEmpty && mounted) {
+                  setState(() {
+                    _controller.text = text;
+                  });
+                }
+              },
+            ),
+            const Spacer(),
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Batal'),
