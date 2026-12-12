@@ -1856,7 +1856,7 @@ class BackupTabState extends State<BackupTab> {
                             },
                           )
                         : const Icon(Icons.folder_zip, color: Colors.amber),
-                    title: _buildColoredBackupFileName(fileName),
+                    title: buildColoredBackupFileName(fileName),
                     trailing: _isSelectionMode
                         ? null
                         : PopupMenuButton<String>(

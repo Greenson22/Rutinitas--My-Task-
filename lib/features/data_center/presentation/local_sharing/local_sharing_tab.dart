@@ -357,7 +357,7 @@ class LocalSharingTabState extends State<LocalSharingTab> {
                             },
                           )
                         : const Icon(Icons.cloud_download, color: Colors.teal),
-                    title: Text(fileName),
+                    title: buildColoredBackupFileName(fileName),
                     trailing: _isServerSelectionMode
                         ? null
                         : IconButton(

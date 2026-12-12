@@ -170,27 +170,23 @@ class LastRestoreBanner extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Expanded(
-                          child: RichText(
-                            overflow: TextOverflow.ellipsis,
-                            text: TextSpan(
-                              style: const TextStyle(fontSize: 11),
-                              children: [
-                                TextSpan(
-                                  text: 'Berkas: ',
-                                  style: TextStyle(
-                                    color: Colors.grey[700],
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                          child: Row(
+                            children: [
+                              Text(
+                                'Berkas: ',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey[700],
+                                  fontWeight: FontWeight.w500,
                                 ),
-                                TextSpan(
-                                  text: lastRestoreInfo!['file'] ?? '',
-                                  style: TextStyle(
-                                    color: Colors.indigo[700],
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                              ),
+                              Expanded(
+                                child: buildColoredBackupFileName(
+                                  lastRestoreInfo!['file'] ?? '',
+                                  fontSize: 11,
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -204,4 +200,113 @@ class LastRestoreBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget buildColoredBackupFileName(String fileName, {double fontSize = 14}) {
+  final regex = RegExp(
+    r'^(.*?)_(\d{4}-\d{2}-\d{2})_([A-Za-z]+)_(\d{2}-\d{2}-\d{2})(\.\w+)$',
+  );
+  final match = regex.firstMatch(fileName);
+  if (match == null) {
+    return Text(
+      fileName,
+      style: TextStyle(fontSize: fontSize),
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+
+  final rawPrefix = match.group(1)!;
+  final date = match.group(2)!;
+  final day = match.group(3)!;
+  final time = match.group(4)!;
+  final ext = match.group(5)!;
+
+  final List<InlineSpan> prefixSpans = [];
+  if (rawPrefix.endsWith('_full')) {
+    prefixSpans.add(
+      TextSpan(
+        text: rawPrefix.substring(0, rawPrefix.length - 4),
+        style: TextStyle(
+          color: Colors.indigo[700],
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+    prefixSpans.add(
+      TextSpan(
+        text: 'full',
+        style: TextStyle(
+          color: Colors.green[700],
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  } else if (rawPrefix.endsWith('_core')) {
+    prefixSpans.add(
+      TextSpan(
+        text: rawPrefix.substring(0, rawPrefix.length - 4),
+        style: TextStyle(
+          color: Colors.indigo[700],
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+    prefixSpans.add(
+      TextSpan(
+        text: 'core',
+        style: TextStyle(
+          color: Colors.blue[700],
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  } else {
+    prefixSpans.add(
+      TextSpan(
+        text: rawPrefix,
+        style: TextStyle(
+          color: Colors.indigo[700],
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  return RichText(
+    overflow: TextOverflow.ellipsis,
+    text: TextSpan(
+      style: TextStyle(fontSize: fontSize, color: Colors.black87),
+      children: [
+        ...prefixSpans,
+        const TextSpan(text: '_'),
+        TextSpan(
+          text: date,
+          style: TextStyle(
+            color: Colors.teal[700],
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const TextSpan(text: '_'),
+        TextSpan(
+          text: day,
+          style: TextStyle(
+            color: Colors.deepOrange[700],
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const TextSpan(text: '_'),
+        TextSpan(
+          text: time,
+          style: TextStyle(
+            color: Colors.purple[700],
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        TextSpan(
+          text: ext,
+          style: TextStyle(color: Colors.grey[600]),
+        ),
+      ],
+    ),
+  );
 }
