@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
@@ -38,6 +39,14 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   int _partScore = 0;
   bool _partFinished = false;
   bool _isReviewMode = false;
+  Timer? _partTimer;
+  int _remainingSeconds = 0;
+
+  @override
+  void dispose() {
+    _partTimer?.cancel();
+    super.dispose();
+  }
 
   static const List<String> _correctAppreciations = [
     'Luar biasa! Jawabanmu tepat! 🎉',
@@ -120,6 +129,70 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
       _partFinished = false;
       _isReviewMode = false;
     });
+    _startPartTimer(part.durationSeconds);
+  }
+
+  void _startPartTimer(int? durationSeconds) {
+    _partTimer?.cancel();
+    _partTimer = null;
+    if (durationSeconds == null || durationSeconds <= 0) return;
+    _remainingSeconds = durationSeconds;
+    _partTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_remainingSeconds <= 1) {
+        timer.cancel();
+        _partTimer = null;
+        _finishPart(timedOut: true);
+      } else {
+        setState(() {
+          _remainingSeconds--;
+        });
+      }
+    });
+  }
+
+  Future<void> _finishPart({bool timedOut = false}) async {
+    _partTimer?.cancel();
+    _partTimer = null;
+    if (_activePartIndex == null || _quizData == null) return;
+    final part = _quizData!.parts[_activePartIndex!];
+    part.isCompleted = true;
+    part.completedAt = DateTime.now().toIso8601String();
+    part.lastScore = _partScore;
+    part.lastAnswers = {
+      for (int i = 0; i < _activeQuestions.length; i++)
+        if (_answeredOptions.containsKey(i))
+          _activeQuestions[i].id: _answeredOptions[i]!,
+    };
+    await _fileService.saveQuiz(
+      _quizData!,
+      password: widget.encryptionPassword,
+    );
+    if (!mounted) return;
+    setState(() {
+      _partFinished = true;
+    });
+    if (timedOut) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Waktu pengerjaan habis!'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
+  String _formatRemainingTime(int totalSeconds) {
+    final hours = totalSeconds ~/ 3600;
+    final minutes = ((totalSeconds % 3600) ~/ 60).toString().padLeft(2, '0');
+    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
+    if (hours > 0) {
+      return '${hours.toString().padLeft(2, '0')}:$minutes:$seconds';
+    }
+    return '$minutes:$seconds';
   }
 
   void _startReviewPart(int partIndex) {
@@ -178,22 +251,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
         _showHint = false;
       });
     } else {
-      part.isCompleted = true;
-      part.completedAt = DateTime.now().toIso8601String();
-      part.lastScore = _partScore;
-      part.lastAnswers = {
-        for (int i = 0; i < _activeQuestions.length; i++)
-          if (_answeredOptions.containsKey(i))
-            _activeQuestions[i].id: _answeredOptions[i]!,
-      };
-      await _fileService.saveQuiz(
-        _quizData!,
-        password: widget.encryptionPassword,
-      );
-      if (!mounted) return;
-      setState(() {
-        _partFinished = true;
-      });
+      await _finishPart();
     }
   }
 
@@ -348,6 +406,44 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
               : null,
           actions: _activePartIndex == null && _quizData != null
               ? [
+                  if (_activePartIndex != null &&
+                      !_partFinished &&
+                      !_isReviewMode &&
+                      _partTimer != null)
+                    Center(
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _remainingSeconds <= 60
+                              ? Colors.redAccent
+                              : Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.timer_outlined,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _formatRemainingTime(_remainingSeconds),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   IconButton(
                     icon: const Icon(Icons.tune, size: 20),
                     tooltip: 'Edit Kuis',
@@ -1075,6 +1171,9 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
               segmentColor = isCurrent
                   ? _themeColor.withValues(alpha: 0.45)
                   : Colors.grey.shade300;
+            } else if ((_quizData?.showResultAfterAllAnswered ?? false) &&
+                !allAnsweredInPart) {
+              segmentColor = _themeColor;
             } else if (answeredOpt == _activeQuestions[index].correctIndex) {
               segmentColor = Colors.green;
             } else {
@@ -1253,6 +1352,8 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
               ],
             ),
           ),
+        ],
+        if (hasAnswered) ...[
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,

@@ -692,88 +692,506 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
     }
   }
 
+  String _formatDurationBadge(int? totalSeconds) {
+    if (totalSeconds == null || totalSeconds <= 0) {
+      return 'Tanpa batas waktu';
+    }
+    final h = totalSeconds ~/ 3600;
+    final m = (totalSeconds % 3600) ~/ 60;
+    final s = totalSeconds % 60;
+    if (h > 0) {
+      return '⏱ ${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    }
+    return '⏱ ${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  Widget _buildWheelPicker({
+    required FixedExtentScrollController controller,
+    required int maxCount,
+    required String label,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey.shade600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 110,
+            child: ListWheelScrollView.useDelegate(
+              controller: controller,
+              itemExtent: 34,
+              perspective: 0.005,
+              diameterRatio: 1.2,
+              physics: const FixedExtentScrollPhysics(),
+              onSelectedItemChanged: onChanged,
+              childDelegate: ListWheelChildBuilderDelegate(
+                childCount: maxCount,
+                builder: (context, index) {
+                  return Center(
+                    child: Text(
+                      index.toString().padLeft(2, '0'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showPartDialog({QuizPart? existingPart}) {
     final controller = TextEditingController(text: existingPart?.title ?? '');
     final formKey = GlobalKey<FormState>();
 
+    final initialTotal = existingPart?.durationSeconds ?? 0;
+    int hours = initialTotal ~/ 3600;
+    int minutes = (initialTotal % 3600) ~/ 60;
+    int seconds = initialTotal % 60;
+
+    final hourController = FixedExtentScrollController(initialItem: hours);
+    final minController = FixedExtentScrollController(initialItem: minutes);
+    final secController = FixedExtentScrollController(initialItem: seconds);
+
+    String selectedPreset = 'custom';
+    if (initialTotal == 0) {
+      selectedPreset = '0';
+    } else if (initialTotal == 5 * 60) {
+      selectedPreset = '5';
+    } else if (initialTotal == 15 * 60) {
+      selectedPreset = '15';
+    } else if (initialTotal == 30 * 60) {
+      selectedPreset = '30';
+    }
+
     showDialog(
       context: context,
-      builder: (context) => BasePopupDialog(
-        title: Row(
-          children: [
-            Icon(
-              existingPart == null ? Icons.add_box_outlined : Icons.edit,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              existingPart == null ? 'Tambah Bagian' : 'Ubah Bagian',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-            ),
-          ],
-        ),
-        themeColor: _themeColor,
-        titleColor: Colors.white,
-        content: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: formKey,
-            child: TextFormField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Judul Bagian',
-                hintText: 'Contoh: Bagian 4: Evaluasi',
-                border: OutlineInputBorder(),
-              ),
-              validator: (val) => val == null || val.trim().isEmpty
-                  ? 'Judul bagian wajib diisi'
-                  : null,
-            ),
-          ),
-        ),
-        footer: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Batal'),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _themeColor,
-                  foregroundColor: Colors.white,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          void applyPreset(String preset, int h, int m, int s) {
+            setDialogState(() {
+              selectedPreset = preset;
+              hours = h;
+              minutes = m;
+              seconds = s;
+            });
+            hourController.jumpToItem(h);
+            minController.jumpToItem(m);
+            secController.jumpToItem(s);
+          }
+
+          return BasePopupDialog(
+            title: Row(
+              children: [
+                Icon(
+                  existingPart == null ? Icons.add_box_outlined : Icons.edit,
+                  color: Colors.white,
                 ),
-                onPressed: () async {
-                  if (!formKey.currentState!.validate()) return;
-                  setState(() {
-                    if (existingPart == null) {
-                      final newPart = QuizPart(
-                        id: 'part_${DateTime.now().millisecondsSinceEpoch}',
-                        title: controller.text.trim(),
-                        questions: [],
-                      );
-                      _quizData!.parts.add(newPart);
-                      _highlightTemporarily([newPart.id]);
-                    } else {
-                      existingPart.title = controller.text.trim();
-                    }
-                  });
-                  await _saveQuiz();
-                  if (context.mounted) Navigator.pop(context);
-                },
-                child: const Text('Simpan'),
+                const SizedBox(width: 8),
+                Text(
+                  existingPart == null ? 'Tambah Bagian' : 'Ubah Bagian',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+            themeColor: _themeColor,
+            titleColor: Colors.white,
+            content: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextFormField(
+                      controller: controller,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Judul Bagian',
+                        hintText: 'Contoh: Bagian 4: Evaluasi',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (val) => val == null || val.trim().isEmpty
+                          ? 'Judul bagian wajib diisi'
+                          : null,
+                    ),
+                    if (existingPart != null) ...[
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Waktu Pengerjaan',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Tanpa Batas'),
+                            selected: selectedPreset == '0',
+                            onSelected: (_) => applyPreset('0', 0, 0, 0),
+                          ),
+                          ChoiceChip(
+                            label: const Text('5 mnt'),
+                            selected: selectedPreset == '5',
+                            onSelected: (_) => applyPreset('5', 0, 5, 0),
+                          ),
+                          ChoiceChip(
+                            label: const Text('15 mnt'),
+                            selected: selectedPreset == '15',
+                            onSelected: (_) => applyPreset('15', 0, 15, 0),
+                          ),
+                          ChoiceChip(
+                            label: const Text('30 mnt'),
+                            selected: selectedPreset == '30',
+                            onSelected: (_) => applyPreset('30', 0, 30, 0),
+                          ),
+                          ChoiceChip(
+                            label: const Text('Custom'),
+                            selected: selectedPreset == 'custom',
+                            onSelected: (_) {
+                              setDialogState(() => selectedPreset = 'custom');
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: Row(
+                          children: [
+                            _buildWheelPicker(
+                              controller: hourController,
+                              maxCount: 24,
+                              label: 'Jam',
+                              onChanged: (val) {
+                                setDialogState(() {
+                                  hours = val;
+                                  selectedPreset = 'custom';
+                                });
+                              },
+                            ),
+                            const Text(
+                              ':',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            _buildWheelPicker(
+                              controller: minController,
+                              maxCount: 60,
+                              label: 'Menit',
+                              onChanged: (val) {
+                                setDialogState(() {
+                                  minutes = val;
+                                  selectedPreset = 'custom';
+                                });
+                              },
+                            ),
+                            const Text(
+                              ':',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            _buildWheelPicker(
+                              controller: secController,
+                              maxCount: 60,
+                              label: 'Detik',
+                              onChanged: (val) {
+                                setDialogState(() {
+                                  seconds = val;
+                                  selectedPreset = 'custom';
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ],
-          ),
-        ),
+            ),
+            footer: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Batal'),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _themeColor,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () async {
+                      if (!formKey.currentState!.validate()) return;
+                      final totalSec =
+                          (hours * 3600) + (minutes * 60) + seconds;
+                      final durationSeconds = totalSec > 0 ? totalSec : null;
+                      setState(() {
+                        if (existingPart == null) {
+                          final newPart = QuizPart(
+                            id: 'part_${DateTime.now().millisecondsSinceEpoch}',
+                            title: controller.text.trim(),
+                            questions: [],
+                          );
+                          _quizData!.parts.add(newPart);
+                          _highlightTemporarily([newPart.id]);
+                        } else {
+                          existingPart.title = controller.text.trim();
+                          existingPart.durationSeconds = durationSeconds;
+                        }
+                      });
+                      await _saveQuiz();
+                      if (context.mounted) Navigator.pop(context);
+                    },
+                    child: const Text('Simpan'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _showBulkDurationDialog() async {
+    int hours = 0;
+    int minutes = 15;
+    int seconds = 0;
+    final hourController = FixedExtentScrollController(initialItem: hours);
+    final minController = FixedExtentScrollController(initialItem: minutes);
+    final secController = FixedExtentScrollController(initialItem: seconds);
+    String selectedPreset = '15';
+
+    final int? chosenSeconds = await showDialog<int>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          void applyPreset(String preset, int h, int m, int s) {
+            setDialogState(() {
+              selectedPreset = preset;
+              hours = h;
+              minutes = m;
+              seconds = s;
+            });
+            hourController.jumpToItem(h);
+            minController.jumpToItem(m);
+            secController.jumpToItem(s);
+          }
+
+          return BasePopupDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.timer_outlined, color: Colors.white),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Atur Waktu Semua Bagian',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            themeColor: _themeColor,
+            titleColor: Colors.white,
+            content: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Tanpa Batas'),
+                        selected: selectedPreset == '0',
+                        onSelected: (_) => applyPreset('0', 0, 0, 0),
+                      ),
+                      ChoiceChip(
+                        label: const Text('5 mnt'),
+                        selected: selectedPreset == '5',
+                        onSelected: (_) => applyPreset('5', 0, 5, 0),
+                      ),
+                      ChoiceChip(
+                        label: const Text('15 mnt'),
+                        selected: selectedPreset == '15',
+                        onSelected: (_) => applyPreset('15', 0, 15, 0),
+                      ),
+                      ChoiceChip(
+                        label: const Text('30 mnt'),
+                        selected: selectedPreset == '30',
+                        onSelected: (_) => applyPreset('30', 0, 30, 0),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Custom'),
+                        selected: selectedPreset == 'custom',
+                        onSelected: (_) {
+                          setDialogState(() => selectedPreset = 'custom');
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade300),
+                    ),
+                    child: Row(
+                      children: [
+                        _buildWheelPicker(
+                          controller: hourController,
+                          maxCount: 24,
+                          label: 'Jam',
+                          onChanged: (val) {
+                            setDialogState(() {
+                              hours = val;
+                              selectedPreset = 'custom';
+                            });
+                          },
+                        ),
+                        const Text(
+                          ':',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        _buildWheelPicker(
+                          controller: minController,
+                          maxCount: 60,
+                          label: 'Menit',
+                          onChanged: (val) {
+                            setDialogState(() {
+                              minutes = val;
+                              selectedPreset = 'custom';
+                            });
+                          },
+                        ),
+                        const Text(
+                          ':',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        _buildWheelPicker(
+                          controller: secController,
+                          maxCount: 60,
+                          label: 'Detik',
+                          onChanged: (val) {
+                            setDialogState(() {
+                              seconds = val;
+                              selectedPreset = 'custom';
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            footer: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Batal'),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _themeColor,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () {
+                      final total = (hours * 3600) + (minutes * 60) + seconds;
+                      Navigator.pop(context, total);
+                    },
+                    child: const Text('Terapkan'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (chosenSeconds == null || !mounted) return;
+    final confirmed = await ConfirmDialog.show(
+      context: context,
+      title: 'Konfirmasi Ubah Waktu',
+      message:
+          'Ubah waktu pengerjaan untuk seluruh bagian kuis (${_quizData!.parts.length} bagian) menjadi ${_formatDurationBadge(chosenSeconds)}?',
+      confirmText: 'Ubah Semua',
+      themeColor: _themeColor,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() {
+      for (final part in _quizData!.parts) {
+        part.durationSeconds = chosenSeconds > 0 ? chosenSeconds : null;
+      }
+    });
+    await _saveQuiz();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Waktu seluruh bagian kuis berhasil diperbarui.'),
       ),
     );
   }
@@ -1342,6 +1760,20 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                   await _saveQuiz();
                 },
               ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.timer_outlined, color: _themeColor),
+                title: const Text(
+                  'Atur Waktu Semua Bagian',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Ubah waktu pengerjaan untuk seluruh bagian sekaligus',
+                  style: TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _showBulkDurationDialog,
+              ),
               if (widget.encryptionPassword != null &&
                   widget.encryptionPassword!.isNotEmpty) ...[
                 const Divider(height: 1),
@@ -1474,7 +1906,9 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                     part.title,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle: Text('${part.questions.length} Soal'),
+                  subtitle: Text(
+                    '${part.questions.length} Soal • ${_formatDurationBadge(part.durationSeconds)}',
+                  ),
                   onTap: () {
                     setState(() {
                       _selectedPartIndex = partIndex;

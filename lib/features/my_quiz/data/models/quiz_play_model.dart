@@ -60,6 +60,7 @@ class QuizPart {
   String? completedAt;
   int? lastScore;
   bool shuffleQuestions;
+  int? durationSeconds;
   Map<String, int> lastAnswers;
 
   QuizPart({
@@ -70,6 +71,7 @@ class QuizPart {
     this.completedAt,
     this.lastScore,
     this.shuffleQuestions = false,
+    this.durationSeconds,
     this.lastAnswers = const {},
   });
 
@@ -93,6 +95,10 @@ class QuizPart {
       completedAt: json['completedAt'],
       lastScore: json['lastScore'],
       shuffleQuestions: json['shuffleQuestions'] ?? false,
+      durationSeconds: json['durationSeconds'] as int? ??
+          (json['durationMinutes'] != null
+              ? (json['durationMinutes'] as int) * 60
+              : null),
       lastAnswers: parsedAnswers,
     );
   }
@@ -106,6 +112,7 @@ class QuizPart {
       'completedAt': completedAt,
       'lastScore': lastScore,
       'shuffleQuestions': shuffleQuestions,
+      'durationSeconds': durationSeconds,
       'lastAnswers': lastAnswers,
     };
   }
