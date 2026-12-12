@@ -145,6 +145,7 @@ class QuizData {
   bool showResultAfterAllAnswered;
   bool unlockPartsSequentially;
   int? sequentialDelaySeconds;
+  String participantName;
   final List<QuizPart> parts;
 
   QuizData({
@@ -155,8 +156,9 @@ class QuizData {
     this.shuffleOptions = false,
     this.allowRetryPart = true,
     this.showResultAfterAllAnswered = false,
-    this.unlockPartsSequentially = false,
+    this.unlockPartsSequentially = true,
     this.sequentialDelaySeconds,
+    this.participantName = '',
     required this.parts,
   });
 
@@ -169,8 +171,9 @@ class QuizData {
       shuffleOptions: json['shuffleOptions'] ?? false,
       allowRetryPart: json['allowRetryPart'] ?? true,
       showResultAfterAllAnswered: json['showResultAfterAllAnswered'] ?? false,
-      unlockPartsSequentially: json['unlockPartsSequentially'] ?? false,
+      unlockPartsSequentially: json['unlockPartsSequentially'] ?? true,
       sequentialDelaySeconds: json['sequentialDelaySeconds'] as int?,
+      participantName: json['participantName'] as String? ?? '',
       parts: (json['parts'] as List<dynamic>? ?? [])
           .map((p) => QuizPart.fromJson(p as Map<String, dynamic>))
           .toList(),
@@ -188,6 +191,7 @@ class QuizData {
       'showResultAfterAllAnswered': showResultAfterAllAnswered,
       'unlockPartsSequentially': unlockPartsSequentially,
       'sequentialDelaySeconds': sequentialDelaySeconds,
+      'participantName': participantName,
       'parts': parts.map((p) => p.toJson()).toList(),
     };
   }

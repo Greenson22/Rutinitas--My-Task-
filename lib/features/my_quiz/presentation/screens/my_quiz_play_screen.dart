@@ -484,6 +484,118 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     });
   }
 
+  Future<void> _showParticipantNameDialog() async {
+    if (_quizData == null) return;
+    final hasExistingName = _quizData!.participantName.trim().isNotEmpty;
+    if (hasExistingName) {
+      final res = await QuizPasswordDialog.show(
+        context,
+        title: 'Verifikasi Ubah Nama',
+        fileName: '${widget.quizItem.id}.json',
+        confirmLabel: 'Lanjutkan',
+        showRememberCheckbox: false,
+        onVerifyPassword: (pwd) =>
+            _fileService.verifyQuizPassword(widget.quizItem.id, pwd),
+      );
+      if (res == null || !mounted) return;
+    }
+
+    final nameCtrl = TextEditingController(
+      text: _quizData!.participantName,
+    );
+    final formKey = GlobalKey<FormState>();
+
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.badge_rounded, color: _themeColor),
+            const SizedBox(width: 8),
+            Text(hasExistingName ? 'Ubah Nama Peserta' : 'Tambah Nama Peserta'),
+          ],
+        ),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Colors.amber.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 18,
+                      color: Colors.amber.shade800,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Nama hanya dapat diisi sekali tanpa password. Untuk mengubah nama di kemudian hari, diperlukan verifikasi password seperti pada Verifikasi Edit Quiz.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: nameCtrl,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Peserta',
+                  hintText: 'Masukkan nama Anda',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.person_outline),
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Nama tidak boleh kosong';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _themeColor,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              if (!formKey.currentState!.validate()) return;
+              Navigator.pop(ctx, nameCtrl.text.trim());
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+
+    if (newName == null || !mounted) return;
+    setState(() {
+      _quizData!.participantName = newName;
+    });
+    await _fileService.saveQuiz(_quizData!);
+  }
+
   Future<void> _confirmExitPart() async {
     if (_partFinished) {
       _backToParts();
@@ -546,6 +658,12 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                 )
               : null,
           actions: [
+            if (_activePartIndex == null && _quizData != null)
+              IconButton(
+                icon: const Icon(Icons.badge_outlined),
+                tooltip: 'Nama Peserta',
+                onPressed: _showParticipantNameDialog,
+              ),
             if (_activePartIndex != null &&
                 !_partFinished &&
                 !_isReviewMode &&
@@ -955,6 +1073,69 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                 ),
                 minHeight: 8,
                 borderRadius: BorderRadius.circular(8),
+              ),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 450),
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, -0.2),
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: child,
+                  ),
+                ),
+                child: quiz.participantName.trim().isEmpty
+                    ? const SizedBox.shrink()
+                    : TweenAnimationBuilder<double>(
+                        key: ValueKey(quiz.participantName),
+                        tween: Tween(begin: 0.94, end: 1.0),
+                        duration: const Duration(milliseconds: 500),
+                        curve: Curves.easeOutBack,
+                        builder: (context, scale, child) => Transform.scale(
+                          scale: scale,
+                          alignment: Alignment.centerLeft,
+                          child: child,
+                        ),
+                        child: Container(
+                          margin: const EdgeInsets.only(top: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.badge_rounded,
+                                color: Colors.amberAccent,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  quiz.participantName,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.3,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
               ),
               const SizedBox(height: 10),
               Wrap(
