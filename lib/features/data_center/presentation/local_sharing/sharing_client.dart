@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:archive/archive_io.dart';
 import 'package:rutinitasku/features/data_center/presentation/widgets/transfer_progress_dialog.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -56,12 +57,29 @@ class SharingClient {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) {
-          return AlertDialog(
-            title: const Text('Hubungkan ke Server'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+          return BasePopupDialog(
+            title: const Row(
               children: [
+                Icon(Icons.wifi_find_outlined, color: Colors.white, size: 20),
+                SizedBox(width: 8),
+                Text(
+                  'Hubungkan ke Server',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+            themeColor: Colors.indigo,
+            titleColor: Colors.white,
+            content: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Row(
                   children: [
                     Expanded(
@@ -143,24 +161,36 @@ class SharingClient {
                     ),
                   ),
                 ],
-              ],
+                ],
+              ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Batal'),
+            footer: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Batal'),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () async {
+                      String targetIp = ipController.text.trim();
+                      if (targetIp.isNotEmpty) {
+                        await _storageService.saveIpToHistory(targetIp);
+                        if (ctx.mounted) Navigator.pop(ctx, targetIp);
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.indigo,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('Hubungkan & Ambil'),
+                  ),
+                ],
               ),
-              ElevatedButton(
-                onPressed: () async {
-                  String targetIp = ipController.text.trim();
-                  if (targetIp.isNotEmpty) {
-                    await _storageService.saveIpToHistory(targetIp);
-                    if (ctx.mounted) Navigator.pop(ctx, targetIp);
-                  }
-                },
-                child: const Text('Hubungkan & Ambil'),
-              ),
-            ],
+            ),
           );
         },
       ),

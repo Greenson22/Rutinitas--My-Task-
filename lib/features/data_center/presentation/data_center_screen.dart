@@ -104,94 +104,110 @@ class _DataCenterScreenState extends State<DataCenterScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              title: Row(
-                children: const [
+            return BasePopupDialog(
+              title: const Row(
+                children: [
                   Icon(
                     Icons.warning_amber_rounded,
-                    color: Colors.red,
-                    size: 30,
+                    color: Colors.white,
+                    size: 22,
                   ),
                   SizedBox(width: 8),
-                  Text('Reset Sistem', style: TextStyle(color: Colors.red)),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Peringatan Kritis! Tindakan ini akan menghapus seluruh data (Task, Jurnal, Checklist, Catatan, Prompt, Dokumen) secara permanen tanpa kecuali.',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Untuk melanjutkan, ketik persis kalimat berikut:',
-                  ),
-                  Container(
-                    margin: const EdgeInsets.symmetric(vertical: 8),
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.red.shade200),
+                  Text(
+                    'Reset Sistem',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
                     ),
-                    child: const SelectableText(
-                      confirmationText,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                        letterSpacing: 2.0,
-                        color: Colors.red,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: confirmController,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      hintText: 'Ketik di sini...',
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: Colors.red),
-                      ),
-                    ),
-                    onChanged: (val) {
-                      setDialogState(() {
-                        isMatch = val == confirmationText;
-                      });
-                    },
                   ),
                 ],
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text(
-                    'Batal',
-                    style: TextStyle(color: Colors.grey),
-                  ),
+              themeColor: Colors.red,
+              titleColor: Colors.white,
+              content: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Peringatan Kritis! Tindakan ini akan menghapus seluruh data (Task, Jurnal, Checklist, Catatan, Prompt, MyQuiz, Dokumen) secara permanen tanpa kecuali.',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Untuk melanjutkan, ketik persis kalimat berikut:',
+                    ),
+                    Container(
+                      margin: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.red.shade200),
+                      ),
+                      child: const SelectableText(
+                        confirmationText,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                          letterSpacing: 2.0,
+                          color: Colors.red,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: confirmController,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        hintText: 'Ketik di sini...',
+                        focusedBorder: OutlineInputBorder(
+                          borderSide: BorderSide(color: Colors.red),
+                        ),
+                      ),
+                      onChanged: (val) {
+                        setDialogState(() {
+                          isMatch = val == confirmationText;
+                        });
+                      },
+                    ),
+                  ],
                 ),
-                ElevatedButton(
-                  onPressed: isMatch
-                      ? () async {
-                          Navigator.pop(ctx);
-                          await _performFactoryReset();
-                        }
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                    disabledBackgroundColor: Colors.red.shade200,
-                  ),
-                  child: const Text(
-                    'Ya, Hapus Bersih',
-                    style: TextStyle(color: Colors.white),
-                  ),
+              ),
+              footer: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text(
+                        'Batal',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: isMatch
+                          ? () async {
+                              Navigator.pop(ctx);
+                              await _performFactoryReset();
+                            }
+                          : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red,
+                        disabledBackgroundColor: Colors.red.shade200,
+                      ),
+                      child: const Text(
+                        'Ya, Hapus Bersih',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             );
           },
         );

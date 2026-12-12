@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:archive/archive_io.dart';
 import 'package:rutinitasku/features/data_center/presentation/widgets/transfer_progress_dialog.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
@@ -570,25 +571,25 @@ class SharingServer {
           builder: (context, setDialogState) {
             dialogState = setDialogState;
             bool adaClient = clientActiveList.isNotEmpty;
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              title: Row(
+            return BasePopupDialog(
+              title: const Row(
                 children: [
-                  Icon(Icons.wifi_tethering, color: Colors.indigo[700]),
-                  const SizedBox(width: 8),
+                  Icon(Icons.wifi_tethering, color: Colors.white, size: 20),
+                  SizedBox(width: 8),
                   Text(
                     'Server Sharing Active',
                     style: TextStyle(
-                      color: Colors.indigo[900],
+                      color: Colors.white,
                       fontWeight: FontWeight.bold,
-                      fontSize: 18,
+                      fontSize: 16,
                     ),
                   ),
                 ],
               ),
+              themeColor: Colors.indigo,
+              titleColor: Colors.white,
               content: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -775,24 +776,30 @@ class SharingServer {
                   ],
                 ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () async {
-                    if (_serverEksternal != null) {
-                      await _serverEksternal!.close(force: true);
-                      _serverEksternal = null;
-                    }
-                    Navigator.pop(ctx);
-                  },
-                  child: const Text(
-                    'Matikan Server',
-                    style: TextStyle(
-                      color: Colors.red,
-                      fontWeight: FontWeight.bold,
+              footer: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () async {
+                        if (_serverEksternal != null) {
+                          await _serverEksternal!.close(force: true);
+                          _serverEksternal = null;
+                        }
+                        Navigator.pop(ctx);
+                      },
+                      child: const Text(
+                        'Matikan Server',
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             );
           },
         ),

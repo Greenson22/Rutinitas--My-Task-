@@ -7,6 +7,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:archive/archive_io.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../task_master_new/data/repositories/task_repository_factory.dart';
 import '../../../task_master_new/domain/repositories/task_repository.dart';
@@ -1472,40 +1474,13 @@ class BackupTabState extends State<BackupTab> {
     required String title,
     required String content,
   }) async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: Row(
-              children: const [
-                Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
-                SizedBox(width: 8),
-                Text('Konfirmasi Hapus'),
-              ],
-            ),
-            content: Text(content),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text(
-                  'Batal',
-                  style: TextStyle(color: Colors.grey),
-                ),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                child: const Text(
-                  'Hapus',
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    return await ConfirmDialog.show(
+      context: context,
+      title: title,
+      message: content,
+      confirmText: 'Hapus',
+      headerColor: Colors.red,
+    );
   }
 
   Widget _buildBackupInfoRow(String label, String status, Color color) {
@@ -1859,12 +1834,9 @@ class BackupTabState extends State<BackupTab> {
                     title: buildColoredBackupFileName(fileName),
                     trailing: _isSelectionMode
                         ? null
-                        : PopupMenuButton<String>(
-                            icon: const Icon(
-                              Icons.more_vert,
-                              color: Colors.grey,
-                            ),
-                            padding: EdgeInsets.zero,
+                        : AppPopupMenuButton<String>(
+                            icon: Icons.more_vert,
+                            iconColor: Colors.grey,
                             onSelected: (value) async {
                               if (value == 'export_folder') {
                                 _exportBackupToCustomFolder(file);
@@ -1886,50 +1858,23 @@ class BackupTabState extends State<BackupTab> {
                                 }
                               }
                             },
-                            itemBuilder: (BuildContext context) => [
-                              const PopupMenuItem<String>(
+                            items: const [
+                              AppPopupMenuItemData<String>(
                                 value: 'export_folder',
-                                child: ListTile(
-                                  leading: Icon(
-                                    Icons.drive_file_move,
-                                    color: Colors.indigo,
-                                    size: 20,
-                                  ),
-                                  title: Text('Simpan ke Folder Kustom'),
-                                  contentPadding: EdgeInsets.zero,
-                                  dense: true,
-                                ),
+                                label: 'Simpan ke Folder Kustom',
+                                icon: Icons.drive_file_move,
                               ),
-                              const PopupMenuDivider(),
-                              const PopupMenuItem<String>(
+                              AppPopupMenuItemData<String>(
                                 value: 'share_backup',
-                                child: ListTile(
-                                  leading: Icon(
-                                    Icons.share_outlined,
-                                    color: Colors.teal,
-                                    size: 20,
-                                  ),
-                                  title: Text('Bagikan Berkas'),
-                                  contentPadding: EdgeInsets.zero,
-                                  dense: true,
-                                ),
+                                label: 'Bagikan Berkas',
+                                icon: Icons.share_outlined,
                               ),
-                              const PopupMenuDivider(),
-                              const PopupMenuItem<String>(
+                              AppPopupMenuItemData<String>(
                                 value: 'delete_backup',
-                                child: ListTile(
-                                  leading: Icon(
-                                    Icons.delete_outline,
-                                    color: Colors.red,
-                                    size: 20,
-                                  ),
-                                  title: Text(
-                                    'Hapus Permanen',
-                                    style: TextStyle(color: Colors.red),
-                                  ),
-                                  contentPadding: EdgeInsets.zero,
-                                  dense: true,
-                                ),
+                                label: 'Hapus Permanen',
+                                icon: Icons.delete_outline,
+                                isDestructive: true,
+                                showDividerBefore: true,
                               ),
                             ],
                           ),
