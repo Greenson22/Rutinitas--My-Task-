@@ -527,36 +527,34 @@ class BackupTabState extends State<BackupTab> {
         return;
       }
 
-      final Archive archive = Archive();
-      for (var file in jurnalFiles) {
-        archive.addFile(
-          ArchiveFile(
-            file.path.split('/').last,
-            file.lengthSync(),
-            await file.readAsBytes(),
-          ),
+      File? zipFile;
+      await _runWithZipLoadingDialog(
+        featureName: 'Activity Jurnal',
+        task: () async {
+          final Archive archive = Archive();
+          for (var file in jurnalFiles) {
+            archive.addFile(
+              ArchiveFile(
+                file.path.split('/').last,
+                file.lengthSync(),
+                await file.readAsBytes(),
+              ),
+            );
+          }
+
+          final List<int> zipBytes = ZipEncoder().encode(archive);
+
+          String namaZipDinamis = _getFormattedFileName('jurnal_backup', 'zip');
+          zipFile = File('${Directory.systemTemp.path}/$namaZipDinamis')
+            ..writeAsBytesSync(zipBytes);
+        },
+      );
+      if (zipFile != null) {
+        await _showSingleBackupReadyDialog(
+          featureName: 'Activity Jurnal',
+          backupFile: zipFile!,
+          shareText: 'Backup Semua Partisi Jurnal Aktivitas (ZIP)',
         );
-      }
-
-      final List<int>? zipBytes = ZipEncoder().encode(archive);
-      if (zipBytes == null) return;
-
-      String namaZipDinamis = _getFormattedFileName('jurnal_backup', 'zip');
-      final File zipFile = File('${Directory.systemTemp.path}/$namaZipDinamis')
-        ..writeAsBytesSync(zipBytes);
-
-      if (Platform.isLinux) {
-        String? lokasiSimpan = await FilePicker.saveFile(
-          dialogTitle: 'Simpan Backup Jurnal (ZIP)',
-          fileName: namaZipDinamis,
-          type: FileType.custom,
-          allowedExtensions: ['zip'],
-        );
-        if (lokasiSimpan != null) await zipFile.copy(lokasiSimpan);
-      } else {
-        await Share.shareXFiles([
-          XFile(zipFile.path),
-        ], text: 'Backup Semua Partisi Jurnal Aktivitas (ZIP)');
       }
     } catch (e) {
       debugPrint("Gagal export ZIP Jurnal: $e");
@@ -625,6 +623,7 @@ class BackupTabState extends State<BackupTab> {
         );
         return;
       }
+      File? zipFile;
       await _runWithZipLoadingDialog(
         featureName: 'My Checklist',
         task: () async {
@@ -644,25 +643,17 @@ class BackupTabState extends State<BackupTab> {
             'checklist_backup',
             'zip',
           );
-          final File zipFile = File(
-            '${Directory.systemTemp.path}/$namaZipDinamis',
-          )..writeAsBytesSync(zipBytes);
-
-          if (Platform.isLinux) {
-            String? lokasiSimpan = await FilePicker.saveFile(
-              dialogTitle: 'Simpan Backup Checklist (ZIP)',
-              fileName: namaZipDinamis,
-              type: FileType.custom,
-              allowedExtensions: ['zip'],
-            );
-            if (lokasiSimpan != null) await zipFile.copy(lokasiSimpan);
-          } else {
-            await Share.shareXFiles([
-              XFile(zipFile.path),
-            ], text: 'Backup Semua Hub Checklist Data (ZIP)');
-          }
+          zipFile = File('${Directory.systemTemp.path}/$namaZipDinamis')
+            ..writeAsBytesSync(zipBytes);
         },
       );
+      if (zipFile != null) {
+        await _showSingleBackupReadyDialog(
+          featureName: 'My Checklist',
+          backupFile: zipFile!,
+          shareText: 'Backup Semua Hub Checklist Data (ZIP)',
+        );
+      }
     } catch (e) {
       debugPrint("Gagal export ZIP Checklist: $e");
     }
@@ -721,6 +712,7 @@ class BackupTabState extends State<BackupTab> {
         ).showSnackBar(const SnackBar(content: Text('Tidak ada data Notes.')));
         return;
       }
+      File? tmp;
       await _runWithZipLoadingDialog(
         featureName: 'MyNote',
         task: () async {
@@ -737,24 +729,17 @@ class BackupTabState extends State<BackupTab> {
           final List<int> zip = ZipEncoder().encode(archive);
 
           String name = _getFormattedFileName('notes_individual_backup', 'zip');
-          File tmp = File('${Directory.systemTemp.path}/$name')
+          tmp = File('${Directory.systemTemp.path}/$name')
             ..writeAsBytesSync(zip);
-
-          if (Platform.isLinux) {
-            String? path = await FilePicker.saveFile(
-              dialogTitle: 'Simpan Notes (ZIP)',
-              fileName: name,
-              type: FileType.custom,
-              allowedExtensions: ['zip'],
-            );
-            if (path != null) await tmp.copy(path);
-          } else {
-            await Share.shareXFiles([
-              XFile(tmp.path),
-            ], text: 'Backup Notes (ZIP)');
-          }
         },
       );
+      if (tmp != null) {
+        await _showSingleBackupReadyDialog(
+          featureName: 'MyNote',
+          backupFile: tmp!,
+          shareText: 'Backup Notes (ZIP)',
+        );
+      }
     } catch (e) {
       debugPrint("Gagal ekspor Notes: $e");
     }
@@ -795,6 +780,7 @@ class BackupTabState extends State<BackupTab> {
         );
         return;
       }
+      File? tmp;
       await _runWithZipLoadingDialog(
         featureName: 'My Prompt',
         task: () async {
@@ -814,24 +800,17 @@ class BackupTabState extends State<BackupTab> {
             'prompts_individual_backup',
             'zip',
           );
-          File tmp = File('${Directory.systemTemp.path}/$name')
+          tmp = File('${Directory.systemTemp.path}/$name')
             ..writeAsBytesSync(zip);
-
-          if (Platform.isLinux) {
-            String? path = await FilePicker.saveFile(
-              dialogTitle: 'Simpan Prompts (ZIP)',
-              fileName: name,
-              type: FileType.custom,
-              allowedExtensions: ['zip'],
-            );
-            if (path != null) await tmp.copy(path);
-          } else {
-            await Share.shareXFiles([
-              XFile(tmp.path),
-            ], text: 'Backup Prompts (ZIP)');
-          }
         },
       );
+      if (tmp != null) {
+        await _showSingleBackupReadyDialog(
+          featureName: 'My Prompt',
+          backupFile: tmp!,
+          shareText: 'Backup Prompts (ZIP)',
+        );
+      }
     } catch (e) {
       debugPrint("Gagal ekspor Prompts: $e");
     }
@@ -885,6 +864,7 @@ class BackupTabState extends State<BackupTab> {
         return;
       }
 
+      File? tmp;
       await _runWithZipLoadingDialog(
         featureName: 'My Documents',
         task: () async {
@@ -910,24 +890,17 @@ class BackupTabState extends State<BackupTab> {
             'documents_individual_backup',
             'zip',
           );
-          File tmp = File('${Directory.systemTemp.path}/$name')
+          tmp = File('${Directory.systemTemp.path}/$name')
             ..writeAsBytesSync(zip);
-
-          if (Platform.isLinux) {
-            String? path = await FilePicker.saveFile(
-              dialogTitle: 'Simpan Documents (ZIP)',
-              fileName: name,
-              type: FileType.custom,
-              allowedExtensions: ['zip'],
-            );
-            if (path != null) await tmp.copy(path);
-          } else {
-            await Share.shareXFiles([
-              XFile(tmp.path),
-            ], text: 'Backup Dokumen & Struktur Grup (ZIP)');
-          }
         },
       );
+      if (tmp != null) {
+        await _showSingleBackupReadyDialog(
+          featureName: 'My Documents',
+          backupFile: tmp!,
+          shareText: 'Backup Dokumen & Struktur Grup (ZIP)',
+        );
+      }
     } catch (e) {
       debugPrint("Gagal ekspor individual Documents: $e");
     }
@@ -1026,8 +999,108 @@ class BackupTabState extends State<BackupTab> {
     }
   }
 
+  Future<void> _showSingleBackupReadyDialog({
+    required String featureName,
+    required File backupFile,
+    required String shareText,
+  }) async {
+    if (!mounted) return;
+    final fileName = backupFile.path.split('/').last;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => BasePopupDialog(
+        title: Text(
+          'Backup $featureName Siap',
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+        themeColor: Colors.teal,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.check_circle_outline,
+                color: Colors.teal,
+                size: 48,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'File backup berhasil dibuat:',
+                style: TextStyle(fontSize: 14),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.grey.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Colors.grey.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Text(
+                  fileName,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Tutup'),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                onPressed: () async {
+                  Navigator.of(ctx).pop();
+                  if (Platform.isLinux) {
+                    String? path = await FilePicker.saveFile(
+                      dialogTitle: 'Simpan $featureName (ZIP)',
+                      fileName: fileName,
+                      type: FileType.custom,
+                      allowedExtensions: ['zip'],
+                    );
+                    if (path != null) await backupFile.copy(path);
+                  } else {
+                    await Share.shareXFiles([
+                      XFile(backupFile.path),
+                    ], text: shareText);
+                  }
+                },
+                icon: const Icon(Icons.share, size: 18),
+                label: const Text('Bagikan File'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.teal,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _exportMyQuizIndividual() async {
     try {
+      File? tempFile;
       await _runWithZipLoadingDialog(
         featureName: 'MyQuiz',
         task: () async {
@@ -1086,20 +1159,17 @@ class BackupTabState extends State<BackupTab> {
             'my_quiz_individual_backup',
             'zip',
           );
-          final File tempFile = File('$_baseDir/$name');
-          await tempFile.writeAsBytes(zipBytes);
-          await Share.shareXFiles([
-            XFile(tempFile.path),
-          ], text: 'Backup MyQuiz (ZIP)');
+          tempFile = File('$_baseDir/$name');
+          await tempFile!.writeAsBytes(zipBytes);
         },
       );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Backup MyQuiz (ZIP) berhasil diekspor!'),
-          backgroundColor: Colors.indigo,
-        ),
-      );
+      if (tempFile != null) {
+        await _showSingleBackupReadyDialog(
+          featureName: 'MyQuiz',
+          backupFile: tempFile!,
+          shareText: 'Backup MyQuiz (ZIP)',
+        );
+      }
     } catch (e) {
       debugPrint("Gagal ekspor individual MyQuiz: $e");
     }
