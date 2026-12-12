@@ -1555,6 +1555,19 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                               quiz.id, res.password);
                                         }
                                         playPassword = res.password;
+                                        final unlockedData =
+                                            await _quizFileService
+                                                .loadOrCreateDummyQuiz(
+                                          quizId: quiz.id,
+                                          title: quiz.title,
+                                          createdAt: quiz.createdAt,
+                                          password: playPassword,
+                                        );
+                                        if (unlockedData.title.isNotEmpty &&
+                                            unlockedData.title != quiz.title) {
+                                          quiz.title = unlockedData.title;
+                                          await _saveQuizItems();
+                                        }
                                       }
                                     }
                                     if (!context.mounted) return;

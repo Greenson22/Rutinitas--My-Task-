@@ -219,6 +219,13 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
     await _saveQuiz();
   }
 
+  String _formatExpiryText(String iso) {
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return iso;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(dt.day)}/${two(dt.month)}/${dt.year} ${two(dt.hour)}:${two(dt.minute)}';
+  }
+
   Widget _buildColoredDateTime(String iso) {
     final dt = DateTime.tryParse(iso)?.toLocal();
     if (dt == null) {
@@ -1604,6 +1611,76 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                       onChanged: (val) async {
                         setState(() {
                           _quizData!.showResultAfterAllAnswered = val;
+                        });
+                        setDialogState(() {});
+                        await _saveQuiz();
+                      },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text(
+                        'Wajib Isi Nama Sebelum Bermain',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: const Text(
+                        'Jika aktif, peserta wajib mengisi nama terlebih dahulu atau keluar dari kuis',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      value: _quizData!.requireParticipantName,
+                      activeThumbColor: _themeColor,
+                      onChanged: (val) async {
+                        setState(() {
+                          _quizData!.requireParticipantName = val;
+                        });
+                        setDialogState(() {});
+                        await _saveQuiz();
+                      },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text(
+                        'Masa Berlaku Kuis',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        _quizData!.expiresAt == null
+                            ? 'Tidak ada batas waktu (selalu bisa dikerjakan)'
+                            : 'Berakhir: ${_formatExpiryText(_quizData!.expiresAt!)}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      value: _quizData!.expiresAt != null,
+                      activeThumbColor: _themeColor,
+                      onChanged: (val) async {
+                        if (!val) {
+                          setState(() {
+                            _quizData!.expiresAt = null;
+                          });
+                          setDialogState(() {});
+                          await _saveQuiz();
+                          return;
+                        }
+                        final now = DateTime.now();
+                        final pickedDate = await showDatePicker(
+                          context: context,
+                          initialDate: now.add(const Duration(days: 7)),
+                          firstDate: now,
+                          lastDate: DateTime(2100),
+                        );
+                        if (pickedDate == null || !context.mounted) return;
+                        final pickedTime = await showTimePicker(
+                          context: context,
+                          initialTime: const TimeOfDay(hour: 23, minute: 59),
+                        );
+                        if (pickedTime == null || !context.mounted) return;
+                        final expiry = DateTime(
+                          pickedDate.year,
+                          pickedDate.month,
+                          pickedDate.day,
+                          pickedTime.hour,
+                          pickedTime.minute,
+                        );
+                        setState(() {
+                          _quizData!.expiresAt = expiry.toIso8601String();
                         });
                         setDialogState(() {});
                         await _saveQuiz();

@@ -146,6 +146,8 @@ class QuizData {
   bool unlockPartsSequentially;
   int? sequentialDelaySeconds;
   String participantName;
+  bool requireParticipantName;
+  String? expiresAt;
   final List<QuizPart> parts;
 
   QuizData({
@@ -159,8 +161,17 @@ class QuizData {
     this.unlockPartsSequentially = true,
     this.sequentialDelaySeconds,
     this.participantName = '',
+    this.requireParticipantName = false,
+    this.expiresAt,
     required this.parts,
   });
+
+  bool get isExpired {
+    if (expiresAt == null || expiresAt!.isEmpty) return false;
+    final dt = DateTime.tryParse(expiresAt!);
+    if (dt == null) return false;
+    return DateTime.now().isAfter(dt);
+  }
 
   factory QuizData.fromJson(Map<String, dynamic> json) {
     return QuizData(
@@ -174,6 +185,8 @@ class QuizData {
       unlockPartsSequentially: json['unlockPartsSequentially'] ?? true,
       sequentialDelaySeconds: json['sequentialDelaySeconds'] as int?,
       participantName: json['participantName'] as String? ?? '',
+      requireParticipantName: json['requireParticipantName'] ?? false,
+      expiresAt: json['expiresAt'] as String?,
       parts: (json['parts'] as List<dynamic>? ?? [])
           .map((p) => QuizPart.fromJson(p as Map<String, dynamic>))
           .toList(),
@@ -192,6 +205,8 @@ class QuizData {
       'unlockPartsSequentially': unlockPartsSequentially,
       'sequentialDelaySeconds': sequentialDelaySeconds,
       'participantName': participantName,
+      'requireParticipantName': requireParticipantName,
+      'expiresAt': expiresAt,
       'parts': parts.map((p) => p.toJson()).toList(),
     };
   }

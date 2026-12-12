@@ -114,6 +114,19 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
         setState(() {});
       }
     });
+
+    if (_quizData != null &&
+        _quizData!.requireParticipantName &&
+        _quizData!.participantName.trim().isEmpty &&
+        mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await _showParticipantNameDialog();
+        if (mounted && _quizData!.participantName.trim().isEmpty) {
+          Navigator.of(context).pop();
+        }
+      });
+    }
   }
 
   String _formatDateTime(String iso) {
@@ -124,6 +137,25 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   }
 
   void _startPart(int partIndex) {
+    if (_quizData!.isExpired) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Masa berlaku kuis telah berakhir. Kuis hanya dapat dilihat.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (_quizData!.requireParticipantName &&
+        _quizData!.participantName.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Wajib mengisi nama terlebih dahulu sebelum bermain.'),
+        ),
+      );
+      return;
+    }
     final part = _quizData!.parts[partIndex];
     var questions = List<QuizQuestion>.from(part.questions);
     if (_quizData!.shuffleQuestions || part.shuffleQuestions) {
