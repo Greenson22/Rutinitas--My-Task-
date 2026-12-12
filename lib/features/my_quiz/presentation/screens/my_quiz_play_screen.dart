@@ -46,6 +46,8 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   final Map<int, int> _answeredOptions = {};
   bool _showHint = false;
   int _partScore = 0;
+  int _lastAddedScore = 0;
+  int _scoreAnimKey = 0;
   bool _partFinished = false;
   bool _isReviewMode = false;
   Timer? _partTimer;
@@ -422,7 +424,13 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     setState(() {
       _selectedOptionIndex = optionIndex;
       _answeredOptions[_currentQuestionIndex] = optionIndex;
-      if (isCorrect) _partScore += question.weight;
+      if (isCorrect) {
+        _partScore += question.weight;
+        _lastAddedScore = question.weight;
+        _scoreAnimKey++;
+      } else {
+        _lastAddedScore = 0;
+      }
     });
   }
 
@@ -2401,6 +2409,16 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                         ]),
                       );
                       if (selected == 'retry') {
+                        if (!mounted) return;
+                        final confirmed = await ConfirmDialog.show(
+                          context: context,
+                          title: 'Ulangi Bagian Kuis?',
+                          message:
+                              'Peringatan: Mengulangi bagian "${part.title}" akan mereset skor dan riwayat jawaban Anda sebelumnya pada bagian ini. Lanjutkan?',
+                          confirmText: 'Ulangi',
+                          icon: Icons.warning_amber_rounded,
+                        );
+                        if (!confirmed || !mounted) return;
                         _startPart(index);
                       } else if (selected == 'review') {
                         _startReviewPart(index);
@@ -2460,10 +2478,64 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             if (!(_quizData?.showResultAfterAllAnswered ?? false))
-              Chip(
-                avatar:
-                    const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
-                label: Text('Skor: $_partScore'),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_lastAddedScore > 0)
+                    TweenAnimationBuilder<double>(
+                      key: ValueKey(_scoreAnimKey),
+                      tween: Tween(begin: 0.0, end: 1.0),
+                      duration: const Duration(milliseconds: 1200),
+                      builder: (context, t, child) {
+                        final double opacity;
+                        if (t < 0.2) {
+                          opacity = t / 0.2;
+                        } else if (t < 0.7) {
+                          opacity = 1.0;
+                        } else {
+                          opacity = ((1.0 - t) / 0.3).clamp(0.0, 1.0);
+                        }
+                        return Opacity(
+                          opacity: opacity,
+                          child: Transform.translate(
+                            offset: Offset(0, -6 * t),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.green.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.green.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Text(
+                          '+$_lastAddedScore',
+                          style: TextStyle(
+                            color: Colors.green.shade700,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Chip(
+                    avatar: const Icon(Icons.star_rounded,
+                        color: Colors.amber, size: 18),
+                    label: TweenAnimationBuilder<int>(
+                      tween: IntTween(begin: 0, end: _partScore),
+                      duration: const Duration(milliseconds: 450),
+                      builder: (context, val, _) => Text('Skor: $val'),
+                    ),
+                  ),
+                ],
               ),
           ],
         ),
@@ -2478,7 +2550,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   ? Colors.red
                   : (isCurrent
                       ? _themeColor.withValues(alpha: 0.45)
-                      : Colors.grey.shade300);
+                      : Colors.red.shade300);
             } else if ((_quizData?.showResultAfterAllAnswered ?? false) &&
                 !allAnsweredInPart) {
               segmentColor = _themeColor;
