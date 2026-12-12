@@ -498,6 +498,104 @@ class BackupTabState extends State<BackupTab> {
 
       _loadLocalBackups();
       if (!mounted) return;
+      final sizeKb = finalZipBytes.length / 1024;
+      final sizeLabel = sizeKb >= 1024
+          ? '${(sizeKb / 1024).toStringAsFixed(2)} MB'
+          : '${sizeKb.toStringAsFixed(1)} KB';
+
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => BasePopupDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Backup Selesai',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ],
+          ),
+          themeColor: Colors.teal,
+          titleColor: Colors.white,
+          content: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildBackupInfoRow(
+                  'Mode Backup',
+                  includeDocuments ? 'Full (Dengan Dokumen)' : 'Core (Tanpa Dokumen)',
+                  includeDocuments ? Colors.teal[700]! : Colors.indigo[700]!,
+                ),
+                _buildBackupInfoRow('Ukuran File', sizeLabel, Colors.grey[700]!),
+                const SizedBox(height: 10),
+                const Text(
+                  'Nama File Backup:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Colors.grey.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Text(
+                    namaZipDinamis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Data yang berhasil dicadangkan:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                _buildBackupInfoRow('Task Master', 'Berhasil', Colors.green[700]!),
+                _buildBackupInfoRow('Activity Jurnal', 'Berhasil', Colors.green[700]!),
+                _buildBackupInfoRow('My Checklist', 'Berhasil', Colors.green[700]!),
+                _buildBackupInfoRow('MyNote', 'Berhasil', Colors.green[700]!),
+                _buildBackupInfoRow('My Prompt', 'Berhasil', Colors.green[700]!),
+                _buildBackupInfoRow('MyQuiz', 'Berhasil', Colors.green[700]!),
+                _buildBackupInfoRow(
+                  'My Documents',
+                  includeDocuments ? 'Berhasil' : 'Tidak disertakan',
+                  includeDocuments ? Colors.green[700]! : Colors.grey[600]!,
+                ),
+              ],
+            ),
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.teal,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Tutup'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
