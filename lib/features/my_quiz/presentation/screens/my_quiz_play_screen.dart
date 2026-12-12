@@ -27,6 +27,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   List<QuizQuestion> _activeQuestions = [];
   int _currentQuestionIndex = 0;
   int? _selectedOptionIndex;
+  final Map<int, int> _answeredOptions = {};
   bool _showHint = false;
   int _partScore = 0;
   bool _partFinished = false;
@@ -105,6 +106,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
       _activeQuestions = questions;
       _currentQuestionIndex = 0;
       _selectedOptionIndex = null;
+      _answeredOptions.clear();
       _showHint = false;
       _partScore = 0;
       _partFinished = false;
@@ -118,6 +120,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
 
     setState(() {
       _selectedOptionIndex = optionIndex;
+      _answeredOptions[_currentQuestionIndex] = optionIndex;
       if (isCorrect) _partScore++;
     });
   }
@@ -127,7 +130,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     if (_currentQuestionIndex < _activeQuestions.length - 1) {
       setState(() {
         _currentQuestionIndex++;
-        _selectedOptionIndex = null;
+        _selectedOptionIndex = _answeredOptions[_currentQuestionIndex];
         _showHint = false;
       });
     } else {
@@ -891,12 +894,49 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
           ],
         ),
         const SizedBox(height: 6),
-        LinearProgressIndicator(
-          value: (_currentQuestionIndex + 1) / _activeQuestions.length,
-          minHeight: 8,
-          borderRadius: BorderRadius.circular(8),
-          color: _themeColor,
-          backgroundColor: Colors.grey.shade200,
+        Row(
+          children: List.generate(_activeQuestions.length, (index) {
+            final answeredOpt = _answeredOptions[index];
+            final isCurrent = index == _currentQuestionIndex;
+            Color segmentColor;
+            if (answeredOpt == null) {
+              segmentColor = isCurrent
+                  ? _themeColor.withValues(alpha: 0.45)
+                  : Colors.grey.shade300;
+            } else if (answeredOpt == _activeQuestions[index].correctIndex) {
+              segmentColor = Colors.green;
+            } else {
+              segmentColor = Colors.red;
+            }
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  right: index == _activeQuestions.length - 1 ? 0 : 4,
+                ),
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      _currentQuestionIndex = index;
+                      _selectedOptionIndex = _answeredOptions[index];
+                      _showHint = false;
+                    });
+                  },
+                  borderRadius: BorderRadius.circular(6),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    height: isCurrent ? 12 : 8,
+                    decoration: BoxDecoration(
+                      color: segmentColor,
+                      borderRadius: BorderRadius.circular(6),
+                      border: isCurrent
+                          ? Border.all(color: _themeColor, width: 1.5)
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
         ),
         const SizedBox(height: 16),
         Card(
