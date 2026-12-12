@@ -97,15 +97,82 @@ class BackupTabState extends State<BackupTab> {
   }) {
     showDialog(
       context: context,
-      barrierDismissible: true,
+      barrierDismissible: false,
       builder: (dialogCtx) {
         WidgetsBinding.instance.addPostFrameCallback((_) => onReady(dialogCtx));
-        return TransferProgressDialog(
-          title: title,
-          statusNotifier: statusNotifier,
-          isSending: true, // Warna disesuaikan (teal)
-          subTitleProgress: 'Proses Membuat Cadangan...',
-          onClose: () => Navigator.of(dialogCtx).pop(),
+        return BasePopupDialog(
+          title: Row(
+            children: [
+              const Icon(Icons.backup_outlined, color: Colors.white, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          themeColor: Colors.teal,
+          titleColor: Colors.white,
+          content: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(color: Colors.teal),
+                const SizedBox(height: 16),
+                ValueListenableBuilder<String>(
+                  valueListenable: statusNotifier,
+                  builder: (context, status, _) {
+                    return Text(
+                      status,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Colors.amber.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Informasi Penting:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        '• Jangan tutup aplikasi selama proses berlangsung.\n'
+                        '• Seluruh data fitur sedang dikompresi ke file ZIP.\n'
+                        '• Pastikan ruang penyimpanan perangkat mencukupi.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
@@ -117,47 +184,111 @@ class BackupTabState extends State<BackupTab> {
       final bool? includeDocuments = await showDialog<bool>(
         context: context,
         builder: (ctx) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: Row(
-              children: const [
-                Icon(Icons.backup_outlined, color: Colors.teal),
+          return BasePopupDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.backup_outlined, color: Colors.white, size: 20),
                 SizedBox(width: 8),
-                Text('Buat Cadangan Baru'),
+                Text(
+                  'Buat Cadangan Baru',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
               ],
             ),
-            content: const Text(
-              'Apakah Anda ingin menyertakan seluruh berkas fisik dari folder "My Documents" (PDF, Gambar, dll.) ke dalam file cadangan?\n\n*Catatan: Menyertakan dokumen dapat membuat ukuran file cadangan menjadi lebih besar.',
+            themeColor: Colors.teal,
+            titleColor: Colors.white,
+            content: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Data yang akan dicadangkan:',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  _buildBackupInfoRow('Task Master', 'Disertakan', Colors.green[700]!),
+                  _buildBackupInfoRow('Activity Jurnal', 'Disertakan', Colors.green[700]!),
+                  _buildBackupInfoRow('My Checklist', 'Disertakan', Colors.green[700]!),
+                  _buildBackupInfoRow('MyNote', 'Disertakan', Colors.green[700]!),
+                  _buildBackupInfoRow('My Prompt', 'Disertakan', Colors.green[700]!),
+                  _buildBackupInfoRow('MyQuiz', 'Disertakan', Colors.green[700]!),
+                  _buildBackupInfoRow('My Documents', 'Opsional', Colors.blue[700]!),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: Colors.amber.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: const Text(
+                      'Catatan: Menyertakan seluruh berkas fisik dari "My Documents" (PDF, Gambar, dll.) dapat membuat ukuran file cadangan menjadi lebih besar.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, null), // Menekan luar/batal
-                child: const Text(
-                  'Batal',
-                  style: TextStyle(color: Colors.grey),
-                ),
+            footer: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.indigo,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          child: const Text(
+                            'Tanpa Dokumen',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.teal,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          child: const Text(
+                            'Sertakan Dokumen',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(ctx, null),
+                      child: const Text(
+                        'Batal',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              ElevatedButton(
-                onPressed: () =>
-                    Navigator.pop(ctx, false), // Backup tanpa dokumen
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
-                child: const Text(
-                  'Tanpa Dokumen',
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-              ElevatedButton(
-                onPressed: () =>
-                    Navigator.pop(ctx, true), // Backup dengan dokumen
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.teal),
-                child: const Text(
-                  'Sertakan Dokumen',
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-            ],
+            ),
           );
         },
       );
@@ -1279,6 +1410,86 @@ class BackupTabState extends State<BackupTab> {
         false;
   }
 
+  Widget _buildBackupInfoRow(String label, String status, Color color) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Icon(Icons.check_circle_outline, size: 16, color: color),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
+          Text(
+            status,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildColoredBackupFileName(String fileName) {
+    final regex = RegExp(
+      r'^(.*?)_(\d{4}-\d{2}-\d{2})_([A-Za-z]+)_(\d{2}-\d{2}-\d{2})(\.\w+)$',
+    );
+    final match = regex.firstMatch(fileName);
+    if (match == null) {
+      return Text(fileName);
+    }
+
+    final prefix = match.group(1)!;
+    final date = match.group(2)!;
+    final day = match.group(3)!;
+    final time = match.group(4)!;
+    final ext = match.group(5)!;
+
+    return RichText(
+      text: TextSpan(
+        style: const TextStyle(fontSize: 14, color: Colors.black87),
+        children: [
+          TextSpan(
+            text: prefix,
+            style: TextStyle(
+              color: Colors.indigo[700],
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const TextSpan(text: '_'),
+          TextSpan(
+            text: date,
+            style: TextStyle(
+              color: Colors.teal[700],
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const TextSpan(text: '_'),
+          TextSpan(
+            text: day,
+            style: TextStyle(
+              color: Colors.deepOrange[700],
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const TextSpan(text: '_'),
+          TextSpan(
+            text: time,
+            style: TextStyle(
+              color: Colors.purple[700],
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          TextSpan(
+            text: ext,
+            style: TextStyle(color: Colors.grey[600]),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -1547,7 +1758,7 @@ class BackupTabState extends State<BackupTab> {
                             },
                           )
                         : const Icon(Icons.folder_zip, color: Colors.amber),
-                    title: Text(fileName),
+                    title: _buildColoredBackupFileName(fileName),
                     trailing: _isSelectionMode
                         ? null
                         : PopupMenuButton<String>(
