@@ -1,4 +1,8 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import '../../../../core/presentation/widgets/app_bottom_sheet_menu.dart';
+import '../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../../../core/presentation/widgets/base_popup_dialog.dart';
 
 class QuizPasswordResult {
@@ -101,6 +105,76 @@ class _QuizPasswordDialogState extends State<QuizPasswordDialog> {
     );
   }
 
+  Future<void> _showQrOptions() async {
+    final choice = await AppBottomSheetMenu.show<String>(
+      context,
+      title: 'Buka dengan QR Code',
+      items: [
+        AppPopupMenuItemData<String>(
+          value: 'camera',
+          label: 'Scan QR Code dengan Kamera',
+          icon: Icons.camera_alt_outlined,
+          color: Colors.indigo,
+        ),
+        AppPopupMenuItemData<String>(
+          value: 'image',
+          label: 'Pilih Gambar QR Code',
+          icon: Icons.image_outlined,
+          color: Colors.teal,
+        ),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'camera') {
+      await _scanFromCamera();
+    } else if (choice == 'image') {
+      await _scanFromImage();
+    }
+  }
+
+  Future<void> _scanFromCamera() async {
+    final scanned = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (context) => _QuizQrScannerPage(),
+      ),
+    );
+    if (!mounted || scanned == null || scanned.isEmpty) return;
+    _controller.text = scanned;
+    await _submit();
+  }
+
+  Future<void> _scanFromImage() async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.image,
+      allowMultiple: false,
+    );
+    if (!mounted || result == null || result.files.isEmpty) return;
+    final path = result.files.single.path;
+    if (path == null || path.isEmpty) return;
+
+    final controller = MobileScannerController();
+    try {
+      final capture = await controller.analyzeImage(path);
+      final code = capture?.barcodes.firstOrNull?.rawValue;
+      if (!mounted) return;
+      if (code == null || code.isEmpty) {
+        setState(() {
+          _errorText = 'QR Code tidak ditemukan pada gambar.';
+        });
+        return;
+      }
+      _controller.text = code;
+      await _submit();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorText = 'Gagal membaca QR Code dari gambar.';
+      });
+    } finally {
+      await controller.dispose();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return BasePopupDialog(
@@ -177,18 +251,28 @@ class _QuizPasswordDialogState extends State<QuizPasswordDialog> {
               errorText: _errorText,
               border: const OutlineInputBorder(),
               prefixIcon: const Icon(Icons.key_outlined),
-              suffixIcon: IconButton(
-                tooltip: _obscureText
-                    ? 'Tampilkan password'
-                    : 'Sembunyikan password',
-                icon: Icon(
-                  _obscureText ? Icons.visibility_off : Icons.visibility,
-                ),
-                onPressed: () {
-                  setState(() {
-                    _obscureText = !_obscureText;
-                  });
-                },
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Scan QR Code',
+                    icon: const Icon(Icons.qr_code_scanner),
+                    onPressed: _isVerifying ? null : _showQrOptions,
+                  ),
+                  IconButton(
+                    tooltip: _obscureText
+                        ? 'Tampilkan password'
+                        : 'Sembunyikan password',
+                    icon: Icon(
+                      _obscureText ? Icons.visibility_off : Icons.visibility,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _obscureText = !_obscureText;
+                      });
+                    },
+                  ),
+                ],
               ),
             ),
           ),
@@ -234,6 +318,34 @@ class _QuizPasswordDialogState extends State<QuizPasswordDialog> {
             label: Text(widget.confirmLabel),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _QuizQrScannerPage extends StatefulWidget {
+  @override
+  State<_QuizQrScannerPage> createState() => _QuizQrScannerPageState();
+}
+
+class _QuizQrScannerPageState extends State<_QuizQrScannerPage> {
+  bool _hasPopped = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Scan QR Code Password'),
+      ),
+      body: MobileScanner(
+        onDetect: (capture) {
+          if (_hasPopped) return;
+          final code = capture.barcodes.firstOrNull?.rawValue;
+          if (code != null && code.isNotEmpty) {
+            _hasPopped = true;
+            Navigator.of(context).pop(code);
+          }
+        },
       ),
     );
   }

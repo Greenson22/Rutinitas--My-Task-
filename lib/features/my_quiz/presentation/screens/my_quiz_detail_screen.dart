@@ -1203,15 +1203,15 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                           },
                                         )
                                       : CircleAvatar(
-                                          backgroundColor: isInfoHidden
+                                          backgroundColor: isLocked
                                               ? Colors.amber.withValues(alpha: 0.16)
                                               : _themeColor
                                                   .withValues(alpha: 0.12),
                                           child: Icon(
-                                            isInfoHidden
+                                            isLocked
                                                 ? Icons.lock
                                                 : Icons.quiz_outlined,
-                                            color: isInfoHidden
+                                            color: isLocked
                                                 ? Colors.amber.shade800
                                                 : _themeColor,
                                           ),
