@@ -298,6 +298,15 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     _partTimer = null;
     if (_activePartIndex == null || _quizData == null) return;
     final part = _quizData!.parts[_activePartIndex!];
+    int computedScore = 0;
+    _answeredOptions.forEach((qIdx, optIdx) {
+      if (qIdx >= 0 &&
+          qIdx < _activeQuestions.length &&
+          optIdx == _activeQuestions[qIdx].correctIndex) {
+        computedScore += _activeQuestions[qIdx].weight;
+      }
+    });
+    _partScore = computedScore;
     part.isCompleted = true;
     // Pertahankan part.startedAt agar riwayat waktu mulai tetap tercatat di laporan.
     part.completedAt = DateTime.now().toIso8601String();
