@@ -110,7 +110,16 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                 DateTime.now().difference(completedAt).inSeconds;
             return rem > -3;
           });
-      if (hasRunning || hasSequentialDelay) {
+      final warningSec = _quizData!.expiryWarningSeconds ?? 0;
+      final hasExpiryCountdown = _quizData!.expiresAt != null &&
+          !_quizData!.isExpired &&
+          warningSec > 0 &&
+          (DateTime.tryParse(_quizData!.expiresAt!)
+                      ?.difference(DateTime.now())
+                      .inSeconds ??
+                  999999) <=
+              warningSec;
+      if (hasRunning || hasSequentialDelay || hasExpiryCountdown) {
         setState(() {});
       }
     });
@@ -141,10 +150,11 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Masa berlaku kuis telah berakhir. Kuis hanya dapat dilihat.',
+            'Masa berlaku habis. Kuis hanya dapat ditinjau.',
           ),
         ),
       );
+      _startReviewPart(partIndex);
       return;
     }
     if (_quizData!.requireParticipantName &&
@@ -1280,6 +1290,103 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   ),
                 ],
               ),
+              if (!quiz.isExpired && quiz.expiresAt != null) ...[
+                Builder(
+                  builder: (context) {
+                    final expDt = DateTime.tryParse(quiz.expiresAt!);
+                    if (expDt == null) return const SizedBox.shrink();
+                    final remSec = expDt.difference(DateTime.now()).inSeconds;
+                    final warningSec = quiz.expiryWarningSeconds ?? 0;
+                    if (warningSec <= 0 || remSec <= 0 || remSec > warningSec) {
+                      return const SizedBox.shrink();
+                    }
+                    final mins = (remSec ~/ 60).toString().padLeft(2, '0');
+                    final secs = (remSec % 60).toString().padLeft(2, '0');
+                    return TweenAnimationBuilder<double>(
+                      key: ValueKey(remSec),
+                      tween: Tween(begin: 0.96, end: 1.0),
+                      duration: const Duration(milliseconds: 450),
+                      curve: Curves.easeOut,
+                      builder: (context, scale, child) => Transform.scale(
+                        scale: scale,
+                        child: child,
+                      ),
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(top: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade900.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: Colors.redAccent.withValues(alpha: 0.85),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.timer_outlined,
+                              color: Colors.redAccent,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Perhatian! Masa berlaku kuis akan habis dalam $mins:$secs',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+              if (quiz.isExpired) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade900.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: Colors.redAccent.withValues(alpha: 0.8),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.event_busy_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Masa berlaku kuis telah habis pada ${_formatDateTime(quiz.expiresAt!)}. Semua bagian hanya dapat ditinjau.',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (isAllCompleted) ...[
                 const SizedBox(height: 12),
                 Container(
@@ -1591,7 +1698,9 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   Builder(
                     builder: (btnContext) => ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: isLockedBySequence
+                        backgroundColor: quiz.isExpired
+                            ? Colors.green.shade600
+                            : isLockedBySequence
                             ? Colors.grey.shade400
                             : (delayButtonColor ??
                                 (part.isCompleted
@@ -1605,6 +1714,10 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                         ),
                       ),
                       onPressed: () async {
+                        if (quiz.isExpired) {
+                          _startReviewPart(index);
+                          return;
+                        }
                         if (isLockedBySequence) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
@@ -1682,19 +1795,21 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                       }
                     },
                       child: Text(
-                        isLockedBySequence
-                            ? 'Terkunci'
-                            : (isWaitingDelay
-                                ? 'Tunggu ${_formatRemainingTime(delayRemaining!)}'
-                                : (isDelayGreenHold
-                                    ? 'Terbuka!'
-                                    : (part.isCompleted
-                                        ? (_quizData!.allowRetryPart
-                                            ? 'Opsi'
-                                            : 'Tinjau')
-                                        : (isPartInProgress
-                                            ? 'Lanjut'
-                                            : 'Mulai')))),
+                        quiz.isExpired
+                            ? 'Tinjau'
+                            : (isLockedBySequence
+                                ? 'Terkunci'
+                                : (isWaitingDelay
+                                    ? 'Tunggu ${_formatRemainingTime(delayRemaining!)}'
+                                    : (isDelayGreenHold
+                                        ? 'Terbuka!'
+                                        : (part.isCompleted
+                                            ? (_quizData!.allowRetryPart
+                                                ? 'Opsi'
+                                                : 'Tinjau')
+                                            : (isPartInProgress
+                                                ? 'Lanjut'
+                                                : 'Mulai'))))),
                       ),
                     ),
                   ),
@@ -1712,9 +1827,10 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     final hasAnswered = _selectedOptionIndex != null;
     final allAnsweredInPart =
         _answeredOptions.length >= _activeQuestions.length;
-    final showFeedback = hasAnswered &&
-        (!(_quizData?.showResultAfterAllAnswered ?? false) ||
-            allAnsweredInPart);
+    final showFeedback = _isReviewMode ||
+        (hasAnswered &&
+            (!(_quizData?.showResultAfterAllAnswered ?? false) ||
+                allAnsweredInPart));
     final isCorrect =
         showFeedback && _selectedOptionIndex == question.correctIndex;
     final appreciation = isCorrect
@@ -1924,7 +2040,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Penjelasan: ${isCorrect ? question.explanation : (_selectedOptionIndex! < question.optionExplanations.length && question.optionExplanations[_selectedOptionIndex!].isNotEmpty ? question.optionExplanations[_selectedOptionIndex!] : (question.wrongExplanation.isNotEmpty ? question.wrongExplanation : question.explanation))}',
+                  'Penjelasan: ${isCorrect ? question.explanation : (_selectedOptionIndex != null && _selectedOptionIndex! < question.optionExplanations.length && question.optionExplanations[_selectedOptionIndex!].isNotEmpty ? question.optionExplanations[_selectedOptionIndex!] : (question.wrongExplanation.isNotEmpty ? question.wrongExplanation : question.explanation))}',
                   style: const TextStyle(fontSize: 13),
                 ),
               ],
@@ -1948,7 +2064,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
               child: Text(
                 _currentQuestionIndex < _activeQuestions.length - 1
                     ? 'Lanjut ke Soal Berikutnya'
-                    : 'Selesaikan Bagian Ini',
+                    : (_isReviewMode ? 'Selesai Tinjauan' : 'Selesaikan Bagian Ini'),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),

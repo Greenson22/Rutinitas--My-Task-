@@ -1686,6 +1686,64 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                         await _saveQuiz();
                       },
                     ),
+                    if (_quizData!.expiresAt != null) ...[
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: Icon(
+                          Icons.timer_outlined,
+                          color: _themeColor,
+                        ),
+                        title: const Text(
+                          'Peringatan Hitung Mundur',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          _quizData!.expiryWarningSeconds == null ||
+                                  _quizData!.expiryWarningSeconds! <= 0
+                              ? 'Nonaktif'
+                              : 'Muncul ${_quizData!.expiryWarningSeconds! >= 60 ? '${_quizData!.expiryWarningSeconds! ~/ 60} menit' : '${_quizData!.expiryWarningSeconds!} detik'} sebelum berakhir',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () async {
+                          final selected = await showDialog<int?>(
+                            context: context,
+                            builder: (ctx) => SimpleDialog(
+                              title: const Text('Peringatan Hitung Mundur'),
+                              children: [
+                                SimpleDialogOption(
+                                  onPressed: () => Navigator.pop(ctx, 0),
+                                  child: const Text('Nonaktif'),
+                                ),
+                                SimpleDialogOption(
+                                  onPressed: () => Navigator.pop(ctx, 60),
+                                  child: const Text('1 Menit Sebelumnya (Default)'),
+                                ),
+                                SimpleDialogOption(
+                                  onPressed: () => Navigator.pop(ctx, 180),
+                                  child: const Text('3 Menit Sebelumnya'),
+                                ),
+                                SimpleDialogOption(
+                                  onPressed: () => Navigator.pop(ctx, 300),
+                                  child: const Text('5 Menit Sebelumnya'),
+                                ),
+                                SimpleDialogOption(
+                                  onPressed: () => Navigator.pop(ctx, 600),
+                                  child: const Text('10 Menit Sebelumnya'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (selected == null) return;
+                          setState(() {
+                            _quizData!.expiryWarningSeconds =
+                                selected <= 0 ? null : selected;
+                          });
+                          setDialogState(() {});
+                          await _saveQuiz();
+                        },
+                      ),
+                    ],
                     const Divider(height: 1),
                     SwitchListTile(
                       title: const Text(

@@ -34,6 +34,7 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
   final Map<String, QuizData> _quizDataMap = {};
   final Map<String, bool> _lockedQuizMap = {};
   final Map<String, bool> _rememberedQuizMap = {};
+  final Set<String> _dismissedExpiryNoticeIds = {};
   final List<QuizSubFolder> _folderStack = [];
   bool _isLoading = true;
   bool _isSelectMode = false;
@@ -1484,6 +1485,87 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                           children: [
                                             const SizedBox(height: 2),
                                             _buildColoredDateTime(createdAt),
+                                            if (data?.expiresAt != null &&
+                                                !(data!.isExpired &&
+                                                    _dismissedExpiryNoticeIds
+                                                        .contains(quiz.id))) ...[
+                                              const SizedBox(height: 2),
+                                              Builder(
+                                                builder: (context) {
+                                                  final expDt = DateTime.tryParse(
+                                                          data.expiresAt!)
+                                                      ?.toLocal();
+                                                  final isExp = data.isExpired;
+                                                  String expText =
+                                                      data.expiresAt!;
+                                                  if (expDt != null) {
+                                                    String two(int n) => n
+                                                        .toString()
+                                                        .padLeft(2, '0');
+                                                    expText =
+                                                        '${two(expDt.day)}/${two(expDt.month)}/${expDt.year} ${two(expDt.hour)}:${two(expDt.minute)}';
+                                                  }
+                                                  return Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        isExp
+                                                            ? Icons
+                                                                .event_busy_rounded
+                                                            : Icons
+                                                                .event_available_rounded,
+                                                        size: 13,
+                                                        color: isExp
+                                                            ? Colors.red.shade700
+                                                            : Colors
+                                                                .orange.shade800,
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      Flexible(
+                                                        child: Text(
+                                                          isExp
+                                                              ? 'Masa berlaku habis ($expText)'
+                                                              : 'Berlaku s/d $expText',
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: isExp
+                                                                ? Colors.red
+                                                                    .shade700
+                                                                : Colors.orange
+                                                                    .shade800,
+                                                          ),
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
+                                                      ),
+                                                      if (isExp) ...[
+                                                        const SizedBox(width: 4),
+                                                        InkWell(
+                                                          onTap: () {
+                                                            setState(() {
+                                                              _dismissedExpiryNoticeIds
+                                                                  .add(quiz.id);
+                                                            });
+                                                          },
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(10),
+                                                          child: Icon(
+                                                            Icons.close,
+                                                            size: 14,
+                                                            color: Colors
+                                                                .red.shade700,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  );
+                                                },
+                                              ),
+                                            ],
                                             const SizedBox(height: 2),
                                             Container(
                                               padding: const EdgeInsets.symmetric(

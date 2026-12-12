@@ -148,6 +148,7 @@ class QuizData {
   String participantName;
   bool requireParticipantName;
   String? expiresAt;
+  int? expiryWarningSeconds;
   final List<QuizPart> parts;
 
   QuizData({
@@ -163,6 +164,7 @@ class QuizData {
     this.participantName = '',
     this.requireParticipantName = false,
     this.expiresAt,
+    this.expiryWarningSeconds = 60,
     required this.parts,
   });
 
@@ -187,6 +189,9 @@ class QuizData {
       participantName: json['participantName'] as String? ?? '',
       requireParticipantName: json['requireParticipantName'] ?? false,
       expiresAt: json['expiresAt'] as String?,
+      expiryWarningSeconds: json.containsKey('expiryWarningSeconds')
+          ? json['expiryWarningSeconds'] as int?
+          : 60,
       parts: (json['parts'] as List<dynamic>? ?? [])
           .map((p) => QuizPart.fromJson(p as Map<String, dynamic>))
           .toList(),
@@ -207,6 +212,7 @@ class QuizData {
       'participantName': participantName,
       'requireParticipantName': requireParticipantName,
       'expiresAt': expiresAt,
+      'expiryWarningSeconds': expiryWarningSeconds,
       'parts': parts.map((p) => p.toJson()).toList(),
     };
   }
