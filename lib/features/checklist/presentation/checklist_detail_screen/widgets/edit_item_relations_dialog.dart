@@ -1089,7 +1089,10 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
                     _localQuizId == null ? 'Pilih Kuis' : 'Ganti Kuis',
                   ),
                   onPressed: () async {
-                    final selected = await QuizTargetPickerDialog.show(context);
+                    final selected = await QuizTargetPickerDialog.show(
+                      context,
+                      defaultItemName: _editController.text.trim(),
+                    );
                     if (selected != null && mounted) {
                       setState(() {
                         _localQuizId = selected.id;

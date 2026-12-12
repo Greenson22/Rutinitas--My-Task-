@@ -3,12 +3,17 @@ import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import '../../data/models/quiz_folder_model.dart';
 
 class QuizTargetPickerDialog extends StatefulWidget {
-  const QuizTargetPickerDialog({super.key});
+  final String? defaultItemName;
 
-  static Future<QuizItem?> show(BuildContext context) {
+  const QuizTargetPickerDialog({super.key, this.defaultItemName});
+
+  static Future<QuizItem?> show(
+    BuildContext context, {
+    String? defaultItemName,
+  }) {
     return showDialog<QuizItem>(
       context: context,
-      builder: (_) => const QuizTargetPickerDialog(),
+      builder: (_) => QuizTargetPickerDialog(defaultItemName: defaultItemName),
     );
   }
 
@@ -120,19 +125,19 @@ class _QuizTargetPickerDialogState extends State<QuizTargetPickerDialog> {
     return s.isEmpty ? 'Umum' : s;
   }
 
-  Future<void> _showCreateQuizDialog() async {
+  Future<void> _showCreateFolderDialog() async {
     final group = _selectedGroup;
     if (group == null) return;
     final controller = TextEditingController();
     final formKey = GlobalKey<FormState>();
 
-    final createdTitle = await showDialog<String>(
+    final folderName = await showDialog<String>(
       context: context,
       builder: (ctx) => BasePopupDialog(
         themeColor: _themeColor,
         titleColor: Colors.white,
         title: const Text(
-          'Buat Kuis Baru',
+          'Buat Folder Baru',
           style: TextStyle(
             color: Colors.white,
             fontSize: 16,
@@ -147,7 +152,7 @@ class _QuizTargetPickerDialogState extends State<QuizTargetPickerDialog> {
               controller: controller,
               autofocus: true,
               decoration: const InputDecoration(
-                labelText: 'Nama Kuis',
+                labelText: 'Nama Folder',
                 border: OutlineInputBorder(),
               ),
               validator: (val) =>
@@ -174,9 +179,138 @@ class _QuizTargetPickerDialogState extends State<QuizTargetPickerDialog> {
                   if (!formKey.currentState!.validate()) return;
                   Navigator.pop(ctx, controller.text.trim());
                 },
-                child: const Text('Simpan & Pilih'),
+                child: const Text('Simpan'),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+
+    if (folderName == null || !mounted) return;
+
+    final currentFolderId = _folderStack.isEmpty ? null : _folderStack.last.id;
+    final newFolder = QuizSubFolder(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      groupId: group.id,
+      parentId: currentFolderId,
+      name: folderName,
+      icon: '📁',
+    );
+
+    final existing = await _storage.loadSubFolders(group.id);
+    existing.add(newFolder);
+    await _storage.saveSubFolders(group.id, existing);
+
+    if (!mounted) return;
+    setState(() {
+      _subFolders = existing;
+    });
+  }
+
+  Future<void> _showCreateQuizDialog() async {
+    final group = _selectedGroup;
+    if (group == null) return;
+    final hasDefaultName =
+        widget.defaultItemName != null && widget.defaultItemName!.isNotEmpty;
+    bool useItemName = hasDefaultName;
+    final controller = TextEditingController(
+      text: useItemName ? widget.defaultItemName! : '',
+    );
+    final formKey = GlobalKey<FormState>();
+
+    final createdTitle = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => BasePopupDialog(
+          themeColor: _themeColor,
+          titleColor: Colors.white,
+          title: const Text(
+            'Buat Kuis Baru',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (hasDefaultName) ...[
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Nama Item'),
+                          selected: useItemName,
+                          onSelected: (selected) {
+                            if (!selected) return;
+                            setDialogState(() {
+                              useItemName = true;
+                              controller.text = widget.defaultItemName!;
+                            });
+                          },
+                        ),
+                        ChoiceChip(
+                          label: const Text('Manual'),
+                          selected: !useItemName,
+                          onSelected: (selected) {
+                            if (!selected) return;
+                            setDialogState(() {
+                              useItemName = false;
+                              controller.clear();
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextFormField(
+                    controller: controller,
+                    autofocus: !useItemName,
+                    readOnly: useItemName,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Kuis',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (val) =>
+                        (val == null || val.trim().isEmpty)
+                            ? 'Wajib diisi'
+                            : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Batal'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _themeColor,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () {
+                    if (!formKey.currentState!.validate()) return;
+                    Navigator.pop(ctx, controller.text.trim());
+                  },
+                  child: const Text('Simpan & Pilih'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -360,9 +494,15 @@ class _QuizTargetPickerDialogState extends State<QuizTargetPickerDialog> {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             if (_selectedGroup != null) ...[
+              IconButton(
+                icon: const Icon(Icons.create_new_folder_outlined),
+                tooltip: 'Buat Folder Baru',
+                color: _themeColor,
+                onPressed: _showCreateFolderDialog,
+              ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Buat Kuis Baru'),
+                label: const Text('Buat Kuis'),
                 onPressed: _showCreateQuizDialog,
               ),
               const Spacer(),
