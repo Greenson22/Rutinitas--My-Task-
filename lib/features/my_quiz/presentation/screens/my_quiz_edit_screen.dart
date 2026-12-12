@@ -1304,6 +1304,44 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                   await _saveQuiz();
                 },
               ),
+              const Divider(height: 1),
+              SwitchListTile(
+                title: const Text(
+                  'Izinkan Mengulang Bagian',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Jika nonaktif, bagian yang sudah selesai dimainkan tidak bisa diulang lagi',
+                  style: TextStyle(fontSize: 12),
+                ),
+                value: _quizData!.allowRetryPart,
+                activeThumbColor: _themeColor,
+                onChanged: (val) async {
+                  setState(() {
+                    _quizData!.allowRetryPart = val;
+                  });
+                  await _saveQuiz();
+                },
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
+                title: const Text(
+                  'Tampilkan Benar/Salah Setelah Semua Dijawab',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Jika aktif, status benar/salah baru muncul setelah semua soal di bagian dijawab',
+                  style: TextStyle(fontSize: 12),
+                ),
+                value: _quizData!.showResultAfterAllAnswered,
+                activeThumbColor: _themeColor,
+                onChanged: (val) async {
+                  setState(() {
+                    _quizData!.showResultAfterAllAnswered = val;
+                  });
+                  await _saveQuiz();
+                },
+              ),
               if (widget.encryptionPassword != null &&
                   widget.encryptionPassword!.isNotEmpty) ...[
                 const Divider(height: 1),

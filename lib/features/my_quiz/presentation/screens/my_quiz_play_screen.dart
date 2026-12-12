@@ -972,28 +972,29 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor:
-                                        _themeColor.withValues(alpha: 0.12),
-                                    child: Icon(
-                                      Icons.replay_rounded,
-                                      color: _themeColor,
+                                if (_quizData!.allowRetryPart)
+                                  ListTile(
+                                    leading: CircleAvatar(
+                                      backgroundColor:
+                                          _themeColor.withValues(alpha: 0.12),
+                                      child: Icon(
+                                        Icons.replay_rounded,
+                                        color: _themeColor,
+                                      ),
                                     ),
+                                    title: const Text(
+                                      'Ulangi Bagian',
+                                      style:
+                                          TextStyle(fontWeight: FontWeight.w600),
+                                    ),
+                                    subtitle: const Text(
+                                      'Kerjakan ulang soal dari awal',
+                                    ),
+                                    onTap: () {
+                                      Navigator.pop(ctx);
+                                      _startPart(index);
+                                    },
                                   ),
-                                  title: const Text(
-                                    'Ulangi Bagian',
-                                    style:
-                                        TextStyle(fontWeight: FontWeight.w600),
-                                  ),
-                                  subtitle: const Text(
-                                    'Kerjakan ulang soal dari awal',
-                                  ),
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    _startPart(index);
-                                  },
-                                ),
                                 const SizedBox(height: 6),
                                 ListTile(
                                   leading: CircleAvatar(
@@ -1037,8 +1038,13 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   Widget _buildQuestionView() {
     final question = _activeQuestions[_currentQuestionIndex];
     final hasAnswered = _selectedOptionIndex != null;
+    final allAnsweredInPart =
+        _answeredOptions.length >= _activeQuestions.length;
+    final showFeedback = hasAnswered &&
+        (!(_quizData?.showResultAfterAllAnswered ?? false) ||
+            allAnsweredInPart);
     final isCorrect =
-        hasAnswered && _selectedOptionIndex == question.correctIndex;
+        showFeedback && _selectedOptionIndex == question.correctIndex;
     final appreciation = isCorrect
         ? _correctAppreciations[_currentQuestionIndex % _correctAppreciations.length]
         : _wrongAppreciations[_currentQuestionIndex % _wrongAppreciations.length];
@@ -1155,7 +1161,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
           final isRightOption = idx == question.correctIndex;
           Color? bgColor;
           Color borderColor = Colors.grey.shade300;
-          if (hasAnswered) {
+          if (showFeedback) {
             if (isRightOption) {
               bgColor = Colors.green.withValues(alpha: 0.15);
               borderColor = Colors.green;
@@ -1163,6 +1169,9 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
               bgColor = Colors.red.withValues(alpha: 0.15);
               borderColor = Colors.red;
             }
+          } else if (isSelected) {
+            bgColor = _themeColor.withValues(alpha: 0.12);
+            borderColor = _themeColor;
           }
 
           return Container(
@@ -1200,9 +1209,9 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                         style: const TextStyle(fontSize: 15),
                       ),
                     ),
-                    if (hasAnswered && isRightOption)
+                    if (showFeedback && isRightOption)
                       const Icon(Icons.check_circle, color: Colors.green),
-                    if (hasAnswered && isSelected && !isRightOption)
+                    if (showFeedback && isSelected && !isRightOption)
                       const Icon(Icons.cancel, color: Colors.red),
                   ],
                 ),
@@ -1210,7 +1219,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
             ),
           );
         }),
-        if (hasAnswered) ...[
+        if (showFeedback) ...[
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(14),

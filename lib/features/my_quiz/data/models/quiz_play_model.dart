@@ -117,6 +117,8 @@ class QuizData {
   String createdAt;
   bool shuffleQuestions;
   bool shuffleOptions;
+  bool allowRetryPart;
+  bool showResultAfterAllAnswered;
   final List<QuizPart> parts;
 
   QuizData({
@@ -125,6 +127,8 @@ class QuizData {
     required this.createdAt,
     this.shuffleQuestions = false,
     this.shuffleOptions = false,
+    this.allowRetryPart = true,
+    this.showResultAfterAllAnswered = false,
     required this.parts,
   });
 
@@ -135,6 +139,8 @@ class QuizData {
       createdAt: json['createdAt'] ?? DateTime.now().toIso8601String(),
       shuffleQuestions: json['shuffleQuestions'] ?? false,
       shuffleOptions: json['shuffleOptions'] ?? false,
+      allowRetryPart: json['allowRetryPart'] ?? true,
+      showResultAfterAllAnswered: json['showResultAfterAllAnswered'] ?? false,
       parts: (json['parts'] as List<dynamic>? ?? [])
           .map((p) => QuizPart.fromJson(p as Map<String, dynamic>))
           .toList(),
@@ -148,6 +154,8 @@ class QuizData {
       'createdAt': createdAt,
       'shuffleQuestions': shuffleQuestions,
       'shuffleOptions': shuffleOptions,
+      'allowRetryPart': allowRetryPart,
+      'showResultAfterAllAnswered': showResultAfterAllAnswered,
       'parts': parts.map((p) => p.toJson()).toList(),
     };
   }
