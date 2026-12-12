@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
@@ -5,6 +6,7 @@ import '../../../data/models/daily_model.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/document_target_picker_dialog.dart';
+import 'package:rutinitasku/features/my_quiz/data/models/quiz_folder_model.dart';
 import 'package:rutinitasku/features/my_quiz/presentation/widgets/quiz_target_picker_dialog.dart';
 
 class EditItemRelationsDialog extends StatefulWidget {
@@ -1103,7 +1105,7 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
                     }
                   },
                 ),
-                if (_localQuizId != null && _localQuizId!.isNotEmpty)
+                if (_localQuizId != null && _localQuizId!.isNotEmpty) ...[
                   TextButton.icon(
                     icon: const Icon(Icons.link_off, size: 18, color: Colors.red),
                     label: const Text(
@@ -1127,6 +1129,138 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
                       }
                     },
                   ),
+                  TextButton.icon(
+                    icon: const Icon(
+                      Icons.delete_forever_outlined,
+                      size: 18,
+                      color: Colors.red,
+                    ),
+                    label: const Text(
+                      'Hapus Kuis',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                    onPressed: () async {
+                      final confirm = await ConfirmDialog.show(
+                        context: context,
+                        title: 'Hapus Kuis & Kaitan?',
+                        message:
+                            'Kuis "${_localQuizTitle ?? 'ini'}" akan dihapus dari MyQuiz dan kaitannya dilepas.',
+                        confirmText: 'Hapus',
+                      );
+                      if (!confirm || !mounted) return;
+
+                      final prevQuizId = _localQuizId!;
+                      final prevGroupId = _localQuizGroupId;
+                      final prevFolderId = _localQuizFolderId;
+                      final prevTitle = _localQuizTitle;
+
+                      final storage = MyQuizStorageService();
+                      QuizItem? deletedQuiz;
+                      int? deletedIndex;
+                      String? targetGroupId = prevGroupId;
+
+                      if (targetGroupId != null && targetGroupId.isNotEmpty) {
+                        final items = await storage.loadQuizItems(targetGroupId);
+                        final idx = items.indexWhere((q) => q.id == prevQuizId);
+                        if (idx != -1) {
+                          deletedQuiz = items.removeAt(idx);
+                          deletedIndex = idx;
+                          await storage.saveQuizItems(targetGroupId, items);
+                        }
+                      }
+
+                      if (!mounted) return;
+                      setState(() {
+                        _localQuizId = null;
+                        _localQuizGroupId = null;
+                        _localQuizFolderId = null;
+                        _localQuizTitle = null;
+                      });
+
+                      late OverlayEntry overlayEntry;
+                      Timer? dismissTimer;
+                      overlayEntry = OverlayEntry(
+                        builder: (overlayCtx) => Positioned(
+                          left: 16,
+                          right: 16,
+                          bottom: MediaQuery.of(overlayCtx).viewInsets.bottom +
+                              24,
+                          child: Material(
+                            elevation: 6,
+                            borderRadius: BorderRadius.circular(10),
+                            color: Colors.grey.shade900,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Kuis "${prevTitle ?? 'MyQuiz'}" dihapus.',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () async {
+                                      dismissTimer?.cancel();
+                                      if (overlayEntry.mounted) {
+                                        overlayEntry.remove();
+                                      }
+                                      if (deletedQuiz != null &&
+                                          targetGroupId != null &&
+                                          targetGroupId.isNotEmpty) {
+                                        final items = await storage
+                                            .loadQuizItems(targetGroupId);
+                                        if (!items.any(
+                                          (q) => q.id == deletedQuiz!.id,
+                                        )) {
+                                          final insertIdx =
+                                              (deletedIndex ?? items.length)
+                                                  .clamp(0, items.length);
+                                          items.insert(insertIdx, deletedQuiz);
+                                          await storage.saveQuizItems(
+                                            targetGroupId,
+                                            items,
+                                          );
+                                        }
+                                      }
+                                      if (mounted) {
+                                        setState(() {
+                                          _localQuizId = prevQuizId;
+                                          _localQuizGroupId = prevGroupId;
+                                          _localQuizFolderId = prevFolderId;
+                                          _localQuizTitle = prevTitle;
+                                        });
+                                      }
+                                    },
+                                    child: const Text(
+                                      'UNDO',
+                                      style: TextStyle(
+                                        color: Colors.amberAccent,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                      Overlay.of(context, rootOverlay: true)
+                          .insert(overlayEntry);
+                      dismissTimer = Timer(const Duration(seconds: 4), () {
+                        if (overlayEntry.mounted) {
+                          overlayEntry.remove();
+                        }
+                      });
+                    },
+                  ),
+                ],
               ],
             ),
           ],
