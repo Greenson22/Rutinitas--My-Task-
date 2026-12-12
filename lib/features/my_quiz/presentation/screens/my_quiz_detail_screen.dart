@@ -937,24 +937,26 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                     icon: Icons.sort,
                     iconColor: Colors.white,
                     tooltip: 'Urutkan File',
-                    items: const [
+                    items: [
                       AppPopupMenuItemData<String>(
                         value: 'manual',
                         label: 'Urutan Manual (Waktu)',
                         icon: Icons.access_time,
-                        color: Colors.indigo,
+                        color: _sortType == 'manual'
+                            ? Colors.indigo
+                            : Colors.grey,
                       ),
                       AppPopupMenuItemData<String>(
                         value: 'az',
                         label: 'Abjad: A -> Z',
                         icon: Icons.sort_by_alpha,
-                        color: Colors.teal,
+                        color: _sortType == 'az' ? Colors.teal : Colors.grey,
                       ),
                       AppPopupMenuItemData<String>(
                         value: 'za',
                         label: 'Abjad: Z -> A',
                         icon: Icons.sort_by_alpha,
-                        color: Colors.orange,
+                        color: _sortType == 'za' ? Colors.orange : Colors.grey,
                       ),
                     ],
                     onSelected: _updateSortType,

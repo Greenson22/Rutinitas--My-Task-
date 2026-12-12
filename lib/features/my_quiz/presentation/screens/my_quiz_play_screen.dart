@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import '../../data/models/quiz_folder_model.dart';
 import '../../data/models/quiz_play_model.dart';
+import 'my_quiz_edit_screen.dart';
 
 class MyQuizPlayScreen extends StatefulWidget {
   final QuizItem quizItem;
@@ -288,6 +289,27 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   onPressed: _confirmExitPart,
                 )
               : null,
+          actions: _activePartIndex == null && _quizData != null
+              ? [
+                  IconButton(
+                    icon: const Icon(Icons.tune, size: 20),
+                    tooltip: 'Edit Kuis',
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => MyQuizEditScreen(
+                            quizItem: widget.quizItem,
+                          ),
+                        ),
+                      );
+                      if (mounted) {
+                        _loadQuiz();
+                      }
+                    },
+                  ),
+                ]
+              : null,
         ),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -303,6 +325,18 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   Widget _buildOverview() {
     final quiz = _quizData!;
     final completedCount = quiz.parts.where((p) => p.isCompleted).length;
+    final isAllCompleted =
+        quiz.parts.isNotEmpty && completedCount == quiz.parts.length;
+
+    int earnedPoints = 0;
+    int totalPoints = 0;
+    for (final part in quiz.parts) {
+      totalPoints += part.questions.length;
+      if (part.isCompleted) {
+        earnedPoints += part.lastScore ?? 0;
+      }
+    }
+    final isPerfectScore = totalPoints > 0 && earnedPoints == totalPoints;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -311,18 +345,34 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [_themeColor, Colors.indigo.shade400],
+              colors: isAllCompleted
+                  ? [Colors.green.shade600, Colors.teal.shade500]
+                  : [_themeColor, Colors.indigo.shade400],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: (isAllCompleted ? Colors.green : _themeColor)
+                    .withValues(alpha: 0.28),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.quiz_rounded, color: Colors.white, size: 28),
+                  Icon(
+                    isAllCompleted
+                        ? Icons.emoji_events_rounded
+                        : Icons.quiz_rounded,
+                    color: isAllCompleted ? Colors.amberAccent : Colors.white,
+                    size: 28,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -347,19 +397,126 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
               LinearProgressIndicator(
                 value: quiz.parts.isEmpty ? 0 : completedCount / quiz.parts.length,
                 backgroundColor: Colors.white24,
-                valueColor: const AlwaysStoppedAnimation<Color>(Colors.amberAccent),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  isAllCompleted ? Colors.lightGreenAccent : Colors.amberAccent,
+                ),
                 minHeight: 8,
                 borderRadius: BorderRadius.circular(8),
               ),
-              const SizedBox(height: 6),
-              Text(
-                '$completedCount dari ${quiz.parts.length} Bagian Selesai',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isAllCompleted
+                              ? Icons.check_circle_rounded
+                              : Icons.playlist_add_check_rounded,
+                          color: isAllCompleted
+                              ? Colors.lightGreenAccent
+                              : Colors.cyanAccent,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '$completedCount / ${quiz.parts.length} Bagian Selesai',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.stars_rounded,
+                          color: isPerfectScore
+                              ? Colors.amberAccent
+                              : Colors.orangeAccent,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Poin: $earnedPoints / $totalPoints',
+                          style: TextStyle(
+                            color: isPerfectScore
+                                ? Colors.amberAccent
+                                : Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
+              if (isAllCompleted) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Colors.lightGreenAccent.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isPerfectScore
+                            ? Icons.workspace_premium_rounded
+                            : Icons.celebration_rounded,
+                        color: Colors.amberAccent,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          isPerfectScore
+                              ? '🏆 Luar Biasa! Semua bagian selesai dengan skor sempurna!'
+                              : '🎉 Hebat! Semua bagian kuis telah selesai dikerjakan!',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
