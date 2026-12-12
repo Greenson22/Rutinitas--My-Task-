@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import '../../data/models/quiz_folder_model.dart';
 import '../../data/models/quiz_play_model.dart';
@@ -322,6 +324,222 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     );
   }
 
+  Future<void> _copyAiEvaluationPrompt(QuizData quiz) async {
+    final completedParts = quiz.parts.where((p) => p.isCompleted).toList();
+    if (completedParts.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Belum ada bagian yang diselesaikan untuk disalin sebagai prompt.',
+          ),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    final selectedIds = completedParts.map((p) => p.id).toSet();
+    final chosenParts = await showDialog<List<QuizPart>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final allSelected = selectedIds.length == completedParts.length;
+          return BasePopupDialog(
+            themeColor: _themeColor,
+            titleColor: Colors.white,
+            title: const Row(
+              children: [
+                Icon(Icons.auto_awesome, color: Colors.amberAccent, size: 20),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Pilih Bagian untuk Prompt AI',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 360),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '${selectedIds.length} / ${completedParts.length} bagian dipilih',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade700,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setDialogState(() {
+                              if (allSelected) {
+                                selectedIds.clear();
+                              } else {
+                                selectedIds.addAll(
+                                  completedParts.map((p) => p.id),
+                                );
+                              }
+                            });
+                          },
+                          child: Text(
+                            allSelected ? 'Batal Semua' : 'Pilih Semua',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: completedParts.length,
+                      itemBuilder: (context, index) {
+                        final part = completedParts[index];
+                        final isChecked = selectedIds.contains(part.id);
+                        return CheckboxListTile(
+                          value: isChecked,
+                          activeColor: _themeColor,
+                          title: Text(
+                            part.title,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Poin: ${part.lastScore ?? 0} / ${part.questions.length}',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onChanged: (val) {
+                            setDialogState(() {
+                              if (val == true) {
+                                selectedIds.add(part.id);
+                              } else {
+                                selectedIds.remove(part.id);
+                              }
+                            });
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            footer: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Batal'),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.copy_all_rounded, size: 18),
+                    label: const Text('Salin Prompt'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _themeColor,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: selectedIds.isEmpty
+                        ? null
+                        : () {
+                            final result = completedParts
+                                .where((p) => selectedIds.contains(p.id))
+                                .toList();
+                            Navigator.pop(ctx, result);
+                          },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (chosenParts == null || chosenParts.isEmpty || !mounted) return;
+
+    int earnedFromCompleted = 0;
+    int totalFromCompleted = 0;
+    for (final part in chosenParts) {
+      totalFromCompleted += part.questions.length;
+      earnedFromCompleted += part.lastScore ?? 0;
+    }
+
+    final buffer = StringBuffer();
+    buffer.writeln(
+      'Halo AI, saya baru saja menyelesaikan kuis berjudul "${quiz.title}".',
+    );
+    buffer.writeln(
+      'Ringkasan: ${chosenParts.length} dari ${quiz.parts.length} bagian dipilih untuk dievaluasi.',
+    );
+    buffer.writeln(
+      'Total Poin (dari bagian yang dipilih): $earnedFromCompleted / $totalFromCompleted',
+    );
+    buffer.writeln();
+    buffer.writeln(
+      'Berikut adalah daftar soal dari bagian yang sudah saya selesaikan beserta kunci jawaban benarnya:',
+    );
+    buffer.writeln();
+
+    for (final part in chosenParts) {
+      buffer.writeln(
+        '=== ${part.title} (Poin: ${part.lastScore ?? 0} / ${part.questions.length}) ===',
+      );
+      for (int i = 0; i < part.questions.length; i++) {
+        final q = part.questions[i];
+        buffer.writeln('${i + 1}. ${q.question}');
+        final correctOpt =
+            (q.correctIndex >= 0 && q.correctIndex < q.options.length)
+                ? q.options[q.correctIndex]
+                : '-';
+        buffer.writeln('   Jawaban Benar: $correctOpt');
+      }
+      buffer.writeln();
+    }
+
+    buffer.writeln('--- INSTRUKSI UNTUK AI ---');
+    buffer.writeln(
+      'Tolong analisa hasil kuis saya di atas dan berikan evaluasi yang lengkap, terstruktur, dan mendalam:',
+    );
+    buffer.writeln(
+      '1. Analisa tingkat pemahaman saya berdasarkan poin yang diperoleh pada tiap bagian.',
+    );
+    buffer.writeln(
+      '2. Evaluasi topik-topik penting dari soal-soal di atas dan jelaskan konsep kuncinya.',
+    );
+    buffer.writeln(
+      '3. Identifikasi hal-hal yang perlu diperbaiki, diperdalam, dan dikembangkan agar penguasaan materi lebih maksimal.',
+    );
+    buffer.writeln(
+      '4. Berikan rekomendasi langkah belajar selanjutnya, ringkasan poin penting, serta tips praktis untuk meningkatkan skor.',
+    );
+
+    await Clipboard.setData(ClipboardData(text: buffer.toString()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Prompt evaluasi AI berhasil disalin ke clipboard!'),
+        backgroundColor: _themeColor,
+      ),
+    );
+  }
+
   Widget _buildOverview() {
     final quiz = _quizData!;
     final completedCount = quiz.parts.where((p) => p.isCompleted).length;
@@ -472,6 +690,42 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => _copyAiEvaluationPrompt(quiz),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.24),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.auto_awesome,
+                            color: Colors.amberAccent,
+                            size: 15,
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'Salin Prompt AI',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
