@@ -405,9 +405,39 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
 
     try {
       final decoded = jsonDecode(result) as List<dynamic>;
-      final newParts = decoded
-          .map((e) => QuizPart.fromJson(e as Map<String, dynamic>))
-          .toList();
+      final baseTs = DateTime.now().millisecondsSinceEpoch;
+      final newParts = <QuizPart>[
+        for (int pIdx = 0; pIdx < decoded.length; pIdx++)
+          () {
+            final rawPart =
+                QuizPart.fromJson(decoded[pIdx] as Map<String, dynamic>);
+            final fixedQuestions = <QuizQuestion>[
+              for (int qIdx = 0; qIdx < rawPart.questions.length; qIdx++)
+                QuizQuestion(
+                  id: rawPart.questions[qIdx].id.isEmpty
+                      ? '${baseTs}_p${pIdx}_q$qIdx'
+                      : rawPart.questions[qIdx].id,
+                  question: rawPart.questions[qIdx].question,
+                  options: rawPart.questions[qIdx].options,
+                  correctIndex: rawPart.questions[qIdx].correctIndex,
+                  hint: rawPart.questions[qIdx].hint,
+                  explanation: rawPart.questions[qIdx].explanation,
+                  wrongExplanation: rawPart.questions[qIdx].wrongExplanation,
+                  optionExplanations:
+                      rawPart.questions[qIdx].optionExplanations,
+                ),
+            ];
+            return QuizPart(
+              id: rawPart.id.isEmpty ? '${baseTs}_p$pIdx' : rawPart.id,
+              title: rawPart.title,
+              questions: fixedQuestions,
+              isCompleted: rawPart.isCompleted,
+              completedAt: rawPart.completedAt,
+              lastScore: rawPart.lastScore,
+              shuffleQuestions: rawPart.shuffleQuestions,
+            );
+          }(),
+      ];
       setState(() {
         _quizData!.parts.addAll(newParts);
       });
@@ -427,6 +457,80 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Format JSON bagian tidak valid (harus array): $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _addSinglePartViaJson() async {
+    final initialJson = const JsonEncoder.withIndent('  ').convert({
+      'title': 'Bagian Baru',
+      'questions': [
+        {
+          'question': 'Contoh pertanyaan pertama?',
+          'options': ['Pilihan A', 'Pilihan B', 'Pilihan C', 'Pilihan D'],
+          'correctIndex': 0,
+          'explanation': 'Penjelasan jawaban benar (opsional)',
+        },
+      ],
+    });
+
+    final result = await RawJsonEditorDialog.show(
+      context,
+      initialJson: initialJson,
+      title: 'Import Bagian & Soal via JSON',
+      themeColor: _themeColor,
+    );
+    if (result == null) return;
+
+    try {
+      final decoded = jsonDecode(result) as Map<String, dynamic>;
+      final rawPart = QuizPart.fromJson(decoded);
+      final baseTs = DateTime.now().millisecondsSinceEpoch;
+      final fixedQuestions = <QuizQuestion>[
+        for (int i = 0; i < rawPart.questions.length; i++)
+          QuizQuestion(
+            id: rawPart.questions[i].id.isEmpty
+                ? '${baseTs}_q$i'
+                : rawPart.questions[i].id,
+            question: rawPart.questions[i].question,
+            options: rawPart.questions[i].options,
+            correctIndex: rawPart.questions[i].correctIndex,
+            hint: rawPart.questions[i].hint,
+            explanation: rawPart.questions[i].explanation,
+            wrongExplanation: rawPart.questions[i].wrongExplanation,
+            optionExplanations: rawPart.questions[i].optionExplanations,
+          ),
+      ];
+      final newPart = QuizPart(
+        id: rawPart.id.isEmpty ? '${baseTs}_part' : rawPart.id,
+        title: rawPart.title,
+        questions: fixedQuestions,
+        isCompleted: rawPart.isCompleted,
+        completedAt: rawPart.completedAt,
+        lastScore: rawPart.lastScore,
+        shuffleQuestions: rawPart.shuffleQuestions,
+      );
+      setState(() {
+        _quizData!.parts.add(newPart);
+      });
+      _highlightTemporarily([newPart.id]);
+      await _saveQuiz();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Bagian "${newPart.title}" berhasil ditambahkan dari JSON.',
+          ),
+          backgroundColor: _themeColor,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Format JSON bagian tidak valid (harus objek): $e'),
           backgroundColor: Colors.red,
         ),
       );
@@ -885,6 +989,12 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                     color: Colors.indigo,
                   ),
                   AppPopupMenuItemData<String>(
+                    value: 'json_part',
+                    label: 'Import Bagian dari JSON',
+                    icon: Icons.data_object,
+                    color: Colors.teal,
+                  ),
+                  AppPopupMenuItemData<String>(
                     value: 'json_bulk',
                     label: 'Import Masal dari JSON',
                     icon: Icons.library_add_outlined,
@@ -901,6 +1011,8 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                 onSelected: (value) {
                   if (value == 'manual') {
                     _showPartDialog();
+                  } else if (value == 'json_part') {
+                    _addSinglePartViaJson();
                   } else if (value == 'json_bulk') {
                     _addBulkPartsViaJson();
                   } else if (value == 'edit_raw_json') {
