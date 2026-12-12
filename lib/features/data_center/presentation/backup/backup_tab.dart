@@ -5,6 +5,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:rutinitasku/features/data_center/presentation/widgets/transfer_progress_dialog.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:archive/archive_io.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../task_master_new/data/repositories/task_repository_factory.dart';
 import '../../../task_master_new/domain/repositories/task_repository.dart';
@@ -623,36 +625,44 @@ class BackupTabState extends State<BackupTab> {
         );
         return;
       }
-      final Archive archive = Archive();
-      for (var file in hubFiles) {
-        archive.addFile(
-          ArchiveFile(
-            file.path.split('/').last,
-            file.lengthSync(),
-            await file.readAsBytes(),
-          ),
-        );
-      }
-      final List<int>? zipBytes = ZipEncoder().encode(archive);
-      if (zipBytes == null) return;
+      await _runWithZipLoadingDialog(
+        featureName: 'My Checklist',
+        task: () async {
+          final Archive archive = Archive();
+          for (var file in hubFiles) {
+            archive.addFile(
+              ArchiveFile(
+                file.path.split('/').last,
+                file.lengthSync(),
+                await file.readAsBytes(),
+              ),
+            );
+          }
+          final List<int> zipBytes = ZipEncoder().encode(archive);
 
-      String namaZipDinamis = _getFormattedFileName('checklist_backup', 'zip');
-      final File zipFile = File('${Directory.systemTemp.path}/$namaZipDinamis')
-        ..writeAsBytesSync(zipBytes);
+          String namaZipDinamis = _getFormattedFileName(
+            'checklist_backup',
+            'zip',
+          );
+          final File zipFile = File(
+            '${Directory.systemTemp.path}/$namaZipDinamis',
+          )..writeAsBytesSync(zipBytes);
 
-      if (Platform.isLinux) {
-        String? lokasiSimpan = await FilePicker.saveFile(
-          dialogTitle: 'Simpan Backup Checklist (ZIP)',
-          fileName: namaZipDinamis,
-          type: FileType.custom,
-          allowedExtensions: ['zip'],
-        );
-        if (lokasiSimpan != null) await zipFile.copy(lokasiSimpan);
-      } else {
-        await Share.shareXFiles([
-          XFile(zipFile.path),
-        ], text: 'Backup Semua Hub Checklist Data (ZIP)');
-      }
+          if (Platform.isLinux) {
+            String? lokasiSimpan = await FilePicker.saveFile(
+              dialogTitle: 'Simpan Backup Checklist (ZIP)',
+              fileName: namaZipDinamis,
+              type: FileType.custom,
+              allowedExtensions: ['zip'],
+            );
+            if (lokasiSimpan != null) await zipFile.copy(lokasiSimpan);
+          } else {
+            await Share.shareXFiles([
+              XFile(zipFile.path),
+            ], text: 'Backup Semua Hub Checklist Data (ZIP)');
+          }
+        },
+      );
     } catch (e) {
       debugPrint("Gagal export ZIP Checklist: $e");
     }
@@ -711,34 +721,40 @@ class BackupTabState extends State<BackupTab> {
         ).showSnackBar(const SnackBar(content: Text('Tidak ada data Notes.')));
         return;
       }
-      final Archive archive = Archive();
-      for (var f in noteFiles) {
-        archive.addFile(
-          ArchiveFile(
-            f.path.split('/').last,
-            f.lengthSync(),
-            await f.readAsBytes(),
-          ),
-        );
-      }
-      final List<int>? zip = ZipEncoder().encode(archive);
-      if (zip == null) return;
+      await _runWithZipLoadingDialog(
+        featureName: 'MyNote',
+        task: () async {
+          final Archive archive = Archive();
+          for (var f in noteFiles) {
+            archive.addFile(
+              ArchiveFile(
+                f.path.split('/').last,
+                f.lengthSync(),
+                await f.readAsBytes(),
+              ),
+            );
+          }
+          final List<int> zip = ZipEncoder().encode(archive);
 
-      String name = _getFormattedFileName('notes_individual_backup', 'zip');
-      File tmp = File('${Directory.systemTemp.path}/$name')
-        ..writeAsBytesSync(zip);
+          String name = _getFormattedFileName('notes_individual_backup', 'zip');
+          File tmp = File('${Directory.systemTemp.path}/$name')
+            ..writeAsBytesSync(zip);
 
-      if (Platform.isLinux) {
-        String? path = await FilePicker.saveFile(
-          dialogTitle: 'Simpan Notes (ZIP)',
-          fileName: name,
-          type: FileType.custom,
-          allowedExtensions: ['zip'],
-        );
-        if (path != null) await tmp.copy(path);
-      } else {
-        await Share.shareXFiles([XFile(tmp.path)], text: 'Backup Notes (ZIP)');
-      }
+          if (Platform.isLinux) {
+            String? path = await FilePicker.saveFile(
+              dialogTitle: 'Simpan Notes (ZIP)',
+              fileName: name,
+              type: FileType.custom,
+              allowedExtensions: ['zip'],
+            );
+            if (path != null) await tmp.copy(path);
+          } else {
+            await Share.shareXFiles([
+              XFile(tmp.path),
+            ], text: 'Backup Notes (ZIP)');
+          }
+        },
+      );
     } catch (e) {
       debugPrint("Gagal ekspor Notes: $e");
     }
@@ -779,36 +795,43 @@ class BackupTabState extends State<BackupTab> {
         );
         return;
       }
-      final Archive archive = Archive();
-      for (var f in promptFiles) {
-        archive.addFile(
-          ArchiveFile(
-            f.path.split('/').last,
-            f.lengthSync(),
-            await f.readAsBytes(),
-          ),
-        );
-      }
-      final List<int>? zip = ZipEncoder().encode(archive);
-      if (zip == null) return;
+      await _runWithZipLoadingDialog(
+        featureName: 'My Prompt',
+        task: () async {
+          final Archive archive = Archive();
+          for (var f in promptFiles) {
+            archive.addFile(
+              ArchiveFile(
+                f.path.split('/').last,
+                f.lengthSync(),
+                await f.readAsBytes(),
+              ),
+            );
+          }
+          final List<int> zip = ZipEncoder().encode(archive);
 
-      String name = _getFormattedFileName('prompts_individual_backup', 'zip');
-      File tmp = File('${Directory.systemTemp.path}/$name')
-        ..writeAsBytesSync(zip);
+          String name = _getFormattedFileName(
+            'prompts_individual_backup',
+            'zip',
+          );
+          File tmp = File('${Directory.systemTemp.path}/$name')
+            ..writeAsBytesSync(zip);
 
-      if (Platform.isLinux) {
-        String? path = await FilePicker.saveFile(
-          dialogTitle: 'Simpan Prompts (ZIP)',
-          fileName: name,
-          type: FileType.custom,
-          allowedExtensions: ['zip'],
-        );
-        if (path != null) await tmp.copy(path);
-      } else {
-        await Share.shareXFiles([
-          XFile(tmp.path),
-        ], text: 'Backup Prompts (ZIP)');
-      }
+          if (Platform.isLinux) {
+            String? path = await FilePicker.saveFile(
+              dialogTitle: 'Simpan Prompts (ZIP)',
+              fileName: name,
+              type: FileType.custom,
+              allowedExtensions: ['zip'],
+            );
+            if (path != null) await tmp.copy(path);
+          } else {
+            await Share.shareXFiles([
+              XFile(tmp.path),
+            ], text: 'Backup Prompts (ZIP)');
+          }
+        },
+      );
     } catch (e) {
       debugPrint("Gagal ekspor Prompts: $e");
     }
@@ -862,42 +885,49 @@ class BackupTabState extends State<BackupTab> {
         return;
       }
 
-      final Archive archive = Archive();
+      await _runWithZipLoadingDialog(
+        featureName: 'My Documents',
+        task: () async {
+          final Archive archive = Archive();
 
-      for (var entity in entities) {
-        if (entity is File) {
-          String relativePath = entity.path.substring(
-            documentsDir.parent.path.length + 1,
+          for (var entity in entities) {
+            if (entity is File) {
+              String relativePath = entity.path.substring(
+                documentsDir.parent.path.length + 1,
+              );
+              relativePath = relativePath.replaceAll('\\', '/');
+
+              final List<int> fileBytes = await entity.readAsBytes();
+              archive.addFile(
+                ArchiveFile(relativePath, fileBytes.length, fileBytes),
+              );
+            }
+          }
+
+          final List<int> zip = ZipEncoder().encode(archive);
+
+          String name = _getFormattedFileName(
+            'documents_individual_backup',
+            'zip',
           );
-          relativePath = relativePath.replaceAll('\\', '/');
+          File tmp = File('${Directory.systemTemp.path}/$name')
+            ..writeAsBytesSync(zip);
 
-          final List<int> fileBytes = await entity.readAsBytes();
-          archive.addFile(
-            ArchiveFile(relativePath, fileBytes.length, fileBytes),
-          );
-        }
-      }
-
-      final List<int>? zip = ZipEncoder().encode(archive);
-      if (zip == null) return;
-
-      String name = _getFormattedFileName('documents_individual_backup', 'zip');
-      File tmp = File('${Directory.systemTemp.path}/$name')
-        ..writeAsBytesSync(zip);
-
-      if (Platform.isLinux) {
-        String? path = await FilePicker.saveFile(
-          dialogTitle: 'Simpan Documents (ZIP)',
-          fileName: name,
-          type: FileType.custom,
-          allowedExtensions: ['zip'],
-        );
-        if (path != null) await tmp.copy(path);
-      } else {
-        await Share.shareXFiles([
-          XFile(tmp.path),
-        ], text: 'Backup Dokumen & Struktur Grup (ZIP)');
-      }
+          if (Platform.isLinux) {
+            String? path = await FilePicker.saveFile(
+              dialogTitle: 'Simpan Documents (ZIP)',
+              fileName: name,
+              type: FileType.custom,
+              allowedExtensions: ['zip'],
+            );
+            if (path != null) await tmp.copy(path);
+          } else {
+            await Share.shareXFiles([
+              XFile(tmp.path),
+            ], text: 'Backup Dokumen & Struktur Grup (ZIP)');
+          }
+        },
+      );
     } catch (e) {
       debugPrint("Gagal ekspor individual Documents: $e");
     }
@@ -945,18 +975,128 @@ class BackupTabState extends State<BackupTab> {
     }
   }
 
+  Future<void> _runWithZipLoadingDialog({
+    required String featureName,
+    required Future<void> Function() task,
+  }) async {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => BasePopupDialog(
+        title: Text(
+          'Membuat Backup $featureName',
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+        themeColor: Colors.indigo,
+        titleColor: Colors.white,
+        content: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(
+                'Sedang mengompresi data $featureName ke dalam file ZIP...',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Mohon tunggu dan jangan tutup aplikasi selama proses berlangsung.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    try {
+      await task();
+    } finally {
+      if (mounted && Navigator.of(context, rootNavigator: true).canPop()) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+    }
+  }
+
   void _exportMyQuizIndividual() async {
     try {
-      final data = await MyQuizBackupService().exportAll();
-      final bytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(data));
-      String name = _getFormattedFileName('my_quiz_individual_backup', 'json');
-      final File tempFile = File('$_baseDir/$name');
-      await tempFile.writeAsBytes(bytes);
-      await Share.shareXFiles([XFile(tempFile.path)], text: 'Backup MyQuiz');
+      await _runWithZipLoadingDialog(
+        featureName: 'MyQuiz',
+        task: () async {
+          final myQuizData = await MyQuizBackupService().exportAll();
+          final archive = Archive();
+
+          final foldersMetaBytes = utf8.encode(jsonEncode({
+            'folders': myQuizData['folders'] ?? [],
+            'hiddenSections': myQuizData['hiddenSections'] ?? [],
+          }));
+          archive.addFile(
+            ArchiveFile(
+              'folders.json',
+              foldersMetaBytes.length,
+              foldersMetaBytes,
+            ),
+          );
+
+          final subFoldersByGroup =
+              myQuizData['subFoldersByGroup'] as Map<String, dynamic>? ?? {};
+          final itemsByGroup =
+              myQuizData['itemsByGroup'] as Map<String, dynamic>? ?? {};
+          final allGroupIds = <String>{
+            ...subFoldersByGroup.keys,
+            ...itemsByGroup.keys,
+          };
+          for (final groupId in allGroupIds) {
+            final groupBytes = utf8.encode(jsonEncode({
+              'subFolders': subFoldersByGroup[groupId] ?? [],
+              'items': itemsByGroup[groupId] ?? [],
+            }));
+            archive.addFile(
+              ArchiveFile(
+                'my_quiz_groups/$groupId.json',
+                groupBytes.length,
+                groupBytes,
+              ),
+            );
+          }
+
+          final quizFiles =
+              myQuizData['quizFiles'] as Map<String, dynamic>? ?? {};
+          for (final entry in quizFiles.entries) {
+            final quizBytes = utf8.encode(jsonEncode(entry.value));
+            archive.addFile(
+              ArchiveFile(
+                'my_quiz/${entry.key}.json',
+                quizBytes.length,
+                quizBytes,
+              ),
+            );
+          }
+
+          final zipBytes = ZipEncoder().encode(archive);
+          String name = _getFormattedFileName(
+            'my_quiz_individual_backup',
+            'zip',
+          );
+          final File tempFile = File('$_baseDir/$name');
+          await tempFile.writeAsBytes(zipBytes);
+          await Share.shareXFiles([
+            XFile(tempFile.path),
+          ], text: 'Backup MyQuiz (ZIP)');
+        },
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Backup MyQuiz berhasil diekspor!'),
+          content: Text('Backup MyQuiz (ZIP) berhasil diekspor!'),
           backgroundColor: Colors.indigo,
         ),
       );
@@ -969,12 +1109,53 @@ class BackupTabState extends State<BackupTab> {
     try {
       FilePickerResult? result = await FilePicker.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['json'],
+        allowedExtensions: ['zip', 'json'],
       );
       if (result != null && result.files.single.path != null) {
-        final raw = await File(result.files.single.path!).readAsString();
-        final decoded = jsonDecode(raw) as Map<String, dynamic>;
-        await MyQuizBackupService().importAll(decoded);
+        final selectedFile = File(result.files.single.path!);
+        if (selectedFile.path.toLowerCase().endsWith('.zip')) {
+          final bytes = await selectedFile.readAsBytes();
+          final archive = ZipDecoder().decodeBytes(bytes);
+          final appDir = await getApplicationDocumentsDirectory();
+
+          for (final file in archive.files) {
+            if (!file.isFile) continue;
+            if (file.name == 'folders.json' ||
+                file.name == 'my_quiz/folders.json') {
+              final content = utf8.decode(file.content as List<int>);
+              final decoded = jsonDecode(content) as Map<String, dynamic>;
+              await MyQuizBackupService().importAll({
+                'folders': decoded['folders'],
+                'hiddenSections': decoded['hiddenSections'],
+              });
+            } else if (file.name.startsWith('my_quiz_groups/') ||
+                file.name.startsWith('my_quiz/my_quiz_groups/')) {
+              final namaFile = file.name.split('/').last;
+              if (namaFile.isNotEmpty) {
+                final targetFile = File(
+                  '${appDir.path}/my_quiz_groups/$namaFile',
+                );
+                if (!targetFile.parent.existsSync()) {
+                  targetFile.parent.createSync(recursive: true);
+                }
+                await targetFile.writeAsBytes(file.content);
+              }
+            } else if (file.name.startsWith('my_quiz/')) {
+              final namaFile = file.name.split('/').last;
+              if (namaFile.isNotEmpty) {
+                final targetFile = File('${appDir.path}/my_quiz/$namaFile');
+                if (!targetFile.parent.existsSync()) {
+                  targetFile.parent.createSync(recursive: true);
+                }
+                await targetFile.writeAsBytes(file.content);
+              }
+            }
+          }
+        } else {
+          final raw = await selectedFile.readAsString();
+          final decoded = jsonDecode(raw) as Map<String, dynamic>;
+          await MyQuizBackupService().importAll(decoded);
+        }
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
