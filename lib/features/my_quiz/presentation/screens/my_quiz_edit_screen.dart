@@ -1931,8 +1931,37 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                     part.title,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle: Text(
-                    '${part.questions.length} Soal • ${_formatDurationBadge(part.durationSeconds)}',
+                  subtitle: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${part.questions.length} Soal',
+                          style: TextStyle(
+                            color: _themeColor,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                        TextSpan(
+                          text: ' • ',
+                          style: TextStyle(
+                            color: Colors.grey.shade500,
+                            fontSize: 12,
+                          ),
+                        ),
+                        TextSpan(
+                          text: _formatDurationBadge(part.durationSeconds),
+                          style: TextStyle(
+                            color: (part.durationSeconds != null &&
+                                    part.durationSeconds! > 0)
+                                ? Colors.amber.shade800
+                                : Colors.grey.shade600,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   onTap: () {
                     setState(() {

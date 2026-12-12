@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import '../../data/models/quiz_folder_model.dart';
@@ -41,6 +42,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   bool _isReviewMode = false;
   Timer? _partTimer;
   int _remainingSeconds = 0;
+  int _totalPartSeconds = 0;
 
   @override
   void dispose() {
@@ -118,6 +120,40 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
         );
       }).toList();
     }
+    int? initialRemaining;
+    if (part.durationSeconds != null && part.durationSeconds! > 0) {
+      if (part.startedAt != null && !part.isCompleted) {
+        final parsedStart = DateTime.tryParse(part.startedAt!);
+        if (parsedStart != null) {
+          final elapsed = DateTime.now().difference(parsedStart).inSeconds;
+          final remaining = part.durationSeconds! - elapsed;
+          if (remaining <= 0) {
+            setState(() {
+              _activePartIndex = partIndex;
+              _activeQuestions = questions;
+              _currentQuestionIndex = 0;
+              _selectedOptionIndex = null;
+              _answeredOptions.clear();
+              _showHint = false;
+              _partScore = 0;
+              _partFinished = false;
+              _isReviewMode = false;
+            });
+            _finishPart(timedOut: true);
+            return;
+          }
+          initialRemaining = remaining;
+        }
+      } else {
+        part.startedAt = DateTime.now().toIso8601String();
+        part.isCompleted = false;
+        _fileService.saveQuiz(
+          _quizData!,
+          password: widget.encryptionPassword,
+        );
+      }
+    }
+
     setState(() {
       _activePartIndex = partIndex;
       _activeQuestions = questions;
@@ -129,14 +165,18 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
       _partFinished = false;
       _isReviewMode = false;
     });
-    _startPartTimer(part.durationSeconds);
+    _startPartTimer(
+      part.durationSeconds,
+      initialRemainingSeconds: initialRemaining,
+    );
   }
 
-  void _startPartTimer(int? durationSeconds) {
+  void _startPartTimer(int? durationSeconds, {int? initialRemainingSeconds}) {
     _partTimer?.cancel();
     _partTimer = null;
     if (durationSeconds == null || durationSeconds <= 0) return;
-    _remainingSeconds = durationSeconds;
+    _totalPartSeconds = durationSeconds;
+    _remainingSeconds = initialRemainingSeconds ?? durationSeconds;
     _partTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
@@ -160,6 +200,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     if (_activePartIndex == null || _quizData == null) return;
     final part = _quizData!.parts[_activePartIndex!];
     part.isCompleted = true;
+    part.startedAt = null;
     part.completedAt = DateTime.now().toIso8601String();
     part.lastScore = _partScore;
     part.lastAnswers = {
@@ -183,6 +224,17 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
         ),
       );
     }
+  }
+
+  Color _getSmoothTimerColor() {
+    if (_totalPartSeconds <= 0) return Colors.green;
+    final progress = (_remainingSeconds / _totalPartSeconds).clamp(0.0, 1.0);
+    if (progress >= 0.5) {
+      return Color.lerp(Colors.orange, Colors.green, (progress - 0.5) * 2) ??
+          Colors.green;
+    }
+    return Color.lerp(Colors.redAccent, Colors.orange, progress * 2) ??
+        Colors.redAccent;
   }
 
   String _formatRemainingTime(int totalSeconds) {
@@ -362,15 +414,33 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   }
 
   Future<void> _confirmExitPart() async {
-    if (_partFinished || _isReviewMode) {
+    if (_partFinished) {
       _backToParts();
       return;
     }
+    if (_isReviewMode) {
+      final confirmed = await ConfirmDialog.show(
+        context: context,
+        title: 'Keluar dari Tinjau Ulang?',
+        message:
+            'Peringatan: Anda sedang berada di halaman tinjau ulang. Yakin ingin kembali ke daftar bagian kuis?',
+        confirmText: 'Keluar',
+        themeColor: Colors.amber.shade700,
+      );
+      if (confirmed && mounted) {
+        _backToParts();
+      }
+      return;
+    }
+    final activePart = _quizData!.parts[_activePartIndex!];
+    final hasTimer =
+        activePart.durationSeconds != null && activePart.durationSeconds! > 0;
     final confirmed = await ConfirmDialog.show(
       context: context,
       title: 'Keluar dari Bagian Kuis?',
-      message:
-          'Yakin ingin kembali ke daftar bagian kuis? Progres jawaban pada bagian ini tidak akan disimpan.',
+      message: hasTimer
+          ? 'Yakin ingin kembali ke daftar bagian kuis? Progres jawaban pada bagian ini tidak akan disimpan, dan waktu pengerjaan akan terus berjalan di latar belakang.'
+          : 'Yakin ingin kembali ke daftar bagian kuis? Progres jawaban pada bagian ini tidak akan disimpan.',
       confirmText: 'Keluar',
     );
     if (confirmed && mounted) {
@@ -404,23 +474,22 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   onPressed: _confirmExitPart,
                 )
               : null,
-          actions: _activePartIndex == null && _quizData != null
-              ? [
-                  if (_activePartIndex != null &&
-                      !_partFinished &&
-                      !_isReviewMode &&
-                      _partTimer != null)
-                    Center(
-                      child: Container(
+          actions: [
+            if (_activePartIndex != null &&
+                !_partFinished &&
+                !_isReviewMode &&
+                _partTimer != null)
+              Center(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 500),
+                        curve: Curves.easeInOut,
                         margin: const EdgeInsets.only(right: 8),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: _remainingSeconds <= 60
-                              ? Colors.redAccent
-                              : Colors.white.withValues(alpha: 0.2),
+                          color: _getSmoothTimerColor(),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -444,7 +513,8 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                         ),
                       ),
                     ),
-                  IconButton(
+                  if (_activePartIndex == null && _quizData != null)
+                    IconButton(
                     icon: const Icon(Icons.tune, size: 20),
                     tooltip: 'Edit Kuis',
                     onPressed: () async {
@@ -501,8 +571,7 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                       }
                     },
                   ),
-                ]
-              : null,
+                ],
         ),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -962,6 +1031,64 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                   ),
                 ),
               ],
+              ...() {
+                final runningParts = _quizData!.parts.where((p) {
+                  if (p.isCompleted ||
+                      p.startedAt == null ||
+                      p.durationSeconds == null ||
+                      p.durationSeconds! <= 0) {
+                    return false;
+                  }
+                  final start = DateTime.tryParse(p.startedAt!);
+                  if (start == null) return false;
+                  final rem = p.durationSeconds! -
+                      DateTime.now().difference(start).inSeconds;
+                  return rem > 0;
+                }).toList();
+                if (runningParts.isEmpty) return <Widget>[];
+                final rp = runningParts.first;
+                final rem = rp.durationSeconds! -
+                    DateTime.now()
+                        .difference(DateTime.parse(rp.startedAt!))
+                        .inSeconds;
+                return <Widget>[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.amberAccent.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.timer_outlined,
+                          color: Colors.amberAccent,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Sedang berjalan: ${rp.title} (sisa ${_formatRemainingTime(rem)})',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ];
+              }(),
             ],
           ),
         ),
@@ -1009,11 +1136,39 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          '${part.questions.length} Soal • ${part.durationSeconds != null && part.durationSeconds! > 0 ? '⏱ ${_formatRemainingTime(part.durationSeconds!)}' : 'Tanpa batas waktu'}',
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 12,
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '${part.questions.length} Soal',
+                                style: TextStyle(
+                                  color: _themeColor,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              TextSpan(
+                                text: ' • ',
+                                style: TextStyle(
+                                  color: Colors.grey.shade500,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              TextSpan(
+                                text: part.durationSeconds != null &&
+                                        part.durationSeconds! > 0
+                                    ? '⏱ ${_formatRemainingTime(part.durationSeconds!)}'
+                                    : 'Tanpa batas waktu',
+                                style: TextStyle(
+                                  color: part.durationSeconds != null &&
+                                          part.durationSeconds! > 0
+                                      ? Colors.amber.shade800
+                                      : Colors.grey.shade600,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         if (part.isCompleted && part.completedAt != null) ...[
@@ -1035,92 +1190,71 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                       ],
                     ),
                   ),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                          part.isCompleted ? Colors.teal : _themeColor,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    onPressed: () {
-                      if (!part.isCompleted) {
-                        _startPart(index);
-                        return;
-                      }
-                      showDialog(
-                        context: context,
-                        builder: (ctx) => BasePopupDialog(
-                          themeColor: _themeColor,
-                          titleColor: Colors.white,
-                          title: Text(
-                            part.title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          content: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (_quizData!.allowRetryPart)
-                                  ListTile(
-                                    leading: CircleAvatar(
-                                      backgroundColor:
-                                          _themeColor.withValues(alpha: 0.12),
-                                      child: Icon(
-                                        Icons.replay_rounded,
-                                        color: _themeColor,
-                                      ),
-                                    ),
-                                    title: const Text(
-                                      'Ulangi Bagian',
-                                      style:
-                                          TextStyle(fontWeight: FontWeight.w600),
-                                    ),
-                                    subtitle: const Text(
-                                      'Kerjakan ulang soal dari awal',
-                                    ),
-                                    onTap: () {
-                                      Navigator.pop(ctx);
-                                      _startPart(index);
-                                    },
-                                  ),
-                                const SizedBox(height: 6),
-                                ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor:
-                                        Colors.teal.withValues(alpha: 0.12),
-                                    child: const Icon(
-                                      Icons.visibility_outlined,
-                                      color: Colors.teal,
-                                    ),
-                                  ),
-                                  title: const Text(
-                                    'Tinjau Ulang',
-                                    style:
-                                        TextStyle(fontWeight: FontWeight.w600),
-                                  ),
-                                  subtitle: const Text(
-                                    'Lihat kembali jawaban terakhir',
-                                  ),
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    _startReviewPart(index);
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
+                  Builder(
+                    builder: (btnContext) => ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor:
+                            part.isCompleted ? Colors.teal : _themeColor,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
+                      ),
+                      onPressed: () async {
+                        if (!part.isCompleted) {
+                          _startPart(index);
+                          return;
+                        }
+                        final renderBox =
+                            btnContext.findRenderObject() as RenderBox?;
+                        final overlay = Overlay.of(btnContext)
+                            .context
+                            .findRenderObject() as RenderBox?;
+                      final position = (renderBox != null && overlay != null)
+                          ? RelativeRect.fromRect(
+                              Rect.fromPoints(
+                                renderBox.localToGlobal(
+                                  Offset.zero,
+                                  ancestor: overlay,
+                                ),
+                                renderBox.localToGlobal(
+                                  renderBox.size.bottomRight(Offset.zero),
+                                  ancestor: overlay,
+                                ),
+                              ),
+                              Offset.zero & overlay.size,
+                            )
+                          : const RelativeRect.fromLTRB(100, 100, 16, 100);
+                      final selected = await showMenu<String>(
+                        context: context,
+                        position: position,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        items: AppPopupMenuHelper.buildEntries<String>([
+                          if (_quizData!.allowRetryPart)
+                            AppPopupMenuItemData<String>(
+                              value: 'retry',
+                              label: 'Ulangi Bagian',
+                              icon: Icons.replay_rounded,
+                              color: _themeColor,
+                            ),
+                          const AppPopupMenuItemData<String>(
+                            value: 'review',
+                            label: 'Tinjau Ulang',
+                            icon: Icons.visibility_outlined,
+                            color: Colors.teal,
+                          ),
+                        ]),
                       );
+                      if (selected == 'retry') {
+                        _startPart(index);
+                      } else if (selected == 'review') {
+                        _startReviewPart(index);
+                      }
                     },
-                    child: Text(part.isCompleted ? 'Opsi' : 'Mulai'),
+                      child: Text(part.isCompleted ? 'Opsi' : 'Mulai'),
+                    ),
                   ),
                 ],
               ),
