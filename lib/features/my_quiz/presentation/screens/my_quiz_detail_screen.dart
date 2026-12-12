@@ -27,6 +27,7 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
   List<QuizItem> _allQuizItems = [];
   final Map<String, QuizData> _quizDataMap = {};
   final Map<String, bool> _lockedQuizMap = {};
+  final Map<String, bool> _rememberedQuizMap = {};
   final List<QuizSubFolder> _folderStack = [];
   bool _isLoading = true;
   bool _isSelectMode = false;
@@ -98,10 +99,12 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     final items = await _storage.loadQuizItems(widget.group.id);
     final Map<String, QuizData> loadedMap = {};
     final Map<String, bool> lockedMap = {};
+    final Map<String, bool> rememberedMap = {};
     for (final item in items) {
       final isLocked = await _quizFileService.isQuizEncrypted(item.id);
       lockedMap[item.id] = isLocked;
       if (!isLocked) {
+        rememberedMap[item.id] = false;
         loadedMap[item.id] = await _quizFileService.loadOrCreateDummyQuiz(
           quizId: item.id,
           title: item.title,
@@ -109,6 +112,10 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
         );
       } else {
         final savedPwd = await _quizFileService.getSavedPassword(item.id);
+        final savedEditPwd =
+            await _quizFileService.getSavedEditPassword(item.id);
+        rememberedMap[item.id] = (savedPwd != null && savedPwd.isNotEmpty) ||
+            (savedEditPwd != null && savedEditPwd.isNotEmpty);
         if (savedPwd != null &&
             savedPwd.isNotEmpty &&
             await _quizFileService.verifyQuizPassword(item.id, savedPwd)) {
@@ -131,6 +138,9 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
       _lockedQuizMap
         ..clear()
         ..addAll(lockedMap);
+      _rememberedQuizMap
+        ..clear()
+        ..addAll(rememberedMap);
       _isLoading = false;
     });
   }
@@ -1355,6 +1365,14 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                             : Icons.lock_outline,
                                         color: Colors.amber.shade800,
                                       ),
+                                      if (isLocked &&
+                                          (_rememberedQuizMap[quiz.id] ?? false))
+                                        const AppPopupMenuItemData<String>(
+                                          value: 'clear_remembered_password',
+                                          label: 'Hapus Ingatan Password',
+                                          icon: Icons.key_off_outlined,
+                                          color: Colors.deepOrange,
+                                        ),
                                       const AppPopupMenuItemData<String>(
                                         value: 'delete',
                                         label: 'Hapus Quiz',
@@ -1451,6 +1469,23 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                                   quiz.id, res.password);
                                           _loadData();
                                         }
+                                      } else if (val ==
+                                          'clear_remembered_password') {
+                                        await _quizFileService
+                                            .clearSavedPassword(quiz.id);
+                                        await _quizFileService
+                                            .clearSavedEditPassword(quiz.id);
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Ingatan password dihapus.',
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                        _loadData();
                                       } else if (val == 'delete') {
                                         _confirmDeleteQuiz(quiz);
                                       }

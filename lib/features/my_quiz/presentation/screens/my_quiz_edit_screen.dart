@@ -28,6 +28,7 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
 
   QuizData? _quizData;
   bool _isLoading = true;
+  bool _hasRememberedEditPassword = false;
   int? _selectedPartIndex;
   String? _activeActionPartId;
   String? _activeActionQuestionId;
@@ -58,9 +59,13 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
       createdAt: widget.quizItem.createdAt,
       password: widget.encryptionPassword,
     );
+    final savedEditPwd =
+        await _fileService.getSavedEditPassword(widget.quizItem.id);
     if (!mounted) return;
     setState(() {
       _quizData = data;
+      _hasRememberedEditPassword =
+          savedEditPwd != null && savedEditPwd.isNotEmpty;
       _isLoading = false;
     });
   }
@@ -1315,6 +1320,40 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _showPasswordQrDialog,
                 ),
+                if (_hasRememberedEditPassword) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.key_off_outlined,
+                      color: Colors.deepOrange,
+                    ),
+                    title: const Text(
+                      'Hapus Ingatan Password',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Password edit tidak lagi diingat di perangkat ini',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    onTap: () async {
+                      await _fileService.clearSavedEditPassword(
+                        widget.quizItem.id,
+                      );
+                      if (!mounted) return;
+                      setState(() {
+                        _hasRememberedEditPassword = false;
+                      });
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Ingatan password edit dihapus.'),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ],
             ],
           ),
