@@ -158,7 +158,10 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     await _storage.saveQuizItems(widget.group.id, _allQuizItems);
   }
 
-  Future<void> _exportQuizFile(QuizItem quiz) async {
+  Future<void> _exportQuizFile(
+    QuizItem quiz, {
+    BuildContext? anchorContext,
+  }) async {
     QuizData? data = _quizDataMap[quiz.id];
     if (data == null) {
       final isLocked = _lockedQuizMap[quiz.id] ?? false;
@@ -187,15 +190,31 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
 
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox;
-    final center = overlay.size.center(Offset.zero);
-    final choice = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
+    final RelativeRect menuPosition;
+    final anchorBox = anchorContext?.findRenderObject() as RenderBox?;
+    if (anchorBox != null && anchorBox.hasSize) {
+      final offset = anchorBox.localToGlobal(Offset.zero, ancestor: overlay);
+      menuPosition = RelativeRect.fromRect(
+        Rect.fromLTWH(
+          offset.dx,
+          offset.dy,
+          anchorBox.size.width,
+          anchorBox.size.height,
+        ),
+        Offset.zero & overlay.size,
+      );
+    } else {
+      final center = overlay.size.center(Offset.zero);
+      menuPosition = RelativeRect.fromLTRB(
         center.dx - 120,
         center.dy - 60,
         center.dx + 120,
         center.dy + 60,
-      ),
+      );
+    }
+    final choice = await showMenu<String>(
+      context: context,
+      position: menuPosition,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       items: AppPopupMenuHelper.buildEntries<String>(
         [
@@ -258,9 +277,8 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
     }
 
     final jsonStr = const JsonEncoder.withIndent('  ').convert(exportData.toJson());
-    final safeTitle = quiz.title.replaceAll(RegExp(r'[^\w\s-]'), '_').trim();
     final tempDir = await getTemporaryDirectory();
-    final fileName = '${safeTitle.isEmpty ? quiz.id : safeTitle}.json';
+    final fileName = '${quiz.id}.json';
     final tempFile = File('${tempDir.path}/$fileName');
     await tempFile.writeAsString(jsonStr);
     await SharePlus.instance.share(
@@ -1536,7 +1554,9 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                   },
                                   trailing: _isSelectMode
                                       ? null
-                                      : AppPopupMenuButton<String>(
+                                      : Builder(
+                                          builder: (menuContext) =>
+                                              AppPopupMenuButton<String>(
                                     items: [
                                       const AppPopupMenuItemData<String>(
                                         value: 'edit_quiz',
@@ -1586,7 +1606,10 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                     ],
                                     onSelected: (val) async {
                                       if (val == 'export') {
-                                        await _exportQuizFile(quiz);
+                                        await _exportQuizFile(
+                                          quiz,
+                                          anchorContext: menuContext,
+                                        );
                                       } else if (val == 'edit_quiz') {
                                         String? editPassword;
                                         if (isLocked) {
@@ -1696,6 +1719,7 @@ class _MyQuizDetailScreenState extends State<MyQuizDetailScreen> {
                                       }
                                     },
                                   ),
+                                ),
                                 ),
                               );
                             }),
