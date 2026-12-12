@@ -1221,6 +1221,294 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
     );
   }
 
+  Future<void> _resetAllParts() async {
+    if (_quizData == null) return;
+    final confirmed = await ConfirmDialog.show(
+      context: context,
+      title: 'Reset Semua Bagian Kuis?',
+      message:
+          'Semua progres, skor, jawaban terakhir, dan waktu berjalan pada seluruh bagian kuis (${_quizData!.parts.length} bagian) akan dihapus.',
+      confirmText: 'Reset Semua',
+      themeColor: Colors.redAccent,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() {
+      for (final part in _quizData!.parts) {
+        part.isCompleted = false;
+        part.completedAt = null;
+        part.lastScore = null;
+        part.startedAt = null;
+        part.lastAnswers = {};
+      }
+    });
+    await _saveQuiz();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Semua bagian kuis berhasil direset.'),
+      ),
+    );
+  }
+
+  void _showQuizSettingsDialog() {
+    if (_quizData == null) return;
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return BasePopupDialog(
+            themeColor: _themeColor,
+            titleColor: Colors.white,
+            title: const Row(
+              children: [
+                Icon(Icons.tune, color: Colors.white, size: 20),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Pengaturan Kuis',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.65,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListTile(
+                      leading: Icon(Icons.calendar_today, color: _themeColor),
+                      title: const Text(
+                        'Tanggal & Waktu Pembuatan',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      subtitle: _buildColoredDateTime(_quizData!.createdAt),
+                      trailing: IconButton(
+                        icon: Icon(Icons.edit_calendar, color: _themeColor),
+                        tooltip: 'Ubah Tanggal & Waktu',
+                        onPressed: () async {
+                          await _editCreatedAt();
+                          setDialogState(() {});
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text(
+                        'Acak Urutan Soal (Semua Bagian)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Jika aktif, soal di setiap bagian akan diacak saat dimainkan',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      value: _quizData!.shuffleQuestions,
+                      activeThumbColor: _themeColor,
+                      onChanged: (val) async {
+                        setState(() {
+                          _quizData!.shuffleQuestions = val;
+                        });
+                        setDialogState(() {});
+                        await _saveQuiz();
+                      },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text(
+                        'Acak Urutan Pilihan/Opsi (Semua Bagian)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Jika aktif, urutan pilihan jawaban A-D akan diacak saat dimainkan',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      value: _quizData!.shuffleOptions,
+                      activeThumbColor: _themeColor,
+                      onChanged: (val) async {
+                        setState(() {
+                          _quizData!.shuffleOptions = val;
+                        });
+                        setDialogState(() {});
+                        await _saveQuiz();
+                      },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text(
+                        'Izinkan Mengulang Bagian',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Jika nonaktif, bagian yang sudah selesai dimainkan tidak bisa diulang lagi',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      value: _quizData!.allowRetryPart,
+                      activeThumbColor: _themeColor,
+                      onChanged: (val) async {
+                        setState(() {
+                          _quizData!.allowRetryPart = val;
+                        });
+                        setDialogState(() {});
+                        await _saveQuiz();
+                      },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text(
+                        'Tampilkan Benar/Salah Setelah Semua Dijawab',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Jika aktif, status benar/salah baru muncul setelah semua soal di bagian dijawab',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      value: _quizData!.showResultAfterAllAnswered,
+                      activeThumbColor: _themeColor,
+                      onChanged: (val) async {
+                        setState(() {
+                          _quizData!.showResultAfterAllAnswered = val;
+                        });
+                        setDialogState(() {});
+                        await _saveQuiz();
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(Icons.timer_outlined, color: _themeColor),
+                      title: const Text(
+                        'Atur Waktu Semua Bagian',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Ubah waktu pengerjaan untuk seluruh bagian sekaligus',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: _showBulkDurationDialog,
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.restart_alt,
+                        color: Colors.redAccent,
+                      ),
+                      title: const Text(
+                        'Reset Semua Bagian Kuis',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                          color: Colors.redAccent,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Hapus semua progres, skor, dan waktu berjalan',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      onTap: _resetAllParts,
+                    ),
+                    if (widget.encryptionPassword != null &&
+                        widget.encryptionPassword!.isNotEmpty) ...[
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: Icon(
+                          Icons.qr_code_2,
+                          color: Colors.amber.shade800,
+                        ),
+                        title: const Text(
+                          'QR Code & Password Kuis',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                        subtitle: const Text(
+                          'Lihat QR code dan password enkripsi kuis ini',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: _showPasswordQrDialog,
+                      ),
+                      if (_hasRememberedEditPassword) ...[
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(
+                            Icons.key_off_outlined,
+                            color: Colors.deepOrange,
+                          ),
+                          title: const Text(
+                            'Hapus Ingatan Password',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                          ),
+                          subtitle: const Text(
+                            'Password edit tidak lagi diingat di perangkat ini',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          onTap: () async {
+                            await _fileService.clearSavedEditPassword(
+                              widget.quizItem.id,
+                            );
+                            if (!mounted) return;
+                            setState(() {
+                              _hasRememberedEditPassword = false;
+                            });
+                            setDialogState(() {});
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Ingatan password edit dihapus.'),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            footer: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Tutup'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _deletePart(int partIndex) async {
     final part = _quizData!.parts[partIndex];
     final confirmed = await ConfirmDialog.show(
@@ -1683,174 +1971,18 @@ class _MyQuizEditScreenState extends State<MyQuizEditScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
           clipBehavior: Clip.antiAlias,
-          child: ExpansionTile(
+          child: ListTile(
             leading: Icon(Icons.tune, color: _themeColor),
             title: const Text(
               'Pengaturan Kuis',
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
             ),
             subtitle: const Text(
-              'Tanggal pembuatan, acak soal & acak pilihan',
+              'Tanggal, acak soal, waktu & reset bagian',
               style: TextStyle(fontSize: 12),
             ),
-            initiallyExpanded: false,
-            children: [
-              const Divider(height: 1),
-              ListTile(
-                leading: Icon(Icons.calendar_today, color: _themeColor),
-                title: const Text(
-                  'Tanggal & Waktu Pembuatan',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                subtitle: _buildColoredDateTime(_quizData!.createdAt),
-                trailing: IconButton(
-                  icon: Icon(Icons.edit_calendar, color: _themeColor),
-                  tooltip: 'Ubah Tanggal & Waktu',
-                  onPressed: _editCreatedAt,
-                ),
-              ),
-              const Divider(height: 1),
-              SwitchListTile(
-                title: const Text(
-                  'Acak Urutan Soal (Semua Bagian)',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                subtitle: const Text(
-                  'Jika aktif, soal di setiap bagian akan diacak saat dimainkan',
-                  style: TextStyle(fontSize: 12),
-                ),
-                value: _quizData!.shuffleQuestions,
-                activeThumbColor: _themeColor,
-                onChanged: (val) async {
-                  setState(() {
-                    _quizData!.shuffleQuestions = val;
-                  });
-                  await _saveQuiz();
-                },
-              ),
-              const Divider(height: 1),
-              SwitchListTile(
-                title: const Text(
-                  'Acak Urutan Pilihan/Opsi (Semua Bagian)',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                subtitle: const Text(
-                  'Jika aktif, urutan pilihan jawaban A-D akan diacak saat dimainkan',
-                  style: TextStyle(fontSize: 12),
-                ),
-                value: _quizData!.shuffleOptions,
-                activeThumbColor: _themeColor,
-                onChanged: (val) async {
-                  setState(() {
-                    _quizData!.shuffleOptions = val;
-                  });
-                  await _saveQuiz();
-                },
-              ),
-              const Divider(height: 1),
-              SwitchListTile(
-                title: const Text(
-                  'Izinkan Mengulang Bagian',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                subtitle: const Text(
-                  'Jika nonaktif, bagian yang sudah selesai dimainkan tidak bisa diulang lagi',
-                  style: TextStyle(fontSize: 12),
-                ),
-                value: _quizData!.allowRetryPart,
-                activeThumbColor: _themeColor,
-                onChanged: (val) async {
-                  setState(() {
-                    _quizData!.allowRetryPart = val;
-                  });
-                  await _saveQuiz();
-                },
-              ),
-              const Divider(height: 1),
-              SwitchListTile(
-                title: const Text(
-                  'Tampilkan Benar/Salah Setelah Semua Dijawab',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                subtitle: const Text(
-                  'Jika aktif, status benar/salah baru muncul setelah semua soal di bagian dijawab',
-                  style: TextStyle(fontSize: 12),
-                ),
-                value: _quizData!.showResultAfterAllAnswered,
-                activeThumbColor: _themeColor,
-                onChanged: (val) async {
-                  setState(() {
-                    _quizData!.showResultAfterAllAnswered = val;
-                  });
-                  await _saveQuiz();
-                },
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: Icon(Icons.timer_outlined, color: _themeColor),
-                title: const Text(
-                  'Atur Waktu Semua Bagian',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                subtitle: const Text(
-                  'Ubah waktu pengerjaan untuk seluruh bagian sekaligus',
-                  style: TextStyle(fontSize: 12),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _showBulkDurationDialog,
-              ),
-              if (widget.encryptionPassword != null &&
-                  widget.encryptionPassword!.isNotEmpty) ...[
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.qr_code_2, color: Colors.amber.shade800),
-                  title: const Text(
-                    'QR Code & Password Kuis',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                  ),
-                  subtitle: const Text(
-                    'Lihat QR code dan password enkripsi kuis ini',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _showPasswordQrDialog,
-                ),
-                if (_hasRememberedEditPassword) ...[
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.key_off_outlined,
-                      color: Colors.deepOrange,
-                    ),
-                    title: const Text(
-                      'Hapus Ingatan Password',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                      ),
-                    ),
-                    subtitle: const Text(
-                      'Password edit tidak lagi diingat di perangkat ini',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    onTap: () async {
-                      await _fileService.clearSavedEditPassword(
-                        widget.quizItem.id,
-                      );
-                      if (!mounted) return;
-                      setState(() {
-                        _hasRememberedEditPassword = false;
-                      });
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Ingatan password edit dihapus.'),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ],
-            ],
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _showQuizSettingsDialog,
           ),
         ),
         const SizedBox(height: 8),

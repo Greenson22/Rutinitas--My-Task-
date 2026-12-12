@@ -41,12 +41,16 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
   bool _partFinished = false;
   bool _isReviewMode = false;
   Timer? _partTimer;
+  Timer? _summaryTimer;
   int _remainingSeconds = 0;
   int _totalPartSeconds = 0;
+  final Set<String> _expiredNoticePartIds = {};
+  final Set<String> _dismissedExpiredPartIds = {};
 
   @override
   void dispose() {
     _partTimer?.cancel();
+    _summaryTimer?.cancel();
     super.dispose();
   }
 
@@ -79,6 +83,24 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
     setState(() {
       _quizData = data;
       _isLoading = false;
+    });
+    _startSummaryTimer();
+  }
+
+  void _startSummaryTimer() {
+    _summaryTimer?.cancel();
+    _summaryTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _activePartIndex != null || _quizData == null) return;
+      final hasRunning = _quizData!.parts.any(
+        (p) =>
+            !p.isCompleted &&
+            p.startedAt != null &&
+            p.durationSeconds != null &&
+            p.durationSeconds! > 0,
+      );
+      if (hasRunning) {
+        setState(() {});
+      }
     });
   }
 
@@ -1032,62 +1054,117 @@ class _MyQuizPlayScreenState extends State<MyQuizPlayScreen> {
                 ),
               ],
               ...() {
-                final runningParts = _quizData!.parts.where((p) {
-                  if (p.isCompleted ||
-                      p.startedAt == null ||
-                      p.durationSeconds == null ||
-                      p.durationSeconds! <= 0) {
-                    return false;
-                  }
-                  final start = DateTime.tryParse(p.startedAt!);
-                  if (start == null) return false;
-                  final rem = p.durationSeconds! -
-                      DateTime.now().difference(start).inSeconds;
-                  return rem > 0;
-                }).toList();
-                if (runningParts.isEmpty) return <Widget>[];
-                final rp = runningParts.first;
-                final rem = rp.durationSeconds! -
-                    DateTime.now()
-                        .difference(DateTime.parse(rp.startedAt!))
-                        .inSeconds;
-                return <Widget>[
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.amber.withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.amberAccent.withValues(alpha: 0.7),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.timer_outlined,
-                          color: Colors.amberAccent,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Sedang berjalan: ${rp.title} (sisa ${_formatRemainingTime(rem)})',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12.5,
+                final List<Widget> statusWidgets = [];
+                for (final p in _quizData!.parts) {
+                  if (p.startedAt != null &&
+                      !p.isCompleted &&
+                      p.durationSeconds != null &&
+                      p.durationSeconds! > 0) {
+                    final start = DateTime.tryParse(p.startedAt!);
+                    if (start != null) {
+                      final rem = p.durationSeconds! -
+                          DateTime.now().difference(start).inSeconds;
+                      if (rem > 0) {
+                        statusWidgets.add(
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(top: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.amber.withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: Colors.amberAccent.withValues(alpha: 0.7),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.timer_outlined,
+                                  color: Colors.amberAccent,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Sedang berjalan: ${p.title} (sisa ${_formatRemainingTime(rem)})',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
+                        );
+                      } else {
+                        _expiredNoticePartIds.add(p.id);
+                      }
+                    }
+                  }
+
+                  if (_expiredNoticePartIds.contains(p.id) &&
+                      !_dismissedExpiredPartIds.contains(p.id)) {
+                    statusWidgets.add(
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
                         ),
-                      ],
-                    ),
-                  ),
-                ];
+                        decoration: BoxDecoration(
+                          color: Colors.redAccent.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.red.shade200,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.timer_off_outlined,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Waktu habis: ${p.title}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () {
+                                setState(() {
+                                  _dismissedExpiredPartIds.add(p.id);
+                                });
+                              },
+                              child: const Padding(
+                                padding: EdgeInsets.all(4),
+                                child: Icon(
+                                  Icons.close,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                }
+                return statusWidgets;
               }(),
             ],
           ),
