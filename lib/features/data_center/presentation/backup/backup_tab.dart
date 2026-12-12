@@ -341,6 +341,8 @@ class BackupTabState extends State<BackupTab> {
         _baseDir,
       );
 
+      statusNotifier.value =
+          'Menyusun arsip Jurnal, Checklist, Notes & Prompts...';
       final Archive backupArchive = Archive();
 
       backupArchive.addFile(
@@ -385,6 +387,7 @@ class BackupTabState extends State<BackupTab> {
       }
 
       // Memasukkan data MyQuiz sebagai kumpulan file JSON terpisah
+      statusNotifier.value = 'Mengumpulkan data MyQuiz...';
       final myQuizData = await MyQuizBackupService().exportAll();
       final foldersMetaBytes = utf8.encode(jsonEncode({
         'folders': myQuizData['folders'] ?? [],
