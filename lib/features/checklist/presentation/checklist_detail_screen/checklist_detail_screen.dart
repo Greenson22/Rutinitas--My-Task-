@@ -856,23 +856,306 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
   }
 
   Future<void> _showMoveSubjectDialog(DailySubject subject) async {
-    final List<ChecklistSubFolder?> targets = [
-      null,
-      ...currentGroup.subFolders,
-    ];
+    bool isCrossGroupMode = false;
+    bool isLoadingGroups = false;
+    List<ChecklistGroup> allGroups = [];
+    String? selectedSection;
+    ChecklistGroup? selectedGroup = currentGroup;
+    String? targetFolderId;
 
-    await MoveTargetPickerDialog.showSingleLevel<ChecklistSubFolder?>(
+    await showDialog(
       context: context,
-      title: 'Pindah ke Folder',
-      subtitleLabel: 'Pilih folder tujuan:',
-      themeColor: Colors.teal[700]!,
-      items: targets,
-      itemTitle: (f) => f == null ? 'Root (Folder Utama)' : f.name,
-      itemSubtitle: (f) => f == null ? 'Folder paling atas' : 'Sub-folder',
-      itemIcon: Icons.folder_rounded,
-      onSelect: (selected) async {
-        await moveSubjectToFolder(subject, selected?.id);
-      },
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          Future<void> loadOtherGroups() async {
+            setDialogState(() {
+              isCrossGroupMode = true;
+              isLoadingGroups = true;
+              selectedSection = null;
+              selectedGroup = null;
+              targetFolderId = null;
+            });
+
+            final files = await storageService.getAllChecklistGroups(
+              await storageService.getBaseDirSetting(),
+            );
+            final List<ChecklistGroup> loaded = [];
+            for (final file in files) {
+              try {
+                final raw = await storageService.loadOrInitializeJson(file);
+                final decoded = jsonDecode(raw);
+                if (decoded is Map<String, dynamic>) {
+                  loaded.add(ChecklistGroup.fromJson(decoded));
+                } else if (decoded is Map) {
+                  loaded.add(
+                    ChecklistGroup.fromJson(Map<String, dynamic>.from(decoded)),
+                  );
+                }
+              } catch (_) {}
+            }
+            if (ctx.mounted) {
+              setDialogState(() {
+                allGroups = loaded
+                    .where((g) => g.id != currentGroup.id)
+                    .toList();
+                isLoadingGroups = false;
+              });
+            }
+          }
+
+          Widget buildContent() {
+            if (isLoadingGroups) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+
+            // Mode Group Lain: Pilih Section
+            if (isCrossGroupMode &&
+                selectedGroup == null &&
+                selectedSection == null) {
+              final sections = allGroups
+                  .map(
+                    (g) => g.sectionCategory.trim().isEmpty
+                        ? 'Lainnya'
+                        : g.sectionCategory.trim(),
+                  )
+                  .toSet()
+                  .toList()
+                ..sort();
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextButton.icon(
+                    onPressed: () {
+                      setDialogState(() {
+                        isCrossGroupMode = false;
+                        selectedGroup = currentGroup;
+                        targetFolderId = null;
+                      });
+                    },
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 14),
+                    label: const Text('Kembali ke Group Saat Ini'),
+                  ),
+                  const Text(
+                    'Pilih Section:',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 6),
+                  if (sections.isEmpty)
+                    const Text(
+                      'Tidak ada group checklist lain.',
+                      style: TextStyle(color: Colors.grey),
+                    )
+                  else
+                    for (final sec in sections)
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.category_rounded,
+                            color: Colors.teal),
+                        title: Text(sec),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () =>
+                            setDialogState(() => selectedSection = sec),
+                      ),
+                ],
+              );
+            }
+
+            // Mode Group Lain: Pilih Group dalam Section
+            if (isCrossGroupMode && selectedGroup == null) {
+              final groupsInSec = allGroups.where((g) {
+                final cat = g.sectionCategory.trim().isEmpty
+                    ? 'Lainnya'
+                    : g.sectionCategory.trim();
+                return cat == selectedSection;
+              }).toList();
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextButton.icon(
+                    onPressed: () =>
+                        setDialogState(() => selectedSection = null),
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 14),
+                    label: Text('Section: $selectedSection'),
+                  ),
+                  const Text(
+                    'Pilih Group Checklist:',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 6),
+                  for (final grp in groupsInSec)
+                    ListTile(
+                      dense: true,
+                      leading: Text(grp.icon,
+                          style: const TextStyle(fontSize: 18)),
+                      title: Text(grp.groupName),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        await itemStorageService.migrateGroupIfNeeded(grp);
+                        if (ctx.mounted) {
+                          setDialogState(() {
+                            selectedGroup = grp;
+                            targetFolderId = null;
+                          });
+                        }
+                      },
+                    ),
+                ],
+              );
+            }
+
+            // Pemilihan Folder Bertahap (Group Saat Ini atau Group Lain)
+            final grp = selectedGroup!;
+            final foldersHere = grp.subFolders
+                .where((f) => f.parentId == targetFolderId)
+                .toList()
+              ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+
+            ChecklistSubFolder? currentFolderObj;
+            if (targetFolderId != null) {
+              final idx =
+                  grp.subFolders.indexWhere((f) => f.id == targetFolderId);
+              if (idx != -1) currentFolderObj = grp.subFolders[idx];
+            }
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!isCrossGroupMode) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: loadOtherGroups,
+                      icon: const Icon(Icons.drive_file_move_outlined, size: 18),
+                      label: const Text('Pindah ke Group Checklist Lain'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.indigo,
+                        side: const BorderSide(color: Colors.indigo),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ] else ...[
+                  TextButton.icon(
+                    onPressed: () {
+                      if (targetFolderId != null) {
+                        setDialogState(
+                          () => targetFolderId = currentFolderObj?.parentId,
+                        );
+                      } else {
+                        setDialogState(() => selectedGroup = null);
+                      }
+                    },
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 14),
+                    label: Text(
+                      targetFolderId != null
+                          ? 'Kembali ke Folder Induk'
+                          : 'Group: ${grp.groupName}',
+                    ),
+                  ),
+                ],
+                if (!isCrossGroupMode && targetFolderId != null)
+                  TextButton.icon(
+                    onPressed: () => setDialogState(
+                      () => targetFolderId = currentFolderObj?.parentId,
+                    ),
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 14),
+                    label: const Text('Kembali ke Folder Induk'),
+                  ),
+                const Text(
+                  'Pilih Folder Tujuan:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                const SizedBox(height: 6),
+                ListTile(
+                  dense: true,
+                  tileColor: Colors.teal.withValues(alpha: 0.08),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  leading: Icon(
+                    targetFolderId == null
+                        ? Icons.home_rounded
+                        : Icons.folder_open_rounded,
+                    color: Colors.teal[700],
+                  ),
+                  title: Text(
+                    targetFolderId == null
+                        ? 'Pindahkan ke Root'
+                        : 'Pindahkan ke "${currentFolderObj?.name ?? 'Folder Ini'}"',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.teal[800],
+                    ),
+                  ),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    if (!isCrossGroupMode) {
+                      await moveSubjectToFolder(subject, targetFolderId);
+                    } else {
+                      subject.folderId = targetFolderId;
+                      currentGroup.itemIds.remove(subject.id);
+                      if (!grp.itemIds.contains(subject.id)) {
+                        grp.itemIds.add(subject.id);
+                      }
+                      await itemStorageService.saveSubject(grp, subject);
+                      await saveGroupData();
+                      // Simpan group tujuan
+                      final targetFile =
+                          await storageService.getSpecificGroupFile(
+                        await storageService.getBaseDirSetting(),
+                        grp.id,
+                      );
+                      await storageService.saveJsonData(
+                        targetFile,
+                        const JsonEncoder.withIndent('  ')
+                            .convert(grp.toJson()),
+                      );
+                      if (mounted) {
+                        setState(() {
+                          groupSubjects.removeWhere((s) => s.id == subject.id);
+                        });
+                      }
+                    }
+                  },
+                ),
+                const SizedBox(height: 6),
+                for (final folder in foldersHere)
+                  ListTile(
+                    dense: true,
+                    leading: Text(folder.icon,
+                        style: const TextStyle(fontSize: 18)),
+                    title: Text(folder.name),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () =>
+                        setDialogState(() => targetFolderId = folder.id),
+                  ),
+              ],
+            );
+          }
+
+          return AlertDialog(
+            title: const Text('Pindah ke Folder'),
+            content: SizedBox(
+              width: 380,
+              child: SingleChildScrollView(child: buildContent()),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal'),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
