@@ -434,9 +434,31 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         .toList();
     final breadcrumbs = getBreadcrumbs();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('${currentGroup.icon} ${currentGroup.groupName}'),
+    void handleBack() {
+      if (currentFolderId != null) {
+        final idx = currentGroup.subFolders
+            .indexWhere((f) => f.id == currentFolderId);
+        final parentId = idx != -1 ? currentGroup.subFolders[idx].parentId : null;
+        openFolder(parentId);
+      } else {
+        Navigator.pop(context);
+      }
+    }
+
+    return PopScope(
+      canPop: currentFolderId == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && currentFolderId != null) {
+          handleBack();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: handleBack,
+          ),
+          title: Text('${currentGroup.icon} ${currentGroup.groupName}'),
         backgroundColor: Colors.teal[700],
         foregroundColor: Colors.white,
         actions: [
@@ -594,6 +616,7 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Tambah'),
+      ),
       ),
     );
   }
