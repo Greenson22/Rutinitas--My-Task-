@@ -166,15 +166,40 @@ class DailyController extends ChangeNotifier {
       isGlobalEncryptionEnabled = isEncrypted;
 
       List<ChecklistGroup> loadedGroups = [];
+      final prefs = await SharedPreferences.getInstance();
+      final Map<String, dynamic> metaIndex = {};
+      final rawMetaIndex = prefs.getString('checklist_group_meta_index_v1');
+      if (rawMetaIndex != null && rawMetaIndex.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawMetaIndex);
+          if (decoded is Map) {
+            metaIndex.addAll(Map<String, dynamic>.from(decoded));
+          }
+        } catch (_) {}
+      }
 
       for (var file in groupFiles) {
         if (!await file.exists()) continue;
+
+        String fileName = file.path.split('/').last.replaceAll('.json', '');
+
+        // Skip file JSON yang group atau section-nya sedang disembunyikan
+        if (!showHiddenSection && metaIndex.containsKey(fileName)) {
+          final meta = metaIndex[fileName];
+          if (meta is Map) {
+            final bool isHiddenMeta = meta['isHidden'] == true;
+            final String secMeta =
+                (meta['sectionCategory'] ?? 'Lainnya').toString();
+            if (isHiddenMeta || isSectionHidden(secMeta)) {
+              continue;
+            }
+          }
+        }
 
         String jsonString = await file.readAsString();
         final trimmedContent = jsonString.trim();
         bool isRawJson =
             trimmedContent.startsWith('{') || trimmedContent.startsWith('[');
-        String fileName = file.path.split('/').last.replaceAll('.json', '');
 
         try {
           if (!isRawJson) {
@@ -192,6 +217,13 @@ class DailyController extends ChangeNotifier {
 
           // Status pembacaan fisik (apakah terenkrip atau raw json) mendikte status memorinya secara absolut
           parsedGroup.isEncrypted = !isRawJson;
+
+          metaIndex[fileName] = {
+            'isHidden': parsedGroup.isHidden,
+            'sectionCategory': parsedGroup.sectionCategory.trim().isEmpty
+                ? 'Lainnya'
+                : parsedGroup.sectionCategory.trim(),
+          };
 
           loadedGroups.add(parsedGroup);
         } catch (error) {
@@ -212,6 +244,11 @@ class DailyController extends ChangeNotifier {
           );
         }
       }
+
+      await prefs.setString(
+        'checklist_group_meta_index_v1',
+        jsonEncode(metaIndex),
+      );
 
       loadedGroups.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
       allGroupRaw = loadedGroups;
