@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
+import 'package:rutinitasku/features/checklist/data/services/checklist_history_storage_service.dart';
 import 'package:rutinitasku/features/checklist/presentation/checklist_detail_screen/widgets/checklist_dialog.dart';
 import 'package:rutinitasku/features/checklist/presentation/daily_tracker_history_screen/daily_tracker_history_screen.dart';
 import '../../../../core/presentation/widgets/app_popup_menu.dart';
@@ -717,10 +718,12 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         trailing: AppPopupMenuButton<String>(
           onSelected: (val) async {
             if (val == 'save_today') {
+              final history = await _ensureAndLoadHistory(subject);
+              if (history == null) return;
               final now = DateTime.now();
               final todayKey =
                   '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-              subject.dailyLogs[todayKey] = subject.subMateri
+              history.logs[todayKey] = subject.subMateri
                   .map(
                     (e) => DailyLogEntry(
                       itemName: e.subjectName,
@@ -731,33 +734,43 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                     ),
                   )
                   .toList();
+              await ChecklistHistoryStorageService().saveHistory(history);
               await saveSingleSubject(subject);
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      'Progress "${subject.subjectName}" hari ini ($todayKey) disimpan.',
+                      'Progress "${subject.subjectName}" hari ini ($todayKey) disimpan ke ${history.name}.',
                     ),
                   ),
                 );
               }
             } else if (val == 'history') {
+              final history = await _ensureAndLoadHistory(subject);
+              if (history == null || !mounted) return;
+              // Sinkronkan sementara ke subject.dailyLogs untuk tampilan DailyTrackerHistoryScreen
+              subject.dailyLogs
+                ..clear()
+                ..addAll(history.logs);
               await Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) => DailyTrackerHistoryScreen(
                     subject: subject,
                     onEditEntry: (dateKey, updated) async {
+                      history.logs[dateKey] = updated;
                       subject.dailyLogs[dateKey] = updated;
-                      await saveSingleSubject(subject);
+                      await ChecklistHistoryStorageService().saveHistory(history);
                     },
                     onDeleteEntry: (dateKey) async {
+                      history.logs.remove(dateKey);
                       subject.dailyLogs.remove(dateKey);
-                      await saveSingleSubject(subject);
+                      await ChecklistHistoryStorageService().saveHistory(history);
                     },
                   ),
                 ),
               );
+              subject.dailyLogs.clear();
               if (mounted) setState(() {});
             } else if (val == 'move') {
               await _showMoveSubjectDialog(subject);
@@ -804,6 +817,98 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         ),
       ),
     );
+  }
+
+  Future<ChecklistHistoryFile?> _ensureAndLoadHistory(
+    DailySubject subject,
+  ) async {
+    final historyService = ChecklistHistoryStorageService();
+
+    // Migrasi otomatis jika masih ada dailyLogs lama di card checklist
+    if (subject.linkedHistoryId == null && subject.dailyLogs.isNotEmpty) {
+      String statusMessage = 'Mempersiapkan migrasi history...';
+      bool isDone = false;
+      ChecklistHistoryFile? migratedFile;
+      StateSetter? dialogSetState;
+
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            dialogSetState = setDialogState;
+            return AlertDialog(
+              title: Row(
+                children: [
+                  Icon(
+                    isDone ? Icons.check_circle_rounded : Icons.sync_rounded,
+                    color: isDone ? Colors.green[700] : Colors.teal[700],
+                  ),
+                  const SizedBox(width: 8),
+                  Text(isDone ? 'Migrasi History Selesai' : 'Migrasi History'),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!isDone) ...[
+                    LinearProgressIndicator(color: Colors.teal[700]),
+                    const SizedBox(height: 12),
+                    Text(statusMessage, style: const TextStyle(fontSize: 13)),
+                  ] else if (migratedFile != null) ...[
+                    const Text(
+                      'History lama berhasil dimigrasikan:',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    Text('• Nama History: ${migratedFile!.name}'),
+                    Text('• File JSON: ${migratedFile!.id}.json'),
+                    Text('• Jumlah hari log: ${migratedFile!.logs.length}'),
+                  ],
+                ],
+              ),
+              actions: [
+                if (isDone)
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('OK'),
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+
+      migratedFile = await historyService.migrateLegacyLogsIfNeeded(
+        subject,
+        onProgress: (msg) {
+          statusMessage = msg;
+          dialogSetState?.call(() {});
+        },
+      );
+      await saveSingleSubject(subject);
+      isDone = true;
+      dialogSetState?.call(() {});
+      return migratedFile;
+    }
+
+    if (subject.linkedHistoryId != null) {
+      final existing =
+          await historyService.loadHistory(subject.linkedHistoryId!);
+      if (existing != null) return existing;
+    }
+
+    // Buat file history baru jika belum ada
+    final newHistory = ChecklistHistoryFile(
+      id: 'hist_${DateTime.now().microsecondsSinceEpoch}',
+      name: 'History ${subject.subjectName}',
+    );
+    await historyService.saveHistory(newHistory);
+    subject.linkedHistoryId = newHistory.id;
+    subject.linkedHistoryName = newHistory.name;
+    await saveSingleSubject(subject);
+    return newHistory;
   }
 
   Future<void> _showCreateFolderDialog() async {

@@ -48,6 +48,8 @@ class DailySubject {
   String? linkedNoteId;
   String? linkedNoteTitle;
   String? linkedNoteGroupName;
+  String? linkedHistoryId;
+  String? linkedHistoryName;
 
   // Backup isi catatan lokal sebelum dihubungkan ke MyNotes
   String? backupNoteContent;
@@ -119,6 +121,8 @@ class DailySubject {
     this.linkedNoteId,
     this.linkedNoteTitle,
     this.linkedNoteGroupName,
+    this.linkedHistoryId,
+    this.linkedHistoryName,
     this.backupNoteContent,
     this.backupNotePages,
     this.backupCurrentNotePage,
@@ -200,6 +204,8 @@ class DailySubject {
       linkedNoteId: json['linkedNoteId'],
       linkedNoteTitle: json['linkedNoteTitle'],
       linkedNoteGroupName: json['linkedNoteGroupName'],
+      linkedHistoryId: json['linkedHistoryId'],
+      linkedHistoryName: json['linkedHistoryName'],
       backupNoteContent: json['backupNoteContent'],
       backupNotePages: json['backupNotePages'] != null
           ? List<String>.from(json['backupNotePages'])
@@ -251,6 +257,8 @@ class DailySubject {
       'linkedNoteId': linkedNoteId,
       'linkedNoteTitle': linkedNoteTitle,
       'linkedNoteGroupName': linkedNoteGroupName,
+      'linkedHistoryId': linkedHistoryId,
+      'linkedHistoryName': linkedHistoryName,
       'backupNoteContent': backupNoteContent,
       'backupNotePages': backupNotePages,
       'backupCurrentNotePage': backupCurrentNotePage,
