@@ -1,5 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
+import 'package:rutinitasku/core/services/storage_service.dart';
+import 'package:rutinitasku/features/checklist/data/services/checklist_item_storage_service.dart';
+import 'package:rutinitasku/features/checklist/presentation/checklist_detail_screen/widgets/folder_subject_picker_dialog.dart';
 import '../../../data/models/daily_model.dart';
 
 class MoveSelectedItemsDialog extends StatefulWidget {
@@ -244,6 +249,16 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
                 ),
               ),
               const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => _pickTargetGroupAndSubject(context),
+                icon: const Icon(Icons.drive_file_move_outlined, size: 18),
+                label: const Text('Pilih Kotak Checklist (Group / Folder)'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.teal[700],
+                  side: BorderSide(color: Colors.teal[700]!),
+                ),
+              ),
+              const SizedBox(height: 8),
               if (widget.sections != null && widget.sections!.isNotEmpty) ...[
                 if (_selectedSection != null) ...[
                   InkWell(
@@ -391,5 +406,105 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
         onTap: onTap,
       ),
     );
+  }
+
+  Future<void> _pickTargetGroupAndSubject(BuildContext context) async {
+    final storage = StorageService();
+    final itemStorage = ChecklistItemStorageService();
+    final baseDirSetting = await storage.getBaseDirSetting();
+    final files = await storage.getAllChecklistGroups(baseDirSetting);
+
+    final List<ChecklistGroup> allGroups = [];
+    for (final file in files) {
+      try {
+        final raw = await storage.loadOrInitializeJson(file);
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          allGroups.add(ChecklistGroup.fromJson(decoded));
+        } else if (decoded is Map) {
+          allGroups.add(
+            ChecklistGroup.fromJson(Map<String, dynamic>.from(decoded)),
+          );
+        }
+      } catch (_) {}
+    }
+
+    if (!context.mounted) return;
+    if (allGroups.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak ada Group Checklist tersedia.')),
+      );
+      return;
+    }
+
+    final mode = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Pilih Tujuan Pemindahan'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'same'),
+            child: const ListTile(
+              leading: Icon(Icons.folder_open_rounded, color: Colors.teal),
+              title: Text('Group Checklist yang Sama'),
+              subtitle: Text('Pilih folder / kotak checklist di group ini'),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'other'),
+            child: const ListTile(
+              leading: Icon(Icons.drive_file_move_rounded, color: Colors.indigo),
+              title: Text('Group Checklist Lain'),
+              subtitle: Text('Pilih Section → Group → Folder → Kotak Checklist'),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (mode == null || !context.mounted) return;
+
+    ChecklistGroup? selectedGroup;
+    if (mode == 'same') {
+      final idx = allGroups.indexWhere(
+        (g) => g.itemIds.contains(widget.currentSubject.id),
+      );
+      selectedGroup = idx != -1 ? allGroups[idx] : allGroups.first;
+    } else {
+      await MoveTargetPickerDialog.showGrouped<ChecklistGroup>(
+        context: context,
+        title: 'Pilih Group Checklist',
+        themeColor: Colors.teal[700]!,
+        items: allGroups,
+        sectionOf: (g) => g.sectionCategory.trim().isEmpty
+            ? 'Lainnya'
+            : g.sectionCategory.trim(),
+        itemTitle: (g) => g.groupName,
+        itemSubtitle: (g) => '${g.itemIds.length} checklist',
+        onSelect: (g) async {
+          selectedGroup = g;
+        },
+      );
+    }
+
+    if (selectedGroup == null || !context.mounted) return;
+
+    await itemStorage.migrateGroupIfNeeded(selectedGroup!);
+    final subjects = await itemStorage.loadSubjectsForGroup(selectedGroup!);
+    if (!context.mounted) return;
+
+    final targetSubject = await FolderSubjectPickerDialog.show(
+      context: context,
+      group: selectedGroup!,
+      subjects: subjects,
+      excludeSubjectId: widget.currentSubject.id,
+    );
+
+    if (targetSubject == null || !context.mounted) return;
+    widget.onMoveToOtherSubject(targetSubject);
+    await itemStorage.saveSubject(selectedGroup!, targetSubject);
+    if (context.mounted) {
+      Navigator.pop(context);
+    }
   }
 }
