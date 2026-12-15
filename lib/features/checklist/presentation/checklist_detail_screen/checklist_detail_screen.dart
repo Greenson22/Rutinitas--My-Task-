@@ -576,35 +576,8 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                 : ListView(
                     padding: const EdgeInsets.all(12),
                     children: [
-                      if (foldersHere.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            'Folder (${foldersHere.length})',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey[700],
-                            ),
-                          ),
-                        ),
-                        ...foldersHere.map(_buildFolderTile),
-                        const SizedBox(height: 12),
-                      ],
-                      if (itemsHere.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            'Checklist (${itemsHere.length})',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey[700],
-                            ),
-                          ),
-                        ),
-                        ...itemsHere.map(_buildSimpleSubjectTile),
-                      ],
+                      ...foldersHere.map(_buildFolderTile),
+                      ...itemsHere.map(_buildSimpleSubjectTile),
                     ],
                   ),
           ),
