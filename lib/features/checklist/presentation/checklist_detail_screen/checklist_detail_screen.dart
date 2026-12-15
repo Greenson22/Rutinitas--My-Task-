@@ -3,6 +3,10 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
+import 'package:rutinitasku/features/checklist/presentation/checklist_detail_screen/widgets/checklist_dialog.dart';
 import '../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import '../../../../core/presentation/widgets/raw_json_editor_dialog.dart';
@@ -411,900 +415,406 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
 
   @override
   Widget build(BuildContext context) {
-    // 1. Tangani keadaan awal kosong dengan integrasi UniversalEmptyState terpusat (Tema Teal)
-    if (currentGroup.allList.isEmpty) {
+    if (isLoadingSubjects) {
       return Scaffold(
-        backgroundColor: Colors.grey[200],
         appBar: AppBar(
-          title: Row(
-            children: [
-              Text(currentGroup.icon, style: const TextStyle(fontSize: 22)),
-              const SizedBox(width: 8),
-              Text(currentGroup.groupName),
-            ],
-          ),
+          title: Text('${currentGroup.icon} ${currentGroup.groupName}'),
           backgroundColor: Colors.teal[700],
-          actions: const [],
+          foregroundColor: Colors.white,
         ),
-        body: UniversalEmptyState(
-          icon: Icons.fact_check_rounded,
-          title: 'Materi Checklist Masih Kosong',
-          description:
-              'Kelompok grup checklist ini belum memiliki daftar tugas atau materi harian. Tekan tombol di bawah untuk membuat rutinitas pertama Anda.',
-          buttonLabel: 'Tambah Item Pertama',
-          themeColor: Colors.teal[700]!,
-          onPressed: () => addItemToSection(context, null),
-        ),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
-    // 2. Siapkan list seksi yang ditampilkan berdasarkan pengaturan visibilitas seksi
-    final List<ChecklistSection> displayedSections = _showHiddenItems
-        ? currentGroup.allList
-        : currentGroup.allList.where((s) => !s.isHidden).toList();
-
-    final List<String> allKeys = displayedSections
-        .map((s) => s.sectionName)
+    final foldersHere = currentFolders;
+    final itemsHere = currentItems
+        .where((s) => _showHiddenItems || !s.isHidden)
         .toList();
-    final int visibleKeysCount = allKeys.length;
+    final breadcrumbs = getBreadcrumbs();
 
-    // 3. Bangun Map item yang telah disaring berdasarkan query pencarian (searchQuery) dan visibilitas (isHidden)[cite: 5]
-    final Map<String, List<DailySubject>> allItems = {
-      for (var section in displayedSections)
-        section.sectionName: section.items.where((subject) {
-          // Hanya muat seksi yang aktif (tidak disembunyikan) untuk grid utama[cite: 5]
-          if (subject.isHidden) return false;
-          if (searchQuery.isEmpty) return true;
-          return subject.subjectName.toLowerCase().contains(searchQuery);
-        }).toList(),
-    };
-
-    // =========================================================================
-    // SINKRONISASI LOGIKA: TAMPILKAN SEKSI TERSEMBUNYI DI BAWAH PEMBATAS GARIS (DIVIDER)
-    // =========================================================================
-    if (_showHiddenItems) {
-      for (var section in displayedSections) {
-        final hiddenItemsInSection = section.items.where((subject) {
-          if (!subject.isHidden) return false;
-          if (searchQuery.isEmpty) return true;
-          return subject.subjectName.toLowerCase().contains(searchQuery);
-        }).toList();
-
-        if (hiddenItemsInSection.isNotEmpty) {
-          final String hiddenKey = '${section.sectionName}_hidden_key';
-          allKeys.add(hiddenKey);
-          allItems[hiddenKey] = hiddenItemsInSection;
-        }
-      }
-    }
-
-    // Hitung total item riil hasil penyaringan pencarian untuk memantau keadaan kosong[cite: 5]
-    int totalFilteredItems = 0;
-    allItems.forEach((key, list) => totalFilteredItems += list.length);
-
-    // Dibungkus Scaffold terluar agar properti bottomNavigationBar bisa merender layout iklan[cite: 5]
     return Scaffold(
-      body: GroupedSectionLayout<DailySubject>(
-        title: '${currentGroup.icon} ${currentGroup.groupName}',
-        forceShowMenu: false,
-        isLoading: false,
-
-        // Jika seksi visual di layout kosong DAN data raw kosong, baru tampilkan empty placeholder[cite: 5]
-        isEmpty: displayedSections.isEmpty && totalFilteredItems == 0,
-        emptyMessage: 'Item tidak ditemukan atau belum ada seksi.',
-
-        sectionKeys: allKeys,
-        groupedItems: allItems,
-        isSectionCollapsed: (key) => isSectionCollapsed(key),
-
-        isSelectMode: false,
-        selectedItemsCount: 0,
-        onClearSelection: () {},
-        enableSearch: true,
-        enableMultiSelect: false,
-
-        // Hubungkan fungsi pencarian dan penambahan seksi utama ke layout AppBar[cite: 5]
-        onSearchChanged: updateSearchQuery,
-        onAddPressed: showAddSectionDialog,
-
-        // === SELESAI: SAKELAR GLOBAL UNTUK MENGONTROL VISIBILITAS ITEM TERSEMBUNYI ===
-        additionalAction: IconButton(
-          icon: Icon(
-            _showHiddenItems ? Icons.visibility : Icons.visibility_off,
-            color: Colors.white,
+      appBar: AppBar(
+        title: Text('${currentGroup.icon} ${currentGroup.groupName}'),
+        backgroundColor: Colors.teal[700],
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: Icon(
+              _showHiddenItems ? Icons.visibility : Icons.visibility_off,
+              color: Colors.white,
+            ),
+            tooltip: _showHiddenItems
+                ? 'Sembunyikan Item Tersembunyi'
+                : 'Tampilkan Item Tersembunyi',
+            onPressed: () {
+              setState(() {
+                _showHiddenItems = !_showHiddenItems;
+              });
+            },
           ),
-          tooltip: _showHiddenItems
-              ? 'Sembunyikan Item Nonaktif'
-              : 'Tampilkan Item Tersembunyi',
-          onPressed: () {
-            setState(() {
-              _showHiddenItems = !_showHiddenItems;
-            });
-          },
-        ),
-
-        sectionHeaderBuilder: (context, index, sectionKey, isLayoutEditMode) {
-          // === RENDERING KONDISI TERSEMBUNYI DI BAWAH GARIS DIVIDER ===[cite: 5]
-          if (index >= visibleKeysCount) {
-            String originalName = sectionKey.replaceAll('_hidden_key', '');
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (index == visibleKeysCount)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 16.0,
-                      vertical: 8.0,
-                    ),
-                    child: Divider(thickness: 2, color: Colors.grey),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Text(
-                    '$originalName (Tersembunyi)',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.blueGrey,
-                    ),
-                  ),
+          IconButton(
+            icon: const Icon(Icons.create_new_folder_outlined),
+            tooltip: 'Buat Folder Baru',
+            onPressed: _showCreateFolderDialog,
+          ),
+          IconButton(
+            icon: const Icon(Icons.post_add_rounded),
+            tooltip: 'Tambah Checklist Baru',
+            onPressed: _showAddChecklistInCurrentFolder,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Search bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: TextField(
+              onChanged: updateSearchQuery,
+              decoration: InputDecoration(
+                hintText: 'Cari checklist...',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
                 ),
-              ],
-            );
-          }
-
-          final section = displayedSections[index];
-          final bool collapsed = isSectionCollapsed(section.sectionName);
-
-          return InteractiveSectionHeader(
-            sectionName: section.sectionName,
-            themeColor: Colors.teal[800]!,
-            itemCount: section.items.length,
-            isEditMode: isLayoutEditMode ? true : _isSectionEditMode,
-            isUpperCase: false,
-            isFirst: index == 0,
-            isLast: index == visibleKeysCount - 1,
-            isHidden: section.isHidden,
-            isCollapsed: collapsed,
-            onToggleCollapse: () => toggleSectionCollapsed(section),
-            onToggleVisibility: () => toggleSectionHidden(section),
-            onToggleEdit: () =>
-                setState(() => _isSectionEditMode = !_isSectionEditMode),
-            onMoveUp: () {
-              final actualIndex = currentGroup.allList.indexOf(section);
-              if (actualIndex > 0) moveSectionOrder(actualIndex, -1);
-            },
-            onMoveDown: () {
-              final actualIndex = currentGroup.allList.indexOf(section);
-              if (actualIndex >= 0 && actualIndex < currentGroup.allList.length - 1) {
-                moveSectionOrder(actualIndex, 1);
-              }
-            },
-            onEditName: () => editSectionName(section),
-            onDelete: () => deleteSection(section),
-            onAddItem: () => addItemToSection(context, section),
-          );
-        },
-
-        gridItemBuilder: (context, subject, index, sectionItems, isLayoutEditMode) {
-          SubSubjectItem? findItemById(List<SubSubjectItem> list, String id) {
-            for (final it in list) {
-              if (it.id == id) return it;
-              if (it.subMateri.isNotEmpty) {
-                final found = findItemById(it.subMateri, id);
-                if (found != null) return found;
-              }
-            }
-            return null;
-          }
-
-          List<SubSubjectItem> resolvedMonitorItems = [];
-          if (subject.isMonitorMode) {
-            final allInGroup = currentGroup.allList
-                .expand((sec) => sec.items)
-                .toList();
-            void resolveRefs(List<MonitorItemRef> refs) {
-              for (final ref in refs) {
-                if (ref.isGroupParent) {
-                  resolveRefs(ref.children);
-                  continue;
-                }
-                final srcSubj = allInGroup.firstWhere(
-                  (s) => s.subjectName == ref.sourceSubjectName,
-                  orElse: () => DailySubject(
-                    subjectName: '',
-                    progress: 'belum',
-                    subMateri: const [],
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+          // Breadcrumb bar
+          if (breadcrumbs.isNotEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              color: Colors.teal.withValues(alpha: 0.06),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    InkWell(
+                      onTap: () => openFolder(null),
+                      child: Row(
+                        children: [
+                          Icon(Icons.home_rounded,
+                              size: 16, color: Colors.teal[700]),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Root',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: Colors.teal[700],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final folder in breadcrumbs) ...[
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4),
+                        child: Icon(Icons.chevron_right, size: 16),
+                      ),
+                      InkWell(
+                        onTap: () => openFolder(folder.id),
+                        child: Text(
+                          '${folder.icon} ${folder.name}',
+                          style: TextStyle(
+                            fontWeight: folder.id == currentFolderId
+                                ? FontWeight.bold
+                                : FontWeight.w500,
+                            color: folder.id == currentFolderId
+                                ? Colors.teal[900]
+                                : Colors.teal[700],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          Expanded(
+            child: (foldersHere.isEmpty && itemsHere.isEmpty)
+                ? UniversalEmptyState(
+                    icon: Icons.fact_check_rounded,
+                    title: currentFolderId == null
+                        ? 'Materi Checklist Masih Kosong'
+                        : 'Folder Ini Masih Kosong',
+                    description:
+                        'Tambahkan folder atau card checklist baru di sini.',
+                    buttonLabel: 'Tambah Checklist',
+                    themeColor: Colors.teal[700]!,
+                    onPressed: _showAddChecklistInCurrentFolder,
+                  )
+                : ListView(
+                    padding: const EdgeInsets.all(12),
+                    children: [
+                      if (foldersHere.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Folder (${foldersHere.length})',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey[700],
+                            ),
+                          ),
+                        ),
+                        ...foldersHere.map(_buildFolderTile),
+                        const SizedBox(height: 12),
+                      ],
+                      if (itemsHere.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Checklist (${itemsHere.length})',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey[700],
+                            ),
+                          ),
+                        ),
+                        ...itemsHere.map(_buildSimpleSubjectTile),
+                      ],
+                    ],
                   ),
-                );
-                if (srcSubj.subjectName.isEmpty) continue;
-                final found = findItemById(srcSubj.subMateri, ref.sourceItemId);
-                if (found != null) resolvedMonitorItems.add(found);
-              }
-            }
-            resolveRefs(subject.monitorItems);
-          }
-
-          // Menggunakan ChecklistCalculationHelper
-          double totalSub = subject.isMonitorMode
-              ? resolvedMonitorItems.where((i) => !i.isDisabled).length.toDouble()
-              : ChecklistCalculationHelper.countTotalItems(subject.subMateri);
-          double selesaiSub = subject.isMonitorMode
-              ? resolvedMonitorItems
-                  .where((i) => i.progress == 'selesai' && !i.isDisabled)
-                  .length
-                  .toDouble()
-              : ChecklistCalculationHelper.countFinishedItems(subject.subMateri);
-          bool isAllDone = totalSub > 0 && totalSub == selesaiSub;
-
-          String topListText = "Tidak ada list";
-          if (subject.isMonitorMode) {
-            if (resolvedMonitorItems.isEmpty) {
-              topListText = "Mode Monitor (kosong)";
-            } else {
-              final firstUnfinished = resolvedMonitorItems.firstWhere(
-                (sm) => sm.progress != 'selesai' && !sm.isDisabled,
-                orElse: () =>
-                    SubSubjectItem(subjectName: '', progress: 'selesai'),
-              );
-              if (firstUnfinished.subjectName.isNotEmpty) {
-                topListText = firstUnfinished.subjectName;
-              } else {
-                topListText = "Semua Selesai!";
-              }
-            }
-          } else if (subject.subMateri.isNotEmpty) {
-            // Cari item pertama yang belum selesai dan TIDAK dinonaktifkan[cite: 5]
-            final firstUnfinishedItem = subject.subMateri.firstWhere(
-              (sm) => sm.progress != 'selesai' && !sm.isDisabled,
-              orElse: () =>
-                  SubSubjectItem(subjectName: '', progress: 'selesai'),
-            );
-            if (firstUnfinishedItem.subjectName.isNotEmpty) {
-              topListText = firstUnfinishedItem.subjectName;
-            } else {
-              topListText = "Semua Selesai!";
-            }
-          }
-
-          String stripMarkdown(String text) {
-    var result = text;
-    // Hapus code fence (```lang ... ```)
-    result = result.replaceAll(RegExp(r'```[^\n]*\n?'), '');
-    // Hapus heading (#, ##, dll), blockquote (>), dan list (-, *, +, 1.) di awal baris
-    result = result.replaceAll(
-      RegExp(r'^\s{0,3}(?:#{1,6}\s+|>\s+|[-*+]\s+|\d+\.\s+)', multiLine: true),
-      '',
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _showAddChecklistInCurrentFolder,
+        backgroundColor: Colors.teal[700],
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah'),
+      ),
     );
-    // Ubah link/gambar [label](url) menjadi label
-    result = result.replaceAllMapped(
-      RegExp(r'!?\[([^\]]*)\]\([^)]*\)'),
-      (m) => m.group(1) ?? '',
-    );
-    // Hapus penanda format inline (**, __, *, _, ~~, `)
-    result = result.replaceAll(RegExp(r'(\*\*|__|~~|\*|_|`)'), '');
-    return result;
   }
 
-  // --- PEMPROSESAN LOGIKA PRATINU TEKS CATATAN MULTI-HALAMAN ---[cite: 5]
-          String notePreviewText = "Catatan kosong...";
-          String targetText = "";
-
-          if (subject.notePages != null && subject.notePages!.isNotEmpty) {
-            int activeIndex = subject.currentNotePage ?? 0;
-            if (activeIndex >= 0 && activeIndex < subject.notePages!.length) {
-              targetText = subject.notePages![activeIndex];
-            }
-          } else {
-            targetText = subject.noteContent ?? "";
-          }
-
-          final String previewSource = subject.isMarkdownEnabled
-              ? stripMarkdown(targetText)
-              : targetText;
-
-          if (previewSource.trim().isNotEmpty) {
-            // Memisahkan teks berdasarkan spasi/whitespace berlebih[cite: 5]
-            List<String> words = previewSource.trim().split(RegExp(r'\s+'));
-            if (words.length > 4) {
-              // Mengambil 4 kata pertama dan menambahkan akhiran titik-titik[cite: 5]
-              notePreviewText = '${words.take(4).join(' ')}...';
-            } else {
-              notePreviewText = words.join(' ');
-            }
-          } else if (subject.linkedNoteId != null) {
-            notePreviewText = 'Catatan terhubung';
-          }
-
-          final Color cardAccentColor = Color(subject.backgroundColor);
-          final Color readableAccentColor =
-              cardAccentColor.computeLuminance() > 0.45
-                  ? HSLColor.fromColor(cardAccentColor)
-                      .withLightness(0.32)
-                      .toColor()
-                  : cardAccentColor;
-
-          Widget cardContent = Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Text(
-                      subject.subjectName,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: subject.isHidden ? Colors.grey : Colors.black87,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  if (subject.isMonitorMode) ...[
-                    const SizedBox(width: 4),
-                    Container(
-                      key: const Key('monitor_mode_badge'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.indigo.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: Colors.indigo.withValues(alpha: 0.5),
-                          width: 0.8,
-                        ),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.monitor_heart_rounded,
-                            size: 10,
-                            color: Colors.indigo,
-                          ),
-                          SizedBox(width: 3),
-                          Text(
-                            'Monitor',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.indigo,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (subject.isDailyTrackerEnabled) ...[
-                    const SizedBox(width: 4),
-                    Container(
-                      key: const Key('daily_tracker_badge'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.teal.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: Colors.teal.withValues(alpha: 0.5),
-                          width: 0.8,
-                        ),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.calendar_today_rounded,
-                            size: 10,
-                            color: Colors.teal,
-                          ),
-                          SizedBox(width: 3),
-                          Text(
-                            'Daily',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.teal,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              if (subject.linkedNoteId != null) ...[
-                const SizedBox(height: 4),
-                Container(
-                  key: const Key('linked_note_badge'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: readableAccentColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: readableAccentColor.withValues(alpha: 0.45),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.link,
-                        size: 11,
-                        color: readableAccentColor,
-                      ),
-                      const SizedBox(width: 3),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 120),
-                        child: Text(
-                          subject.linkedNoteTitle?.isNotEmpty == true
-                              ? subject.linkedNoteTitle!
-                              : 'Note',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: readableAccentColor,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (subject.isDateActive && subject.date != null) ...[
-                const SizedBox(height: 2),
-                Text.rich(
-                  TextSpan(
-                    children: DailySubject.buildColoredDateSpans(
-                      subject,
-                      inHeader: false,
-                    ),
-                  ),
-                  style: const TextStyle(fontSize: 10),
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-              const SizedBox(height: 6),
-
-              // --- PENGKONDISIAN UTAMA BERDASARKAN TIPE SUBJECT ---[cite: 5]
-              if (subject.type == 'note') ...[
-                // TAMPILAN JIKA BERUPA CATATAN (NOTE)[cite: 5]
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Color(subject.backgroundColor).withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.push_pin, // Ikon paku (push pin)[cite: 5]
-                        size: 13,
-                        color: Colors.redAccent,
-                      ),
-                      const SizedBox(width: 4),
-                      Theme(
-                        data: Theme.of(context),
-                        child: Flexible(
-                          child: Text(
-                            notePreviewText,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: readableAccentColor,
-                              fontStyle: FontStyle.italic,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Menyembunyikan progress bar dengan memberikan spacer kosong seukuran tingginya (22px)[cite: 5]
-                const SizedBox(height: 22),
-              ] else ...[
-                // TAMPILAN NORMAL JIKA BERUPA LIST DAFTAR TUGAS[cite: 5]
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Color(subject.backgroundColor).withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          isAllDone ? '  Semua Selesai!' : '  $topListText',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: readableAccentColor,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 6),
-                LayoutBuilder(
-                  builder: (context, barConstraints) {
-                    double progressPercent = totalSub > 0
-                        ? selesaiSub / totalSub
-                        : 0.0;
-                    Color solidProgressBarColor = progressPercent <= 0.33
-                        ? Colors.red[700]!
-                        : (progressPercent <= 0.75
-                              ? Colors.orange[700]!
-                              : Colors.green[700]!);
-
-                    // Hitung persentase dengan format 1 angka di belakang koma[cite: 5]
-                    String percentageText = (progressPercent * 100)
-                        .toStringAsFixed(1);
-
-                    // Format cetak text pembagian angka agar menghilangkan sisa .0 jika bilangan bulat[cite: 5]
-                    String selesaiText = selesaiSub % 1 == 0
-                        ? selesaiSub.toInt().toString()
-                        : selesaiSub.toStringAsFixed(1);
-                    String totalText = totalSub % 1 == 0
-                        ? totalSub.toInt().toString()
-                        : totalSub.toStringAsFixed(1);
-
-                    return Container(
-                      width: double.infinity,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: Colors.grey[200],
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: Color(subject.backgroundColor),
-                          width: 1.2,
-                        ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(5),
-                        child: Stack(
-                          children: [
-                            Container(
-                              width: barConstraints.maxWidth * progressPercent,
-                              height: double.infinity,
-                              color: solidProgressBarColor,
-                            ),
-                            Center(
-                              child: Text(
-                                isAllDone
-                                    ? 'Selesai Semua'
-                                    : '$selesaiText / $totalText List ($percentageText%)',
-                                style: const TextStyle(
-                                  color: Colors.black87,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.bold,
-                                  shadows: [
-                                    Shadow(
-                                      offset: Offset(0.8, 0.8),
-                                      blurRadius: 2.0,
-                                      color: Colors.white,
-                                    ),
-                                    Shadow(
-                                      offset: Offset(-0.8, -0.8),
-                                      blurRadius: 2.0,
-                                      color: Colors.white,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-              if (subject.isDailyTrackerEnabled && subject.type != 'note') ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Tooltip(
-                        message: 'Simpan status hari ini',
-                        child: OutlinedButton(
-                          key: const Key('btn_save_today_log'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.teal.shade800,
-                            side: BorderSide(color: Colors.teal.shade400, width: 1),
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                            minimumSize: const Size(0, 28),
-                            visualDensity: VisualDensity.compact,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          onPressed: () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            final savedDate = await saveTodayLog(subject);
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Daily tracker "$savedDate" berhasil disimpan!',
-                                ),
-                                backgroundColor: Colors.teal,
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          },
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.save_rounded, size: 12),
-                              const SizedBox(width: 3),
-                              Flexible(
-                                child: Text(
-                                  (subject.isDateActive &&
-                                          subject.dateType == 'range' &&
-                                          subject.date != null &&
-                                          subject.endDate != null)
-                                      ? 'Simpan Periode'
-                                      : 'Simpan Hari Ini',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: double.infinity,
-                  child: Tooltip(
-                    message: 'Lihat riwayat catatan harian',
-                    child: OutlinedButton(
-                      key: const Key('btn_view_history'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.indigo.shade700,
-                        side: BorderSide(color: Colors.indigo.shade300, width: 1),
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                        minimumSize: const Size(0, 28),
-                        visualDensity: VisualDensity.compact,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => DailyTrackerHistoryScreen(
-                              subject: subject,
-                              onDeleteAll: () => deleteDailyLog(subject),
-                              onDeleteByMonth: (month) =>
-                                  deleteDailyLogsByMonth(subject, month),
-                              onEditEntry: (dateKey, updated) =>
-                                  editDailyLogEntry(subject, dateKey, updated),
-                              onDeleteEntry: (dateKey) =>
-                                  deleteDailyLogEntry(subject, dateKey),
-                            ),
-                          ),
-                        ).then((_) {
-                          if (mounted) setState(() {});
-                        });
-                      },
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.history_rounded, size: 12),
-                          SizedBox(width: 3),
-                          Text(
-                            'Lihat History',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          );
-
-          return InteractiveGridCard(
-            themeColor: Color(subject.backgroundColor),
-            content: subject.isDailyTrackerEnabled
-                ? SingleChildScrollView(
-                    physics: const ClampingScrollPhysics(),
-                    child: cardContent,
-                  )
-                : cardContent,
-            isEditMode: isLayoutEditMode ? true : isPageEditMode,
-            isHiddenStyle: subject.isHidden,
-            isFirst: index == 0,
-            isLast: index == sectionItems.length - 1,
-            onTap: () => openMateriChecklist(subject),
-            onLongPress: () {
-              setState(() {
-                isPageEditMode = !isPageEditMode;
-              });
-            },
-            onMoveLeft: () {
-              setState(() {
-                final originalSection = currentGroup.allList.firstWhere(
-                  (sec) => sec.items.contains(subject),
-                );
-                int origIndex = originalSection.items.indexOf(subject);
-
-                if (origIndex > 0) {
-                  final temp = originalSection.items[origIndex];
-                  originalSection.items[origIndex] =
-                      originalSection.items[origIndex - 1];
-                  originalSection.items[origIndex - 1] = temp;
-                }
-              });
-              saveGroupData();
-            },
-            onMoveRight: () {
-              setState(() {
-                final originalSection = currentGroup.allList.firstWhere(
-                  (sec) => sec.items.contains(subject),
-                );
-                int origIndex = originalSection.items.indexOf(subject);
-
-                if (origIndex < originalSection.items.length - 1) {
-                  final temp = originalSection.items[origIndex];
-                  originalSection.items[origIndex] =
-                      originalSection.items[origIndex + 1];
-                  originalSection.items[origIndex + 1] = temp;
-                }
-              });
-              saveGroupData();
-            },
-            popupMenuItems: AppPopupMenuHelper.buildEntries<String>([
-              if (currentGroup.allList
-                  .where((sec) => !sec.items.contains(subject))
-                  .isNotEmpty)
-                const AppPopupMenuItemData<String>(
-                  value: 'CHOOSE_INTERNAL_SECTION_DIALOG',
-                  label: 'Pindah ke Seksi',
-                  icon: Icons.drive_file_move_outlined,
-                  color: Colors.teal,
-                ),
-              if (_loadedAllGroups
-                  .where(
-                    (g) =>
-                        g.id != currentGroup.id &&
-                        !g.id.startsWith("CORRUPTED_"),
-                  )
-                  .isNotEmpty) ...[
-                const AppPopupMenuItemData<String>(
-                  value: 'CHOOSE_EXTERNAL_GROUP_DIALOG',
-                  label: 'Pindahkan ke Grup Lain',
-                  icon: Icons.folder_shared_outlined,
-                  color: Colors.indigo,
-                ),
-                const AppPopupMenuItemData<String>(
-                  value: 'COPY_TO_EXTERNAL_GROUP_DIALOG',
-                  label: 'Salin ke Grup Lain',
-                  icon: Icons.copy_all_rounded,
-                  color: Colors.teal,
-                ),
-              ],
-              AppPopupMenuItemData<String>(
-                value: 'TOGGLE_VISIBILITY',
-                label: subject.isHidden ? 'Tampilkan Item' : 'Sembunyikan Item',
-                icon: subject.isHidden
-                    ? Icons.visibility
-                    : Icons.visibility_off,
-                showDividerBefore: true,
-              ),
-              const AppPopupMenuItemData<String>(
-                value: 'EDIT_RAW_JSON',
-                label: 'Edit Raw JSON',
-                icon: Icons.data_object_rounded,
-                color: Colors.deepOrange,
-                showDividerBefore: true,
-              ),
-              const AppPopupMenuItemData<String>(
-                value: 'DELETE_ACTION',
-                label: 'Hapus',
-                icon: Icons.delete_outline_rounded,
-                isDestructive: true,
-                showDividerBefore: true,
-              ),
-            ]),
-            onPopupSelected: (value) {
-              final originalSection = currentGroup.allList.firstWhere(
-                (sec) => sec.items.contains(subject),
+  Widget _buildFolderTile(ChecklistSubFolder folder) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: Text(folder.icon, style: const TextStyle(fontSize: 22)),
+        title: Text(
+          folder.name,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        onTap: () => openFolder(folder.id),
+        trailing: AppPopupMenuButton<String>(
+          onSelected: (val) async {
+            if (val == 'rename') {
+              await _showRenameFolderDialog(folder);
+            } else if (val == 'delete') {
+              final ok = await ConfirmDialog.show(
+                context: context,
+                title: 'Hapus Folder',
+                message:
+                    'Folder "${folder.name}" beserta seluruh isinya akan dihapus.',
+                confirmText: 'Hapus',
               );
-
-              if (value == 'DELETE_ACTION') {
-                deleteItemFromSection(originalSection.items, subject);
-              } else if (value == 'TOGGLE_DAILY_TRACKER') {
-                setState(() {
-                  subject.isDailyTrackerEnabled =
-                      !subject.isDailyTrackerEnabled;
-                });
-                saveGroupData();
-              } else if (value == 'EDIT_RAW_JSON') {
-                _showEditJsonDialog(
-                  subject,
-                ); // Memicu Editor Dialog JSON interaktif yang baru dibuat[cite: 5]
-              } else if (value == 'CHOOSE_EXTERNAL_GROUP_DIALOG') {
-                _showTargetGroupSelectionDialog(
-                  originalSection: originalSection,
-                  subject: subject,
-                );
-              } else if (value == 'COPY_TO_EXTERNAL_GROUP_DIALOG') {
-                _showTargetGroupSelectionDialog(
-                  originalSection: originalSection,
-                  subject: subject,
-                  isCopy: true,
-                );
-              } else if (value == 'TOGGLE_VISIBILITY') {
-                toggleSubjectVisibility(subject);
-              } else if (value == 'CHOOSE_INTERNAL_SECTION_DIALOG') {
-                final targetSections = currentGroup.allList
-                    .where((sec) => !sec.items.contains(subject))
-                    .toList();
-                if (targetSections.isEmpty) return;
-                MoveTargetPickerDialog.showSingleLevel(
-                  context: context,
-                  title: 'Pindah "${subject.subjectName}" ke Seksi',
-                  subtitleLabel: 'Pilih Seksi Tujuan:',
-                  themeColor: Colors.teal,
-                  items: targetSections,
-                  itemTitle: (sec) => sec.sectionName,
-                  itemSubtitle: (sec) => '${sec.items.length} Item',
-                  itemIcon: Icons.folder_outlined,
-                  onSelect: (sec) {
-                    setState(() {
-                      originalSection.items.remove(subject);
-                      sec.items.add(subject);
-                    });
-                    saveGroupData();
-                  },
-                );
+              if (ok) {
+                await deleteFolderAndContents(folder);
               }
-            },
-          );
-        },
-      ),
-
-      // MENGGUNAKAN WIDGET KUSTOM YANG BARU DAN MODULAR PADA FOOTER LAYOUT
-      bottomNavigationBar: const AdaptiveBannerAd(
-        adKey: 'checklist_detail_banner',
+            }
+          },
+          items: const [
+            AppPopupMenuItemData<String>(
+              value: 'rename',
+              icon: Icons.edit_outlined,
+              label: 'Ubah Nama',
+            ),
+            AppPopupMenuItemData<String>(
+              value: 'delete',
+              icon: Icons.delete_outline,
+              label: 'Hapus Folder',
+              isDestructive: true,
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  Widget _buildSimpleSubjectTile(DailySubject subject) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      color: Color(subject.backgroundColor).withValues(alpha: 0.14),
+      child: ListTile(
+        leading: Text(subject.icon, style: const TextStyle(fontSize: 22)),
+        title: Text(
+          subject.subjectName,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text('${subject.subMateri.length} item'),
+        onTap: () {
+          showDialog(
+            context: context,
+            builder: (_) => DailyChecklistDialog(
+              subject: subject,
+              allAvailableSubjects: groupSubjects,
+              onDataChanged: () async {
+                await saveSingleSubject(subject);
+                if (mounted) setState(() {});
+              },
+            ),
+          );
+        },
+        trailing: AppPopupMenuButton<String>(
+          onSelected: (val) async {
+            if (val == 'move') {
+              await _showMoveSubjectDialog(subject);
+            } else if (val == 'delete') {
+              final ok = await ConfirmDialog.show(
+                context: context,
+                title: 'Hapus Checklist',
+                message: 'Hapus "${subject.subjectName}"?',
+                confirmText: 'Hapus',
+              );
+              if (ok) {
+                await itemStorageService.deleteSubject(subject.id);
+                setState(() {
+                  groupSubjects.removeWhere((s) => s.id == subject.id);
+                  currentGroup.itemIds.remove(subject.id);
+                });
+                await saveGroupData();
+              }
+            }
+          },
+          items: const [
+            AppPopupMenuItemData<String>(
+              value: 'move',
+              icon: Icons.drive_file_move_outline,
+              label: 'Pindah ke Folder',
+            ),
+            AppPopupMenuItemData<String>(
+              value: 'delete',
+              icon: Icons.delete_outline,
+              label: 'Hapus',
+              isDestructive: true,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showCreateFolderDialog() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Folder Baru'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Nama folder'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Buat'),
+          ),
+        ],
+      ),
+    );
+    if (name != null && name.isNotEmpty) {
+      await createFolder(name);
+    }
+  }
+
+  Future<void> _showRenameFolderDialog(ChecklistSubFolder folder) async {
+    final controller = TextEditingController(text: folder.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Ubah Nama Folder'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Nama folder'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (name != null && name.isNotEmpty) {
+      await renameFolder(folder, name);
+    }
+  }
+
+  Future<void> _showMoveSubjectDialog(DailySubject subject) async {
+    final List<ChecklistSubFolder?> targets = [
+      null,
+      ...currentGroup.subFolders,
+    ];
+
+    await MoveTargetPickerDialog.showSingleLevel<ChecklistSubFolder?>(
+      context: context,
+      title: 'Pindah ke Folder',
+      subtitleLabel: 'Pilih folder tujuan:',
+      themeColor: Colors.teal[700]!,
+      items: targets,
+      itemTitle: (f) => f == null ? 'Root (Folder Utama)' : f.name,
+      itemSubtitle: (f) => f == null ? 'Folder paling atas' : 'Sub-folder',
+      itemIcon: Icons.folder_rounded,
+      onSelect: (selected) async {
+        await moveSubjectToFolder(subject, selected?.id);
+      },
+    );
+  }
+
+  Future<void> _showAddChecklistInCurrentFolder() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Checklist Baru'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Nama checklist'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Buat'),
+          ),
+        ],
+      ),
+    );
+    if (name != null && name.isNotEmpty) {
+      final newSubject = DailySubject(
+        subjectName: name,
+        progress: 'belum',
+        subMateri: [],
+        folderId: currentFolderId,
+      );
+      setState(() {
+        groupSubjects.add(newSubject);
+      });
+      await saveSingleSubject(newSubject);
+    }
   }
 }

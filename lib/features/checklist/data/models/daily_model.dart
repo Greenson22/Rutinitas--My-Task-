@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 
 class DailySubject {
+  String id;
+  String? folderId;
   String subjectName;
   String progress;
   List<SubSubjectItem> subMateri;
@@ -84,6 +86,8 @@ class DailySubject {
   ];
 
   DailySubject({
+    String? id,
+    this.folderId,
     required this.subjectName,
     required this.progress,
     required this.subMateri,
@@ -119,7 +123,10 @@ class DailySubject {
     this.backupNotePages,
     this.backupCurrentNotePage,
     this.backupIsMarkdownEnabled,
-  }) : dailyLogs = dailyLogs ?? {},
+  }) : id = (id != null && id.isNotEmpty)
+            ? id
+            : '${DateTime.now().microsecondsSinceEpoch}_${subjectName.hashCode.abs()}',
+       dailyLogs = dailyLogs ?? {},
        monitorItems = monitorItems ?? [];
 
   factory DailySubject.fromJson(Map<String, dynamic> json) {
@@ -141,6 +148,8 @@ class DailySubject {
     }
 
     return DailySubject(
+      id: json['id'],
+      folderId: json['folderId'],
       subjectName: json['nama_materi'] ?? '',
       progress: json['progress'] ?? 'belum',
       subMateri: parsedList,
@@ -202,6 +211,8 @@ class DailySubject {
 
   Map<String, dynamic> toJson() {
     return {
+      'id': id,
+      'folderId': folderId,
       'nama_materi': subjectName,
       'progress': progress,
       'sub_materi': subMateri.map((e) => e.toJson()).toList(),
@@ -704,12 +715,51 @@ class DailyLogEntry {
   }
 }
 
+class ChecklistSubFolder {
+  String id;
+  String? parentId;
+  String name;
+  String icon;
+  int orderIndex;
+
+  ChecklistSubFolder({
+    required this.id,
+    this.parentId,
+    required this.name,
+    this.icon = '📁',
+    this.orderIndex = 0,
+  });
+
+  factory ChecklistSubFolder.fromJson(Map<String, dynamic> json) {
+    final rawParent = json['parentId'];
+    return ChecklistSubFolder(
+      id: json['id'] ?? '',
+      parentId: rawParent is String && rawParent.isNotEmpty ? rawParent : null,
+      name: json['name'] ?? 'Folder Baru',
+      icon: json['icon'] ?? '📁',
+      orderIndex: json['orderIndex'] ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'parentId': parentId,
+      'name': name,
+      'icon': icon,
+      'orderIndex': orderIndex,
+    };
+  }
+}
+
 class ChecklistGroup {
   String id;
   String groupName;
   String icon;
   String sectionCategory;
   List<ChecklistSection> allList;
+  List<ChecklistSubFolder> subFolders;
+  List<String> itemIds;
   bool isHidden;
   bool isEncrypted;
   int orderIndex;
@@ -723,7 +773,10 @@ class ChecklistGroup {
     this.isEncrypted = false,
     this.orderIndex = 0,
     required this.allList,
-  });
+    List<ChecklistSubFolder>? subFolders,
+    List<String>? itemIds,
+  }) : subFolders = subFolders ?? [],
+       itemIds = itemIds ?? [];
 
   void updateSectionCategory(String newSection) {
     sectionCategory = newSection;
@@ -731,6 +784,8 @@ class ChecklistGroup {
 
   factory ChecklistGroup.fromJson(Map<String, dynamic> json) {
     var list = json['semua_list'] as List? ?? [];
+    var rawSubFolders = json['sub_folders'] as List? ?? [];
+    var rawItemIds = json['item_ids'] as List? ?? [];
     return ChecklistGroup(
       id: json['id'] ?? '',
       groupName: json['nama_hub'] ?? 'Hub Baru',
@@ -740,6 +795,10 @@ class ChecklistGroup {
       isEncrypted: json['isEncrypted'] ?? false,
       orderIndex: json['order_index'] ?? 0,
       allList: list.map((i) => ChecklistSection.fromJson(i)).toList(),
+      subFolders: rawSubFolders
+          .map((i) => ChecklistSubFolder.fromJson(Map<String, dynamic>.from(i)))
+          .toList(),
+      itemIds: rawItemIds.map((e) => e.toString()).toList(),
     );
   }
 
@@ -753,6 +812,8 @@ class ChecklistGroup {
       'isEncrypted': isEncrypted,
       'order_index': orderIndex,
       'semua_list': allList.map((e) => e.toJson()).toList(),
+      'sub_folders': subFolders.map((e) => e.toJson()).toList(),
+      'item_ids': itemIds,
     };
   }
 }

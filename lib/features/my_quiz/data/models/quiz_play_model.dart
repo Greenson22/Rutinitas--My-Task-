@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/utils/crypto_helper.dart';
 
@@ -231,7 +232,10 @@ class QuizData {
 
 class QuizJsonFileService {
   Future<File> _getQuizFile(String quizId) async {
-    final dir = await getApplicationDocumentsDirectory();
+    final baseSetting = await StorageService().getBaseDirSetting();
+    final dir = (baseSetting.isNotEmpty && baseSetting != 'default')
+        ? Directory(baseSetting)
+        : await getApplicationDocumentsDirectory();
     final quizDir = Directory('${dir.path}/my_quiz');
     if (!await quizDir.exists()) {
       await quizDir.create(recursive: true);

@@ -1,9 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MyQuizBackupService {
+  Future<Directory> _getBaseDir() async {
+    final baseSetting = await StorageService().getBaseDirSetting();
+    return (baseSetting.isNotEmpty && baseSetting != 'default')
+        ? Directory(baseSetting)
+        : await getApplicationDocumentsDirectory();
+  }
   static const String _foldersKey = 'my_quiz_folders_v1';
   static const String _hiddenSectionsKey = 'my_quiz_hidden_sections_v1';
   static const String _subFoldersPrefix = 'my_quiz_subfolders_v1_';
@@ -20,7 +27,7 @@ class MyQuizBackupService {
     final Map<String, dynamic> subFoldersByGroup = {};
     final Map<String, dynamic> itemsByGroup = {};
 
-    final dir = await getApplicationDocumentsDirectory();
+    final dir = await _getBaseDir();
     final groupsDir = Directory('${dir.path}/my_quiz_groups');
     if (await groupsDir.exists()) {
       for (final entity in groupsDir.listSync()) {
@@ -115,7 +122,7 @@ class MyQuizBackupService {
       );
     }
 
-    final dir = await getApplicationDocumentsDirectory();
+    final dir = await _getBaseDir();
 
     final subFoldersByGroup =
         data['subFoldersByGroup'] as Map<String, dynamic>? ?? {};

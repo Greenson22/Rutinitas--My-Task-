@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class QuizFolder {
@@ -132,7 +133,10 @@ class MyQuizStorageService {
   static const String _groupsDirName = 'my_quiz_groups';
 
   Future<Directory> _getGroupsDir() async {
-    final dir = await getApplicationDocumentsDirectory();
+    final baseSetting = await StorageService().getBaseDirSetting();
+    final dir = (baseSetting.isNotEmpty && baseSetting != 'default')
+        ? Directory(baseSetting)
+        : await getApplicationDocumentsDirectory();
     final groupsDir = Directory('${dir.path}/$_groupsDirName');
     if (!await groupsDir.exists()) {
       await groupsDir.create(recursive: true);

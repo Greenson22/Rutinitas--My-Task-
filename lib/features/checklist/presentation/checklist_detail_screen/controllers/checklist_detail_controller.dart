@@ -10,17 +10,25 @@ import 'package:rutinitasku/core/utils/atomic_write_helper.dart';
 import '../../../../../core/services/storage_service.dart';
 import '../../../../../core/utils/crypto_helper.dart'; // <--- IMPORT BARU UNTUK ENKRIPSI
 import '../../../data/models/daily_model.dart';
+import '../../../data/services/checklist_item_storage_service.dart';
 import '../widgets/checklist_dialog.dart';
 import '../widgets/add_checklist_subject_dialog.dart';
 import '../checklist_detail_screen.dart';
 
 abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
   final StorageService storageService = StorageService();
+  final ChecklistItemStorageService itemStorageService =
+      ChecklistItemStorageService();
   bool isPageEditMode = false;
   bool isSectionEditMode = false;
   late ChecklistGroup currentGroup;
   String searchQuery = '';
   static const String defaultSectionName = "Seksi Utama";
+
+  // State Folder Bercabang & 1-Card-1-JSON
+  String? currentFolderId;
+  List<DailySubject> groupSubjects = [];
+  bool isLoadingSubjects = true;
 
   // State Collapse Per-Seksi
   bool sectionDefaultCollapsed = false;
@@ -32,6 +40,140 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
     super.initState();
     currentGroup = widget.group;
     _loadCollapseSettings();
+    _initFolderAndSubjects();
+  }
+
+  Future<void> _initFolderAndSubjects() async {
+    final migrated = await itemStorageService.migrateGroupIfNeeded(currentGroup);
+    if (migrated) {
+      await saveGroupData();
+    }
+    final loaded = await itemStorageService.loadSubjectsForGroup(currentGroup);
+    if (mounted) {
+      setState(() {
+        groupSubjects = loaded;
+        isLoadingSubjects = false;
+      });
+    }
+  }
+
+  List<ChecklistSubFolder> get currentFolders {
+    return currentGroup.subFolders
+        .where((f) => f.parentId == currentFolderId)
+        .toList()
+      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+  }
+
+  List<DailySubject> get currentItems {
+    return groupSubjects.where((item) {
+      if (item.folderId != currentFolderId) return false;
+      if (searchQuery.isNotEmpty) {
+        return item.subjectName.toLowerCase().contains(searchQuery);
+      }
+      return true;
+    }).toList();
+  }
+
+  List<ChecklistSubFolder> getBreadcrumbs() {
+    final List<ChecklistSubFolder> trail = [];
+    String? cursor = currentFolderId;
+    while (cursor != null) {
+      final idx = currentGroup.subFolders.indexWhere((f) => f.id == cursor);
+      if (idx == -1) break;
+      final folder = currentGroup.subFolders[idx];
+      trail.insert(0, folder);
+      cursor = folder.parentId;
+    }
+    return trail;
+  }
+
+  void openFolder(String? folderId) {
+    setState(() {
+      currentFolderId = folderId;
+    });
+  }
+
+  Future<void> createFolder(String name, {String icon = '📁'}) async {
+    final newFolder = ChecklistSubFolder(
+      id: 'folder_${DateTime.now().microsecondsSinceEpoch}',
+      parentId: currentFolderId,
+      name: name.trim(),
+      icon: icon,
+      orderIndex: currentFolders.length,
+    );
+    setState(() {
+      currentGroup.subFolders.add(newFolder);
+    });
+    await saveGroupData();
+  }
+
+  Future<void> renameFolder(
+    ChecklistSubFolder folder,
+    String newName, {
+    String? newIcon,
+  }) async {
+    setState(() {
+      folder.name = newName.trim();
+      if (newIcon != null) folder.icon = newIcon;
+    });
+    await saveGroupData();
+  }
+
+  Future<void> deleteFolderAndContents(ChecklistSubFolder folder) async {
+    final Set<String> folderIdsToDelete = {folder.id};
+    bool added = true;
+    while (added) {
+      added = false;
+      for (final f in currentGroup.subFolders) {
+        if (f.parentId != null &&
+            folderIdsToDelete.contains(f.parentId) &&
+            !folderIdsToDelete.contains(f.id)) {
+          folderIdsToDelete.add(f.id);
+          added = true;
+        }
+      }
+    }
+
+    final itemsToDelete = groupSubjects
+        .where((s) => s.folderId != null && folderIdsToDelete.contains(s.folderId))
+        .toList();
+
+    for (final item in itemsToDelete) {
+      await itemStorageService.deleteSubject(item.id);
+      currentGroup.itemIds.remove(item.id);
+    }
+
+    setState(() {
+      groupSubjects.removeWhere(
+        (s) => s.folderId != null && folderIdsToDelete.contains(s.folderId),
+      );
+      currentGroup.subFolders.removeWhere(
+        (f) => folderIdsToDelete.contains(f.id),
+      );
+      if (currentFolderId != null &&
+          folderIdsToDelete.contains(currentFolderId)) {
+        currentFolderId = folder.parentId;
+      }
+    });
+    await saveGroupData();
+  }
+
+  Future<void> moveSubjectToFolder(
+    DailySubject subject,
+    String? targetFolderId,
+  ) async {
+    setState(() {
+      subject.folderId = targetFolderId;
+    });
+    await itemStorageService.saveSubject(subject);
+  }
+
+  Future<void> saveSingleSubject(DailySubject subject) async {
+    await itemStorageService.saveSubject(subject);
+    if (!currentGroup.itemIds.contains(subject.id)) {
+      currentGroup.itemIds.add(subject.id);
+      await saveGroupData();
+    }
   }
 
   Future<void> _loadCollapseSettings() async {
