@@ -747,10 +747,66 @@ class _SettingsDialogState extends State<SettingsDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if (Platform.isLinux) ...[
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(10),
+                                    margin: const EdgeInsets.only(bottom: 10),
+                                    decoration: BoxDecoration(
+                                      color: _tempSelection.trim().isEmpty
+                                          ? Colors.orange.withValues(alpha: 0.08)
+                                          : Colors.indigo.withValues(alpha: 0.06),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: _tempSelection.trim().isEmpty
+                                            ? Colors.orange.withValues(alpha: 0.35)
+                                            : Colors.indigo.withValues(alpha: 0.25),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          _tempSelection.trim().isEmpty
+                                              ? Icons.info_outline_rounded
+                                              : Icons.folder_rounded,
+                                          size: 18,
+                                          color: _tempSelection.trim().isEmpty
+                                              ? Colors.orange[800]
+                                              : Colors.indigo[700],
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            _tempSelection.trim().isEmpty
+                                                ? 'Belum ada folder kustom yang dipilih. Silakan pilih folder penyimpanan.'
+                                                : _tempSelection,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              color: _tempSelection.trim().isEmpty
+                                                  ? Colors.orange[900]
+                                                  : Colors.black87,
+                                              fontWeight:
+                                                  _tempSelection.trim().isEmpty
+                                                      ? FontWeight.w500
+                                                      : FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                                 ElevatedButton.icon(
                                   onPressed: _pickDirectory,
                                   icon: const Icon(Icons.folder_open, size: 18),
-                                  label: const Text('Pilih Folder Kustom'),
+                                  label: Text(
+                                    Platform.isLinux &&
+                                            _tempSelection.trim().isNotEmpty
+                                        ? 'Ganti Folder Kustom'
+                                        : 'Pilih Folder Kustom',
+                                  ),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.indigo,
                                     foregroundColor: Colors.white,

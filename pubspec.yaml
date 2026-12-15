@@ -139,3 +139,18 @@ flutter:
   # see https://flutter.dev/to/font-from-package
 
 # flutter build apk --release --flavor frendy
+
+# Error itu terjadi karena plugin audioplayers_linux
+#   membutuhkan library pengembangan GStreamer (gstreamer-1.0) di
+#   sistem Linux Anda, tetapi paket tersebut belum terpasang.
+
+#   Untuk mengatasinya di Ubuntu 24.04, jalankan perintah berikut
+#   di terminal:
+
+#     sudo apt update && sudo apt install -y libgstreamer1.0-dev
+#     libgstreamer-plugins-base1.0-dev
+
+#   Setelah selesai terpasang, jalankan ulang flutter run (pilih
+#   Linux).
+
+# sudo apt install -y libunwind-dev
