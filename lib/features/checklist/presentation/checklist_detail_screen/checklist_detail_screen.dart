@@ -7,6 +7,7 @@ import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import 'package:rutinitasku/features/checklist/presentation/checklist_detail_screen/widgets/checklist_dialog.dart';
+import 'package:rutinitasku/features/checklist/presentation/daily_tracker_history_screen/daily_tracker_history_screen.dart';
 import '../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../../../core/services/assistive_ball_service.dart';
 import '../../../../core/presentation/widgets/raw_json_editor_dialog.dart';
@@ -642,6 +643,24 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
   }
 
   Widget _buildSimpleSubjectTile(DailySubject subject) {
+    final String? dateText =
+        (subject.isDateActive && subject.date != null && subject.date!.isNotEmpty)
+            ? (subject.dateType == 'range' &&
+                    subject.endDate != null &&
+                    subject.endDate!.isNotEmpty
+                ? '${subject.date} - ${subject.endDate}'
+                : subject.date)
+            : null;
+    final String firstItemText = subject.subMateri.isNotEmpty
+        ? subject.subMateri.first.subjectName
+        : 'Belum ada item';
+    final int doneCount = subject.subMateri
+        .where((item) => item.progress == 'selesai')
+        .length;
+    final String progressText = subject.subMateri.isNotEmpty
+        ? '${subject.progress} ($doneCount/${subject.subMateri.length})'
+        : subject.progress;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       color: Color(subject.backgroundColor).withValues(alpha: 0.14),
@@ -651,7 +670,30 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
           subject.subjectName,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        subtitle: Text('${subject.subMateri.length} item'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (dateText != null)
+              Text(
+                '📅 $dateText',
+                style: TextStyle(fontSize: 12, color: Colors.teal[800]),
+              ),
+            Text(
+              '• $firstItemText',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5),
+            ),
+            Text(
+              'Progress: $progressText',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.grey[700],
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
         onTap: () {
           showDialog(
             context: context,
@@ -667,7 +709,50 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         },
         trailing: AppPopupMenuButton<String>(
           onSelected: (val) async {
-            if (val == 'move') {
+            if (val == 'save_today') {
+              final now = DateTime.now();
+              final todayKey =
+                  '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+              subject.dailyLogs[todayKey] = subject.subMateri
+                  .map(
+                    (e) => DailyLogEntry(
+                      itemName: e.subjectName,
+                      progress: e.progress,
+                      itemType: e.itemType,
+                      currentValue: e.currentValue,
+                      targetValue: e.targetValue,
+                    ),
+                  )
+                  .toList();
+              await saveSingleSubject(subject);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Progress "${subject.subjectName}" hari ini ($todayKey) disimpan.',
+                    ),
+                  ),
+                );
+              }
+            } else if (val == 'history') {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DailyTrackerHistoryScreen(
+                    subject: subject,
+                    onEditEntry: (dateKey, updated) async {
+                      subject.dailyLogs[dateKey] = updated;
+                      await saveSingleSubject(subject);
+                    },
+                    onDeleteEntry: (dateKey) async {
+                      subject.dailyLogs.remove(dateKey);
+                      await saveSingleSubject(subject);
+                    },
+                  ),
+                ),
+              );
+              if (mounted) setState(() {});
+            } else if (val == 'move') {
               await _showMoveSubjectDialog(subject);
             } else if (val == 'delete') {
               final ok = await ConfirmDialog.show(
@@ -687,6 +772,16 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
             }
           },
           items: const [
+            AppPopupMenuItemData<String>(
+              value: 'save_today',
+              icon: Icons.today_rounded,
+              label: 'Simpan Hari Ini',
+            ),
+            AppPopupMenuItemData<String>(
+              value: 'history',
+              icon: Icons.history_rounded,
+              label: 'Lihat History',
+            ),
             AppPopupMenuItemData<String>(
               value: 'move',
               icon: Icons.drive_file_move_outline,
