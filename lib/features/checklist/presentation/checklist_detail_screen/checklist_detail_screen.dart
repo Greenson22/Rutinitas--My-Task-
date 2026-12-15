@@ -767,6 +767,12 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                       subject.dailyLogs.remove(dateKey);
                       await ChecklistHistoryStorageService().saveHistory(history);
                     },
+                    onRenameHistory: (newName) async {
+                      history.name = newName;
+                      subject.linkedHistoryName = newName;
+                      await ChecklistHistoryStorageService().saveHistory(history);
+                      await saveSingleSubject(subject);
+                    },
                   ),
                 ),
               );

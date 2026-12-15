@@ -15,6 +15,7 @@ class DailyTrackerHistoryScreen extends StatefulWidget {
   final Future<void> Function(String yearMonth)? onDeleteByMonth;
   final Future<void> Function(String dateKey, List<DailyLogEntry> updated)? onEditEntry;
   final Future<void> Function(String dateKey)? onDeleteEntry;
+  final Future<void> Function(String newName)? onRenameHistory;
 
   const DailyTrackerHistoryScreen({
     super.key,
@@ -23,6 +24,7 @@ class DailyTrackerHistoryScreen extends StatefulWidget {
     this.onDeleteByMonth,
     this.onEditEntry,
     this.onDeleteEntry,
+    this.onRenameHistory,
   });
 
   @override
@@ -511,26 +513,74 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
         backgroundColor: Colors.teal,
         foregroundColor: Colors.white,
         actions: [
-          if (hasAnyData)
+          if (hasAnyData || widget.onRenameHistory != null)
             AppPopupMenuButton<String>(
               key: const Key('btn_history_menu'),
               iconColor: Colors.white,
-              items: const [
-                AppPopupMenuItemData<String>(
-                  value: 'DELETE_MONTH',
-                  label: 'Hapus per bulan',
-                  icon: Icons.calendar_month_rounded,
-                  color: Colors.blueGrey,
-                ),
-                AppPopupMenuItemData<String>(
-                  value: 'DELETE_ALL',
-                  label: 'Hapus semua history',
-                  icon: Icons.delete_sweep_rounded,
-                  isDestructive: true,
-                ),
+              items: [
+                if (widget.onRenameHistory != null)
+                  const AppPopupMenuItemData<String>(
+                    value: 'RENAME_HISTORY',
+                    label: 'Ubah Nama History',
+                    icon: Icons.edit_outlined,
+                    color: Colors.teal,
+                  ),
+                if (hasAnyData) ...[
+                  const AppPopupMenuItemData<String>(
+                    value: 'DELETE_MONTH',
+                    label: 'Hapus per bulan',
+                    icon: Icons.calendar_month_rounded,
+                    color: Colors.blueGrey,
+                  ),
+                  const AppPopupMenuItemData<String>(
+                    value: 'DELETE_ALL',
+                    label: 'Hapus semua history',
+                    icon: Icons.delete_sweep_rounded,
+                    isDestructive: true,
+                  ),
+                ],
               ],
-              onSelected: (val) {
-                if (val == 'DELETE_ALL') {
+              onSelected: (val) async {
+                if (val == 'RENAME_HISTORY') {
+                  final controller = TextEditingController(
+                    text: widget.subject.linkedHistoryName ??
+                        'History ${widget.subject.subjectName}',
+                  );
+                  final newName = await showDialog<String>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Ubah Nama History'),
+                      content: TextField(
+                        controller: controller,
+                        autofocus: true,
+                        decoration:
+                            const InputDecoration(hintText: 'Nama history'),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Batal'),
+                        ),
+                        ElevatedButton(
+                          onPressed: () =>
+                              Navigator.pop(ctx, controller.text.trim()),
+                          child: const Text('Simpan'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (newName != null && newName.isNotEmpty) {
+                    await widget.onRenameHistory?.call(newName);
+                    if (mounted) {
+                      setState(() {});
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Nama history diubah menjadi "$newName".'),
+                        ),
+                      );
+                    }
+                  }
+                } else if (val == 'DELETE_ALL') {
                   _handleDeleteAll();
                 } else if (val == 'DELETE_MONTH') {
                   _handleDeleteByMonth();

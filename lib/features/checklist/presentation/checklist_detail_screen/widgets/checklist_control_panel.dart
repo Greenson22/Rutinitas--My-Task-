@@ -1,6 +1,8 @@
 // lib/features/daily/presentation/widgets/checklist_detail/checklist_control_panel.dart
 
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
+import 'package:rutinitasku/features/checklist/data/services/checklist_history_storage_service.dart';
 import '../../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../../data/models/daily_model.dart';
 
@@ -237,6 +239,86 @@ class _ChecklistControlPanelState extends State<ChecklistControlPanel> {
                   ],
                 ),
                 const Divider(height: 8),
+                // File History
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.history_rounded,
+                        size: 16,
+                        color: Colors.blueGrey,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'File History: ${widget.subject.linkedHistoryName ?? widget.subject.linkedHistoryId ?? 'Belum ada'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          final historyService =
+                              ChecklistHistoryStorageService();
+                          final allHistories =
+                              await historyService.listAllHistories();
+                          if (!context.mounted) return;
+                          if (allHistories.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Belum ada file history di checklist_histories.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                          await MoveTargetPickerDialog.showSingleLevel<
+                              ChecklistHistoryFile>(
+                            context: context,
+                            title: 'Pilih File History',
+                            subtitleLabel:
+                                'Daftar file di checklist_histories:',
+                            themeColor: Colors.teal[700]!,
+                            items: allHistories,
+                            itemTitle: (h) => h.name,
+                            itemSubtitle: (h) =>
+                                '${h.logs.length} hari tercatat',
+                            itemIcon: Icons.history_rounded,
+                            onSelect: (selected) {
+                              setState(() {
+                                widget.subject.linkedHistoryId = selected.id;
+                                widget.subject.linkedHistoryName =
+                                    selected.name;
+                              });
+                            },
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(
+                          widget.subject.linkedHistoryId == null
+                              ? 'Pilih'
+                              : 'Ganti',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.teal,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 10),
                 // Aktifkan Tanggal
                 Row(
                   children: [
