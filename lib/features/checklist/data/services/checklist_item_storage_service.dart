@@ -4,6 +4,20 @@ import 'package:path_provider/path_provider.dart';
 import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:rutinitasku/features/checklist/data/models/daily_model.dart';
 
+class ChecklistMigrationResult {
+  final bool migrated;
+  final int folderCount;
+  final int itemCount;
+  final List<String> folderNames;
+
+  const ChecklistMigrationResult({
+    required this.migrated,
+    this.folderCount = 0,
+    this.itemCount = 0,
+    this.folderNames = const [],
+  });
+}
+
 /// Layanan penyimpanan 1 file JSON per card checklist (`checklist_items/<id>.json`)
 /// serta migrasi otomatis dari struktur section lama (`allList`) ke folder bercabang.
 class ChecklistItemStorageService {
@@ -65,12 +79,30 @@ class ChecklistItemStorageService {
 
   /// Memigrasikan `ChecklistGroup` lama yang masih menyimpan `allList` (`ChecklistSection`)
   /// menjadi `subFolders` + `itemIds` dengan 1 file `.json` per `DailySubject`.
-  /// Mengembalikan `true` jika terjadi migrasi.
-  Future<bool> migrateGroupIfNeeded(ChecklistGroup group) async {
-    if (group.allList.isEmpty) return false;
+  Future<ChecklistMigrationResult> migrateGroupIfNeeded(
+    ChecklistGroup group, {
+    void Function(String message, int current, int total)? onProgress,
+  }) async {
+    if (group.allList.isEmpty) {
+      return const ChecklistMigrationResult(migrated: false);
+    }
+
+    final int totalItems = group.allList.fold<int>(
+      0,
+      (sum, section) => sum + section.items.length,
+    );
+    int processedItems = 0;
+    int createdFolders = 0;
+    final List<String> folderNames = [];
 
     int folderOrder = group.subFolders.length;
     for (final section in group.allList) {
+      onProgress?.call(
+        'Membuat folder "${section.sectionName}"...',
+        processedItems,
+        totalItems,
+      );
+
       final folderId =
           'folder_${DateTime.now().microsecondsSinceEpoch}_${section.sectionName.hashCode.abs()}';
       group.subFolders.add(
@@ -82,9 +114,17 @@ class ChecklistItemStorageService {
           orderIndex: folderOrder++,
         ),
       );
+      createdFolders++;
+      folderNames.add('${section.sectionName} (${section.items.length} item)');
 
       for (final subject in section.items) {
         subject.folderId = folderId;
+        processedItems++;
+        onProgress?.call(
+          'Menyimpan "${subject.subjectName}" ke ${subject.id}.json ($processedItems/$totalItems)',
+          processedItems,
+          totalItems,
+        );
         await saveSubject(subject);
         if (!group.itemIds.contains(subject.id)) {
           group.itemIds.add(subject.id);
@@ -93,6 +133,11 @@ class ChecklistItemStorageService {
     }
 
     group.allList.clear();
-    return true;
+    return ChecklistMigrationResult(
+      migrated: true,
+      folderCount: createdFolders,
+      itemCount: processedItems,
+      folderNames: folderNames,
+    );
   }
 }

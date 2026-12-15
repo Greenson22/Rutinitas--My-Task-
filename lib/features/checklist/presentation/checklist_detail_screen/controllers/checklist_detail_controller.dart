@@ -44,10 +44,135 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
   }
 
   Future<void> _initFolderAndSubjects() async {
-    final migrated = await itemStorageService.migrateGroupIfNeeded(currentGroup);
-    if (migrated) {
-      await saveGroupData();
+    if (currentGroup.allList.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        String statusMessage = 'Mempersiapkan migrasi data lama...';
+        int currentProgress = 0;
+        int totalProgress = 0;
+        ChecklistMigrationResult? result;
+        bool isDone = false;
+        StateSetter? dialogSetState;
+
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setDialogState) {
+              dialogSetState = setDialogState;
+              return AlertDialog(
+                title: Row(
+                  children: [
+                    Icon(
+                      isDone
+                          ? Icons.check_circle_rounded
+                          : Icons.sync_rounded,
+                      color: isDone ? Colors.green[700] : Colors.teal[700],
+                    ),
+                    const SizedBox(width: 8),
+                    Text(isDone ? 'Migrasi Selesai' : 'Migrasi Data Checklist'),
+                  ],
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!isDone) ...[
+                      LinearProgressIndicator(
+                        value: totalProgress > 0
+                            ? currentProgress / totalProgress
+                            : null,
+                        color: Colors.teal[700],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        statusMessage,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      if (totalProgress > 0) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Progres: $currentProgress / $totalProgress item',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey[700],
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ] else if (result != null) ...[
+                      Text(
+                        'Migrasi data lama berhasil diselesaikan:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text('• Folder dibuat: ${result!.folderCount}'),
+                      Text(
+                        '• File JSON checklist dibuat: ${result!.itemCount}',
+                      ),
+                      if (result!.folderNames.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Rincian folder:',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        ...result!.folderNames.map(
+                          (name) => Text(
+                            '  📁 $name',
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+                actions: [
+                  if (isDone)
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('OK'),
+                    ),
+                ],
+              );
+            },
+          ),
+        );
+
+        result = await itemStorageService.migrateGroupIfNeeded(
+          currentGroup,
+          onProgress: (msg, current, total) {
+            statusMessage = msg;
+            currentProgress = current;
+            totalProgress = total;
+            dialogSetState?.call(() {});
+          },
+        );
+
+        if (result!.migrated) {
+          await saveGroupData();
+        }
+
+        final loaded =
+            await itemStorageService.loadSubjectsForGroup(currentGroup);
+        if (mounted) {
+          setState(() {
+            groupSubjects = loaded;
+            isLoadingSubjects = false;
+          });
+          isDone = true;
+          dialogSetState?.call(() {});
+        }
+      });
+      return;
     }
+
     final loaded = await itemStorageService.loadSubjectsForGroup(currentGroup);
     if (mounted) {
       setState(() {
