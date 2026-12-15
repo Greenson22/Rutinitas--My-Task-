@@ -264,7 +264,7 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
         .toList();
 
     for (final item in itemsToDelete) {
-      await itemStorageService.deleteSubject(item.id);
+      await itemStorageService.deleteSubject(currentGroup, item.id);
       currentGroup.itemIds.remove(item.id);
     }
 
@@ -290,11 +290,11 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
     setState(() {
       subject.folderId = targetFolderId;
     });
-    await itemStorageService.saveSubject(subject);
+    await itemStorageService.saveSubject(currentGroup, subject);
   }
 
   Future<void> saveSingleSubject(DailySubject subject) async {
-    await itemStorageService.saveSubject(subject);
+    await itemStorageService.saveSubject(currentGroup, subject);
     if (!currentGroup.itemIds.contains(subject.id)) {
       currentGroup.itemIds.add(subject.id);
       await saveGroupData();

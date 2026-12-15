@@ -21,30 +21,40 @@ class ChecklistMigrationResult {
 /// Layanan penyimpanan 1 file JSON per card checklist (`checklist_items/<id>.json`)
 /// serta migrasi otomatis dari struktur section lama (`allList`) ke folder bercabang.
 class ChecklistItemStorageService {
-  Future<Directory> _getItemsDir() async {
+  String _sanitizeFolderName(ChecklistGroup group) {
+    final cleaned = group.groupName
+        .trim()
+        .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    return cleaned.isNotEmpty ? cleaned : group.id;
+  }
+
+  Future<Directory> _getItemsDir(ChecklistGroup group) async {
     final baseSetting = await StorageService().getBaseDirSetting();
     final base = (baseSetting.isNotEmpty && baseSetting != 'default')
         ? Directory(baseSetting)
         : await getApplicationDocumentsDirectory();
-    final itemsDir = Directory('${base.path}/checklist_items');
+    final itemsDir = Directory('${base.path}/my_checklist/checklist_details');
     if (!await itemsDir.exists()) {
       await itemsDir.create(recursive: true);
     }
     return itemsDir;
   }
 
-  Future<File> _getItemFile(String subjectId) async {
-    final dir = await _getItemsDir();
+  Future<File> _getItemFile(ChecklistGroup group, String subjectId) async {
+    final dir = await _getItemsDir(group);
     return File('${dir.path}/$subjectId.json');
   }
 
-  Future<void> saveSubject(DailySubject subject) async {
-    final file = await _getItemFile(subject.id);
+  Future<void> saveSubject(ChecklistGroup group, DailySubject subject) async {
+    final file = await _getItemFile(group, subject.id);
     await file.writeAsString(jsonEncode(subject.toJson()));
   }
 
-  Future<DailySubject?> loadSubject(String subjectId) async {
-    final file = await _getItemFile(subjectId);
+  Future<DailySubject?> loadSubject(
+    ChecklistGroup group,
+    String subjectId,
+  ) async {
+    final file = await _getItemFile(group, subjectId);
     if (!await file.exists()) return null;
     try {
       final raw = await file.readAsString();
@@ -62,7 +72,7 @@ class ChecklistItemStorageService {
   Future<List<DailySubject>> loadSubjectsForGroup(ChecklistGroup group) async {
     final List<DailySubject> result = [];
     for (final id in group.itemIds) {
-      final item = await loadSubject(id);
+      final item = await loadSubject(group, id);
       if (item != null) {
         result.add(item);
       }
@@ -70,8 +80,8 @@ class ChecklistItemStorageService {
     return result;
   }
 
-  Future<void> deleteSubject(String subjectId) async {
-    final file = await _getItemFile(subjectId);
+  Future<void> deleteSubject(ChecklistGroup group, String subjectId) async {
+    final file = await _getItemFile(group, subjectId);
     if (await file.exists()) {
       await file.delete();
     }
@@ -125,7 +135,7 @@ class ChecklistItemStorageService {
           processedItems,
           totalItems,
         );
-        await saveSubject(subject);
+        await saveSubject(group, subject);
         if (!group.itemIds.contains(subject.id)) {
           group.itemIds.add(subject.id);
         }

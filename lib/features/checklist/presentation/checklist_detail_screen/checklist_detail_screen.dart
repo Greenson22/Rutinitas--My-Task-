@@ -762,7 +762,7 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                 confirmText: 'Hapus',
               );
               if (ok) {
-                await itemStorageService.deleteSubject(subject.id);
+                await itemStorageService.deleteSubject(currentGroup, subject.id);
                 setState(() {
                   groupSubjects.removeWhere((s) => s.id == subject.id);
                   currentGroup.itemIds.remove(subject.id);
