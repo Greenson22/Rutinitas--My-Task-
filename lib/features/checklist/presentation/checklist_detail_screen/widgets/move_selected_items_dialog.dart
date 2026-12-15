@@ -1,10 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:rutinitasku/core/presentation/widgets/base_popup_dialog.dart';
-import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import 'package:rutinitasku/core/services/storage_service.dart';
 import 'package:rutinitasku/features/checklist/data/services/checklist_item_storage_service.dart';
-import 'package:rutinitasku/features/checklist/presentation/checklist_detail_screen/widgets/folder_subject_picker_dialog.dart';
 import '../../../data/models/daily_model.dart';
 
 class MoveSelectedItemsDialog extends StatefulWidget {
@@ -36,7 +34,13 @@ class MoveSelectedItemsDialog extends StatefulWidget {
 
 class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
   bool _isInternalMenuExpanded = false;
-  ChecklistSection? _selectedSection;
+  String? _moveScope; // null | 'same' | 'other'
+  bool _isLoadingGroups = false;
+  List<ChecklistGroup> _allGroups = [];
+  String? _selectedSectionCategory;
+  ChecklistGroup? _selectedTargetGroup;
+  List<DailySubject> _targetGroupSubjects = [];
+  String? _targetFolderId;
 
   int _getItemDepth(SubSubjectItem target) {
     int findDepth(List<SubSubjectItem> list, int currentDepth) {
@@ -111,268 +115,7 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () {
-                  setState(() {
-                    _isInternalMenuExpanded = !_isInternalMenuExpanded;
-                  });
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 8.0,
-                    horizontal: 4.0,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Pindah Posisi (Internal List Saat Ini)',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.indigo,
-                          fontSize: 13,
-                        ),
-                      ),
-                      Icon(
-                        _isInternalMenuExpanded
-                            ? Icons.keyboard_arrow_down_rounded
-                            : Icons.keyboard_arrow_right_rounded,
-                        color: Colors.indigo,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                child: !_isInternalMenuExpanded
-                    ? const SizedBox.shrink()
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const SizedBox(height: 6),
-                          _buildOptionCard(
-                            leading: const Icon(
-                              Icons.vertical_align_top_rounded,
-                              color: Colors.indigo,
-                              size: 20,
-                            ),
-                            title: 'Jadikan Item Utama (Root)',
-                            trailing: const Icon(
-                              Icons.drive_file_move_rounded,
-                              color: Colors.indigo,
-                              size: 20,
-                            ),
-                            onTap: () {
-                              Navigator.pop(context);
-                              if (widget.currentSubject.isMonitorMode &&
-                                  widget.onMoveMonitorToTarget != null) {
-                                widget.onMoveMonitorToTarget!(null);
-                              } else {
-                                widget.onMoveToTarget(targetParent: null);
-                              }
-                            },
-                          ),
-                          if (widget.currentSubject.isMonitorMode)
-                            for (final entry in monitorParentTargets) ...[
-                              const SizedBox(height: 6),
-                              Padding(
-                                padding: EdgeInsets.only(
-                                  left: entry.depth * 16.0,
-                                ),
-                                child: _buildOptionCard(
-                                  leading: Icon(
-                                    Icons.folder_outlined,
-                                    color: entry.depth > 0
-                                        ? Colors.indigo.shade300
-                                        : Colors.indigo,
-                                    size: 20,
-                                  ),
-                                  title: (entry.ref.parentTitle ?? '').isNotEmpty
-                                      ? entry.ref.parentTitle!
-                                      : 'Parent',
-                                  trailing: const Icon(
-                                    Icons.drive_file_move_rounded,
-                                    color: Colors.indigo,
-                                    size: 20,
-                                  ),
-                                  onTap: () {
-                                    Navigator.pop(context);
-                                    widget.onMoveMonitorToTarget?.call(
-                                      entry.ref,
-                                    );
-                                  },
-                                ),
-                              ),
-                            ]
-                          else
-                            for (final target in validTargets) ...[
-                            const SizedBox(height: 6),
-                            Padding(
-                              padding: EdgeInsets.only(
-                                left: _getItemDepth(target) * 16.0,
-                              ),
-                              child: _buildOptionCard(
-                                leading: Icon(
-                                  Icons.subdirectory_arrow_right_rounded,
-                                  color: _getItemDepth(target) > 0
-                                      ? Colors.indigo.shade300
-                                      : Colors.indigo,
-                                  size: 20,
-                                ),
-                                title: target.subjectName,
-                                trailing: const Icon(
-                                  Icons.drive_file_move_rounded,
-                                  color: Colors.indigo,
-                                  size: 20,
-                                ),
-                                onTap: () {
-                                  Navigator.pop(context);
-                                  widget.onMoveToTarget(targetParent: target);
-                                },
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-              ),
-              const SizedBox(height: 12),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-              const Text(
-                'Pindahkan ke Kotak List Lain:',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.teal,
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () => _pickTargetGroupAndSubject(context),
-                icon: const Icon(Icons.drive_file_move_outlined, size: 18),
-                label: const Text('Pilih Kotak Checklist (Group / Folder)'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.teal[700],
-                  side: BorderSide(color: Colors.teal[700]!),
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (widget.sections != null && widget.sections!.isNotEmpty) ...[
-                if (_selectedSection != null) ...[
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => setState(() => _selectedSection = null),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 4,
-                        horizontal: 2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            size: 14,
-                            color: Colors.teal,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Seksi: ${_selectedSection!.sectionName}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                              color: Colors.teal,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final subj
-                      in _selectedSection!.items
-                          .where(
-                            (s) =>
-                                s != widget.currentSubject &&
-                                (!widget.currentSubject.isMonitorMode ||
-                                    s.isMonitorMode),
-                          )
-                          .toList()) ...[
-                    _buildOptionCard(
-                      leading: Text(
-                        subj.icon.isEmpty ? '📁' : subj.icon,
-                        style: const TextStyle(fontSize: 18),
-                      ),
-                      title: subj.subjectName,
-                      trailing: const Icon(
-                        Icons.drive_file_move_rounded,
-                        color: Colors.teal,
-                        size: 20,
-                      ),
-                      onTap: () {
-                        Navigator.pop(context);
-                        widget.onMoveToOtherSubject(subj);
-                      },
-                    ),
-                    const SizedBox(height: 6),
-                  ],
-                ] else ...[
-                  for (final sec in widget.sections!.where(
-                    (s) => s.items.any(
-                      (item) =>
-                          item != widget.currentSubject &&
-                          (!widget.currentSubject.isMonitorMode ||
-                              item.isMonitorMode),
-                    ),
-                  )) ...[
-                    _buildOptionCard(
-                      leading: const Icon(
-                        Icons.folder_copy_rounded,
-                        color: Colors.teal,
-                        size: 20,
-                      ),
-                      title: sec.sectionName,
-                      trailing: const Icon(
-                        Icons.chevron_right_rounded,
-                        color: Colors.teal,
-                      ),
-                      onTap: () => setState(() => _selectedSection = sec),
-                    ),
-                    const SizedBox(height: 6),
-                  ],
-                ],
-              ] else if (otherSubjects.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'Tidak ada kotak list lain yang tersedia.',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                )
-              else
-                for (int i = 0; i < otherSubjects.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 6),
-                  _buildOptionCard(
-                    leading: Text(
-                      otherSubjects[i].icon.isEmpty
-                          ? '📁'
-                          : otherSubjects[i].icon,
-                      style: const TextStyle(fontSize: 18),
-                    ),
-                    title: otherSubjects[i].subjectName,
-                    trailing: const Icon(
-                      Icons.drive_file_move_rounded,
-                      color: Colors.teal,
-                      size: 20,
-                    ),
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onMoveToOtherSubject(otherSubjects[i]);
-                    },
-                  ),
-                ],
+              _buildInlineCrossBoxMover(),
             ],
           ),
         ),
@@ -408,103 +151,321 @@ class _MoveSelectedItemsDialogState extends State<MoveSelectedItemsDialog> {
     );
   }
 
-  Future<void> _pickTargetGroupAndSubject(BuildContext context) async {
+  Future<void> _loadGroupsForScope(String scope) async {
+    setState(() {
+      _moveScope = scope;
+      _isLoadingGroups = true;
+      _selectedSectionCategory = null;
+      _selectedTargetGroup = null;
+      _targetGroupSubjects = [];
+      _targetFolderId = null;
+    });
+
     final storage = StorageService();
     final itemStorage = ChecklistItemStorageService();
     final baseDirSetting = await storage.getBaseDirSetting();
     final files = await storage.getAllChecklistGroups(baseDirSetting);
 
-    final List<ChecklistGroup> allGroups = [];
+    final List<ChecklistGroup> loaded = [];
     for (final file in files) {
       try {
         final raw = await storage.loadOrInitializeJson(file);
         final decoded = jsonDecode(raw);
         if (decoded is Map<String, dynamic>) {
-          allGroups.add(ChecklistGroup.fromJson(decoded));
+          loaded.add(ChecklistGroup.fromJson(decoded));
         } else if (decoded is Map) {
-          allGroups.add(
-            ChecklistGroup.fromJson(Map<String, dynamic>.from(decoded)),
-          );
+          loaded.add(ChecklistGroup.fromJson(Map<String, dynamic>.from(decoded)));
         }
       } catch (_) {}
     }
 
-    if (!context.mounted) return;
-    if (allGroups.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tidak ada Group Checklist tersedia.')),
-      );
-      return;
-    }
+    if (!mounted) return;
 
-    final mode = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Pilih Tujuan Pemindahan'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'same'),
-            child: const ListTile(
-              leading: Icon(Icons.folder_open_rounded, color: Colors.teal),
-              title: Text('Group Checklist yang Sama'),
-              subtitle: Text('Pilih folder / kotak checklist di group ini'),
-            ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'other'),
-            child: const ListTile(
-              leading: Icon(Icons.drive_file_move_rounded, color: Colors.indigo),
-              title: Text('Group Checklist Lain'),
-              subtitle: Text('Pilih Section → Group → Folder → Kotak Checklist'),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (mode == null || !context.mounted) return;
-
-    ChecklistGroup? selectedGroup;
-    if (mode == 'same') {
-      final idx = allGroups.indexWhere(
+    if (scope == 'same') {
+      final idx = loaded.indexWhere(
         (g) => g.itemIds.contains(widget.currentSubject.id),
       );
-      selectedGroup = idx != -1 ? allGroups[idx] : allGroups.first;
-    } else {
-      await MoveTargetPickerDialog.showGrouped<ChecklistGroup>(
-        context: context,
-        title: 'Pilih Group Checklist',
-        themeColor: Colors.teal[700]!,
-        items: allGroups,
-        sectionOf: (g) => g.sectionCategory.trim().isEmpty
-            ? 'Lainnya'
-            : g.sectionCategory.trim(),
-        itemTitle: (g) => g.groupName,
-        itemSubtitle: (g) => '${g.itemIds.length} checklist',
-        onSelect: (g) async {
-          selectedGroup = g;
-        },
+      final sameGroup = idx != -1 ? loaded[idx] : (loaded.isNotEmpty ? loaded.first : null);
+      if (sameGroup != null) {
+        await itemStorage.migrateGroupIfNeeded(sameGroup);
+        final subjects = await itemStorage.loadSubjectsForGroup(sameGroup);
+        if (!mounted) return;
+        setState(() {
+          _allGroups = loaded;
+          _selectedTargetGroup = sameGroup;
+          _targetGroupSubjects = subjects;
+          _isLoadingGroups = false;
+        });
+        return;
+      }
+    }
+
+    setState(() {
+      _allGroups = loaded;
+      _isLoadingGroups = false;
+    });
+  }
+
+  Future<void> _selectOtherGroup(ChecklistGroup group) async {
+    setState(() => _isLoadingGroups = true);
+    final itemStorage = ChecklistItemStorageService();
+    await itemStorage.migrateGroupIfNeeded(group);
+    final subjects = await itemStorage.loadSubjectsForGroup(group);
+    if (!mounted) return;
+    setState(() {
+      _selectedTargetGroup = group;
+      _targetGroupSubjects = subjects;
+      _targetFolderId = null;
+      _isLoadingGroups = false;
+    });
+  }
+
+  Widget _buildInlineCrossBoxMover() {
+    if (_isLoadingGroups) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator()),
       );
     }
 
-    if (selectedGroup == null || !context.mounted) return;
-
-    await itemStorage.migrateGroupIfNeeded(selectedGroup!);
-    final subjects = await itemStorage.loadSubjectsForGroup(selectedGroup!);
-    if (!context.mounted) return;
-
-    final targetSubject = await FolderSubjectPickerDialog.show(
-      context: context,
-      group: selectedGroup!,
-      subjects: subjects,
-      excludeSubjectId: widget.currentSubject.id,
-    );
-
-    if (targetSubject == null || !context.mounted) return;
-    widget.onMoveToOtherSubject(targetSubject);
-    await itemStorage.saveSubject(selectedGroup!, targetSubject);
-    if (context.mounted) {
-      Navigator.pop(context);
+    if (_moveScope == null) {
+      return Column(
+        children: [
+          _buildOptionCard(
+            leading: const Icon(Icons.swap_vert_rounded, color: Colors.teal),
+            title: 'Pindah Posisi (Internal List Saat Ini)',
+            trailing: const Icon(Icons.chevron_right_rounded, color: Colors.teal),
+            onTap: () => setState(() => _moveScope = 'internal'),
+          ),
+          const SizedBox(height: 6),
+          _buildOptionCard(
+            leading: const Icon(Icons.folder_open_rounded, color: Colors.teal),
+            title: 'Group Checklist yang Sama',
+            trailing: const Icon(Icons.chevron_right_rounded, color: Colors.teal),
+            onTap: () => _loadGroupsForScope('same'),
+          ),
+          const SizedBox(height: 6),
+          _buildOptionCard(
+            leading: const Icon(Icons.drive_file_move_rounded, color: Colors.indigo),
+            title: 'Group Checklist Lain',
+            trailing: const Icon(Icons.chevron_right_rounded, color: Colors.indigo),
+            onTap: () => _loadGroupsForScope('other'),
+          ),
+        ],
+      );
     }
+
+    if (_moveScope == 'internal') {
+      final selectedIds = widget.selectedItems.map((e) => e.id).toSet();
+      final targets = widget.allFlattened
+          .where((e) => !selectedIds.contains(e.id))
+          .toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildBackLink(
+            label: 'Kembali (Pilih Tujuan)',
+            onTap: () => setState(() => _moveScope = null),
+          ),
+          const SizedBox(height: 6),
+          _buildOptionCard(
+            leading: const Icon(Icons.vertical_align_top_rounded, color: Colors.teal),
+            title: 'Root (Level Teratas)',
+            trailing: const Icon(Icons.chevron_right_rounded, color: Colors.teal),
+            onTap: () {
+              Navigator.pop(context);
+              widget.onMoveToTarget(targetParent: null);
+            },
+          ),
+          const SizedBox(height: 6),
+          for (final target in targets) ...[
+            _buildOptionCard(
+              leading: const Icon(Icons.subdirectory_arrow_right_rounded, color: Colors.teal),
+              title: 'Di dalam "${target.subjectName}"',
+              trailing: const Icon(Icons.chevron_right_rounded, color: Colors.teal),
+              onTap: () {
+                Navigator.pop(context);
+                widget.onMoveToTarget(targetParent: target);
+              },
+            ),
+            const SizedBox(height: 6),
+          ],
+        ],
+      );
+    }
+
+    if (_moveScope == 'other' &&
+        _selectedTargetGroup == null &&
+        _selectedSectionCategory == null) {
+      final sections = _allGroups
+          .map(
+            (g) => g.sectionCategory.trim().isEmpty
+                ? 'Lainnya'
+                : g.sectionCategory.trim(),
+          )
+          .toSet()
+          .toList()
+        ..sort();
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildBackLink(
+            label: 'Kembali (Pilih Jenis Group)',
+            onTap: () => setState(() => _moveScope = null),
+          ),
+          const SizedBox(height: 6),
+          for (final sec in sections) ...[
+            _buildOptionCard(
+              leading: const Icon(Icons.category_rounded, color: Colors.teal),
+              title: sec,
+              trailing: const Icon(Icons.chevron_right_rounded, color: Colors.teal),
+              onTap: () => setState(() => _selectedSectionCategory = sec),
+            ),
+            const SizedBox(height: 6),
+          ],
+        ],
+      );
+    }
+
+    if (_moveScope == 'other' && _selectedTargetGroup == null) {
+      final groupsInSec = _allGroups.where((g) {
+        final cat = g.sectionCategory.trim().isEmpty
+            ? 'Lainnya'
+            : g.sectionCategory.trim();
+        return cat == _selectedSectionCategory;
+      }).toList();
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildBackLink(
+            label: 'Section: ',
+            onTap: () => setState(() => _selectedSectionCategory = null),
+          ),
+          const SizedBox(height: 6),
+          for (final grp in groupsInSec) ...[
+            _buildOptionCard(
+              leading: Text(grp.icon, style: const TextStyle(fontSize: 18)),
+              title: grp.groupName,
+              trailing: const Icon(Icons.chevron_right_rounded, color: Colors.teal),
+              onTap: () => _selectOtherGroup(grp),
+            ),
+            const SizedBox(height: 6),
+          ],
+        ],
+      );
+    }
+
+    final group = _selectedTargetGroup!;
+    final foldersHere = group.subFolders
+        .where((f) => f.parentId == _targetFolderId)
+        .toList()
+      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+    final subjectsHere = _targetGroupSubjects
+        .where(
+          (s) => s.folderId == _targetFolderId && s.id != widget.currentSubject.id,
+        )
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildBackLink(
+          label: _targetFolderId != null
+              ? 'Kembali ke Folder Induk'
+              : (_moveScope == 'same'
+                  ? 'Kembali (Pilih Jenis Group)'
+                  : 'Group: ${group.groupName}'),
+          onTap: () {
+            if (_targetFolderId != null) {
+              final idx = group.subFolders.indexWhere((f) => f.id == _targetFolderId);
+              setState(() {
+                _targetFolderId = idx != -1 ? group.subFolders[idx].parentId : null;
+              });
+            } else if (_moveScope == 'same') {
+              setState(() {
+                _moveScope = null;
+                _selectedTargetGroup = null;
+              });
+            } else {
+              setState(() {
+                _selectedTargetGroup = null;
+                _targetGroupSubjects = [];
+              });
+            }
+          },
+        ),
+        const SizedBox(height: 6),
+        if (foldersHere.isEmpty && subjectsHere.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Tidak ada folder atau kotak checklist di sini.',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          )
+        else ...[
+          for (final folder in foldersHere) ...[
+            _buildOptionCard(
+              leading: Text(folder.icon, style: const TextStyle(fontSize: 18)),
+              title: folder.name,
+              trailing: const Icon(Icons.chevron_right_rounded, color: Colors.teal),
+              onTap: () => setState(() => _targetFolderId = folder.id),
+            ),
+            const SizedBox(height: 6),
+          ],
+          for (final subj in subjectsHere) ...[
+            _buildOptionCard(
+              leading: Text(
+                subj.icon.isEmpty ? '📝' : subj.icon,
+                style: const TextStyle(fontSize: 18),
+              ),
+              title: subj.subjectName,
+              trailing: const Icon(
+                Icons.drive_file_move_rounded,
+                color: Colors.teal,
+                size: 20,
+              ),
+              onTap: () async {
+                widget.onMoveToOtherSubject(subj);
+                await ChecklistItemStorageService().saveSubject(group, subj);
+                if (mounted) Navigator.pop(context);
+              },
+            ),
+            const SizedBox(height: 6),
+          ],
+        ],
+      ],
+    );
+  }
+
+  Widget _buildBackLink({required String label, required VoidCallback onTap}) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 14,
+              color: Colors.teal,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: Colors.teal,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
