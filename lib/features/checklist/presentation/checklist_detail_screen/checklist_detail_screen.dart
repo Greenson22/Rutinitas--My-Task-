@@ -509,57 +509,53 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
               ),
             ),
           ),
-          // Breadcrumb bar
-          if (breadcrumbs.isNotEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              color: Colors.teal.withValues(alpha: 0.06),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    InkWell(
-                      onTap: () => openFolder(null),
-                      child: Row(
-                        children: [
-                          Icon(Icons.home_rounded,
-                              size: 16, color: Colors.teal[700]),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Root',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: Colors.teal[700],
-                            ),
-                          ),
-                        ],
+          // Breadcrumb bar (selalu tampil seperti MyQuiz)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            color: Colors.teal.withValues(alpha: 0.06),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  InkWell(
+                    onTap: currentFolderId == null ? null : () => openFolder(null),
+                    child: Text(
+                      '${currentGroup.icon} ${currentGroup.groupName}',
+                      style: TextStyle(
+                        fontWeight: currentFolderId == null
+                            ? FontWeight.bold
+                            : FontWeight.w600,
+                        color: currentFolderId == null
+                            ? Colors.teal[900]
+                            : Colors.teal[700],
                       ),
                     ),
-                    for (final folder in breadcrumbs) ...[
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 4),
-                        child: Icon(Icons.chevron_right, size: 16),
-                      ),
-                      InkWell(
-                        onTap: () => openFolder(folder.id),
-                        child: Text(
-                          '${folder.icon} ${folder.name}',
-                          style: TextStyle(
-                            fontWeight: folder.id == currentFolderId
-                                ? FontWeight.bold
-                                : FontWeight.w500,
-                            color: folder.id == currentFolderId
-                                ? Colors.teal[900]
-                                : Colors.teal[700],
-                          ),
+                  ),
+                  for (final folder in breadcrumbs) ...[
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4),
+                      child: Icon(Icons.chevron_right, size: 16),
+                    ),
+                    InkWell(
+                      onTap: () => openFolder(folder.id),
+                      child: Text(
+                        '${folder.icon} ${folder.name}',
+                        style: TextStyle(
+                          fontWeight: folder.id == currentFolderId
+                              ? FontWeight.bold
+                              : FontWeight.w500,
+                          color: folder.id == currentFolderId
+                              ? Colors.teal[900]
+                              : Colors.teal[700],
                         ),
                       ),
-                    ],
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
+          ),
           Expanded(
             child: (foldersHere.isEmpty && itemsHere.isEmpty)
                 ? UniversalEmptyState(
