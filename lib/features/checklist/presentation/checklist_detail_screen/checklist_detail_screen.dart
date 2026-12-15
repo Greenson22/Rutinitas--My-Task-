@@ -49,6 +49,7 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
 
   // === STATE SAKELAR GLOBAL: Tampil/Sembunyikan item tersembunyi ===
   bool _showHiddenItems = false;
+  bool _isSearchPanelExpanded = false;
 
   @override
   void initState() {
@@ -477,21 +478,28 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.create_new_folder_outlined),
-            tooltip: 'Buat Folder Baru',
-            onPressed: _showCreateFolderDialog,
-          ),
-          IconButton(
-            icon: const Icon(Icons.post_add_rounded),
-            tooltip: 'Tambah Checklist Baru',
-            onPressed: _showAddChecklistInCurrentFolder,
+            icon: Icon(
+              _isSearchPanelExpanded
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
+              color: Colors.white,
+            ),
+            tooltip: _isSearchPanelExpanded
+                ? 'Sembunyikan Pencarian & Tambah'
+                : 'Tampilkan Pencarian & Tambah',
+            onPressed: () {
+              setState(() {
+                _isSearchPanelExpanded = !_isSearchPanelExpanded;
+              });
+            },
           ),
         ],
       ),
       body: Column(
         children: [
-          // Search bar + Tombol Tambah (mirip MyQuiz)
-          Padding(
+          // Search bar + Tombol Tambah (toggle dari panah AppBar, mirip MyQuiz)
+          if (_isSearchPanelExpanded)
+            Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
             child: Row(
               children: [
