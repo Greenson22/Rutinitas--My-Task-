@@ -1,6 +1,7 @@
 // lib/features/daily/presentation/widgets/checklist_detail/checklist_control_panel.dart
 
 import 'package:flutter/material.dart';
+import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import 'package:rutinitasku/features/checklist/data/services/checklist_history_storage_service.dart';
 import '../../../../../core/presentation/widgets/app_popup_menu.dart';
@@ -155,7 +156,134 @@ class _ChecklistControlPanelState extends State<ChecklistControlPanel> {
                         value: widget.subject.isDailyTrackerEnabled,
                         activeColor: Colors.teal,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        onChanged: widget.onToggleDailyTracker,
+                        onChanged: (val) async {
+                          if (!val || widget.subject.linkedHistoryId != null) {
+                            widget.onToggleDailyTracker?.call(val);
+                            return;
+                          }
+                          final action = await showDialog<String>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Siapkan File History'),
+                              content: const Text(
+                                'Daily Tracker membutuhkan file history. Buat file history baru atau pilih yang sudah ada:',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text('Batal'),
+                                ),
+                                OutlinedButton(
+                                  onPressed: () =>
+                                      Navigator.pop(ctx, 'pick'),
+                                  child: const Text('Pilih yang Ada'),
+                                ),
+                                ElevatedButton(
+                                  onPressed: () =>
+                                      Navigator.pop(ctx, 'create'),
+                                  child: const Text('Buat Baru'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (action == null || !context.mounted) return;
+
+                          final historyService =
+                              ChecklistHistoryStorageService();
+                          if (action == 'create') {
+                            final nameController = TextEditingController(
+                              text: 'History ${widget.subject.subjectName}',
+                            );
+                            final name = await showDialog<String>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Buat File History Baru'),
+                                content: TextField(
+                                  controller: nameController,
+                                  autofocus: true,
+                                  decoration: const InputDecoration(
+                                    hintText: 'Nama file history',
+                                  ),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx),
+                                    child: const Text('Batal'),
+                                  ),
+                                  ElevatedButton(
+                                    onPressed: () => Navigator.pop(
+                                      ctx,
+                                      nameController.text.trim(),
+                                    ),
+                                    child: const Text('Buat'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (name != null && name.isNotEmpty) {
+                              final newHistory = ChecklistHistoryFile(
+                                id: 'hist_${DateTime.now().microsecondsSinceEpoch}',
+                                name: name,
+                              );
+                              await historyService.saveHistory(newHistory);
+                              if (mounted) {
+                                setState(() {
+                                  widget.subject.linkedHistoryId =
+                                      newHistory.id;
+                                  widget.subject.linkedHistoryName =
+                                      newHistory.name;
+                                });
+                                widget.onToggleDailyTracker?.call(true);
+                              }
+                            }
+                          } else if (action == 'pick') {
+                            final allHistories =
+                                await historyService.listAllHistories();
+                            if (!context.mounted) return;
+                            if (allHistories.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Belum ada file history di checklist_histories.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            await MoveTargetPickerDialog.showSingleLevel<
+                                ChecklistHistoryFile>(
+                              context: context,
+                              title: 'Pilih File History',
+                              subtitleLabel:
+                                  'Daftar file di checklist_histories:',
+                              themeColor: Colors.teal[700]!,
+                              items: allHistories,
+                              itemTitle: (h) => h.name,
+                              itemSubtitle: (h) =>
+                                  '${h.logs.length} hari tercatat',
+                              itemIcon: Icons.history_rounded,
+                              onSelect: (selected) async {
+                                final ok = await ConfirmDialog.show(
+                                  context: context,
+                                  title: 'Hubungkan File History?',
+                                  message:
+                                      'Checklist ini akan dihubungkan ke file history "${selected.name}" (${selected.logs.length} hari tercatat).',
+                                  confirmText: 'Hubungkan',
+                                  themeColor: Colors.amber[700]!,
+                                );
+                                if (ok && mounted) {
+                                  setState(() {
+                                    widget.subject.linkedHistoryId =
+                                        selected.id;
+                                    widget.subject.linkedHistoryName =
+                                        selected.name;
+                                  });
+                                  widget.onToggleDailyTracker?.call(true);
+                                }
+                              },
+                            );
+                          }
+                        },
                       ),
                     ),
                   ],
@@ -290,12 +418,22 @@ class _ChecklistControlPanelState extends State<ChecklistControlPanel> {
                             itemSubtitle: (h) =>
                                 '${h.logs.length} hari tercatat',
                             itemIcon: Icons.history_rounded,
-                            onSelect: (selected) {
-                              setState(() {
-                                widget.subject.linkedHistoryId = selected.id;
-                                widget.subject.linkedHistoryName =
-                                    selected.name;
-                              });
+                            onSelect: (selected) async {
+                              final ok = await ConfirmDialog.show(
+                                context: context,
+                                title: 'Hubungkan File History?',
+                                message:
+                                    'Checklist ini akan dihubungkan ke file history "${selected.name}" (${selected.logs.length} hari tercatat).',
+                                confirmText: 'Hubungkan',
+                                themeColor: Colors.amber[700]!,
+                              );
+                              if (ok && mounted) {
+                                setState(() {
+                                  widget.subject.linkedHistoryId = selected.id;
+                                  widget.subject.linkedHistoryName =
+                                      selected.name;
+                                });
+                              }
                             },
                           );
                         },
