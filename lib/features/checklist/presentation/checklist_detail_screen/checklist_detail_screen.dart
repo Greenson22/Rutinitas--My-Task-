@@ -599,6 +599,15 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
   }
 
   Widget _buildFolderTile(ChecklistSubFolder folder) {
+    final int subFolderCount =
+        currentGroup.subFolders.where((f) => f.parentId == folder.id).length;
+    final int fileCount =
+        groupSubjects.where((s) => s.folderId == folder.id).length;
+    final List<String> countParts = [
+      if (subFolderCount > 0) '$subFolderCount folder',
+      if (fileCount > 0) '$fileCount file',
+    ];
+
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
@@ -607,6 +616,12 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
           folder.name,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
+        subtitle: countParts.isNotEmpty
+            ? Text(
+                countParts.join(' • '),
+                style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+              )
+            : null,
         onTap: () => openFolder(folder.id),
         trailing: AppPopupMenuButton<String>(
           onSelected: (val) async {
