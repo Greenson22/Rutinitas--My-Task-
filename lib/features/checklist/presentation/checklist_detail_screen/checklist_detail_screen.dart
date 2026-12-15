@@ -611,6 +611,8 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
           onSelected: (val) async {
             if (val == 'rename') {
               await _showRenameFolderDialog(folder);
+            } else if (val == 'move') {
+              await _showMoveFolderDialog(folder);
             } else if (val == 'delete') {
               final ok = await ConfirmDialog.show(
                 context: context,
@@ -629,6 +631,11 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
               value: 'rename',
               icon: Icons.edit_outlined,
               label: 'Ubah Nama',
+            ),
+            AppPopupMenuItemData<String>(
+              value: 'move',
+              icon: Icons.drive_file_move_outline,
+              label: 'Pindah ke Folder',
             ),
             AppPopupMenuItemData<String>(
               value: 'delete',
@@ -1036,6 +1043,253 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         if (!mounted) return;
         await _pickFolderStepByStep(
           subject: subject,
+          targetGroup: selectedGroup,
+          isCrossGroup: true,
+          currentFolderIdCursor: null,
+        );
+      },
+    );
+  }
+
+  Set<String> _collectDescendantFolderIds(
+    ChecklistGroup group,
+    String rootFolderId,
+  ) {
+    final Set<String> ids = {rootFolderId};
+    bool added = true;
+    while (added) {
+      added = false;
+      for (final f in group.subFolders) {
+        if (f.parentId != null &&
+            ids.contains(f.parentId) &&
+            !ids.contains(f.id)) {
+          ids.add(f.id);
+          added = true;
+        }
+      }
+    }
+    return ids;
+  }
+
+  Future<void> _showMoveFolderDialog(ChecklistSubFolder folder) async {
+    final excludedIds = _collectDescendantFolderIds(currentGroup, folder.id);
+    await _pickFolderStepByStepForFolder(
+      movingFolder: folder,
+      excludedFolderIds: excludedIds,
+      targetGroup: currentGroup,
+      isCrossGroup: false,
+      currentFolderIdCursor: null,
+    );
+  }
+
+  Future<void> _pickFolderStepByStepForFolder({
+    required ChecklistSubFolder movingFolder,
+    required Set<String> excludedFolderIds,
+    required ChecklistGroup targetGroup,
+    required bool isCrossGroup,
+    required String? currentFolderIdCursor,
+  }) async {
+    ChecklistSubFolder? currentFolderObj;
+    if (currentFolderIdCursor != null) {
+      final idx = targetGroup.subFolders
+          .indexWhere((f) => f.id == currentFolderIdCursor);
+      if (idx != -1) currentFolderObj = targetGroup.subFolders[idx];
+    }
+
+    final foldersHere = targetGroup.subFolders
+        .where(
+          (f) =>
+              f.parentId == currentFolderIdCursor &&
+              (!isCrossGroup ? !excludedFolderIds.contains(f.id) : true),
+        )
+        .toList()
+      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+
+    final List<Object> options = [
+      if (!isCrossGroup && currentFolderIdCursor == null) '__cross_group__',
+      if (currentFolderIdCursor != null) '__back__',
+      '__here__',
+      ...foldersHere,
+    ];
+
+    await MoveTargetPickerDialog.showSingleLevel<Object>(
+      context: context,
+      title: isCrossGroup
+          ? 'Pindah Folder ke ${targetGroup.groupName}'
+          : 'Pindah Folder "${movingFolder.name}"',
+      subtitleLabel: currentFolderObj == null
+          ? 'Pilih Folder Tujuan (Root):'
+          : 'Folder: ${currentFolderObj.name}',
+      themeColor: Colors.teal[700]!,
+      items: options,
+      itemTitle: (opt) {
+        if (opt == '__cross_group__') return 'Pindah ke Group Checklist Lain';
+        if (opt == '__back__') return 'Kembali ke Folder Induk';
+        if (opt == '__here__') {
+          return currentFolderObj == null
+              ? 'Pindahkan ke Root'
+              : 'Pindahkan ke "${currentFolderObj.name}"';
+        }
+        return (opt as ChecklistSubFolder).name;
+      },
+      itemSubtitle: (opt) {
+        if (opt == '__cross_group__') return 'Pilih Section → Group → Folder';
+        if (opt == '__back__') return 'Naik satu tingkat';
+        if (opt == '__here__') return 'Simpan di lokasi ini';
+        return 'Buka sub-folder';
+      },
+      itemIcon: Icons.folder_rounded,
+      itemLeadingBuilder: (opt) {
+        if (opt == '__cross_group__') {
+          return const Icon(
+            Icons.drive_file_move_rounded,
+            color: Colors.indigo,
+            size: 20,
+          );
+        }
+        if (opt == '__back__') {
+          return Icon(
+            Icons.arrow_upward_rounded,
+            color: Colors.orange[700],
+            size: 20,
+          );
+        }
+        if (opt == '__here__') {
+          return Icon(
+            currentFolderObj == null
+                ? Icons.home_rounded
+                : Icons.check_circle_outline_rounded,
+            color: Colors.teal[700],
+            size: 20,
+          );
+        }
+        final folder = opt as ChecklistSubFolder;
+        return Text(folder.icon, style: const TextStyle(fontSize: 20));
+      },
+      onSelect: (opt) async {
+        if (opt == '__cross_group__') {
+          await _pickCrossGroupForFolder(movingFolder, excludedFolderIds);
+        } else if (opt == '__back__') {
+          await _pickFolderStepByStepForFolder(
+            movingFolder: movingFolder,
+            excludedFolderIds: excludedFolderIds,
+            targetGroup: targetGroup,
+            isCrossGroup: isCrossGroup,
+            currentFolderIdCursor: currentFolderObj?.parentId,
+          );
+        } else if (opt == '__here__') {
+          if (!isCrossGroup) {
+            setState(() {
+              movingFolder.parentId = currentFolderIdCursor;
+            });
+            await saveGroupData();
+          } else {
+            final foldersToMove = currentGroup.subFolders
+                .where((f) => excludedFolderIds.contains(f.id))
+                .toList();
+            movingFolder.parentId = currentFolderIdCursor;
+
+            final itemsToMove = groupSubjects
+                .where(
+                  (s) =>
+                      s.folderId != null &&
+                      excludedFolderIds.contains(s.folderId),
+                )
+                .toList();
+
+            currentGroup.subFolders
+                .removeWhere((f) => excludedFolderIds.contains(f.id));
+            targetGroup.subFolders.addAll(foldersToMove);
+
+            for (final item in itemsToMove) {
+              currentGroup.itemIds.remove(item.id);
+              if (!targetGroup.itemIds.contains(item.id)) {
+                targetGroup.itemIds.add(item.id);
+              }
+            }
+
+            await saveGroupData();
+            final targetFile = await storageService.getSpecificGroupFile(
+              await storageService.getBaseDirSetting(),
+              targetGroup.id,
+            );
+            await storageService.saveJsonData(
+              targetFile,
+              const JsonEncoder.withIndent('  ').convert(targetGroup.toJson()),
+            );
+
+            if (mounted) {
+              setState(() {
+                groupSubjects.removeWhere(
+                  (s) =>
+                      s.folderId != null &&
+                      excludedFolderIds.contains(s.folderId),
+                );
+                if (currentFolderId != null &&
+                    excludedFolderIds.contains(currentFolderId)) {
+                  currentFolderId = null;
+                }
+              });
+            }
+          }
+        } else if (opt is ChecklistSubFolder) {
+          await _pickFolderStepByStepForFolder(
+            movingFolder: movingFolder,
+            excludedFolderIds: excludedFolderIds,
+            targetGroup: targetGroup,
+            isCrossGroup: isCrossGroup,
+            currentFolderIdCursor: opt.id,
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> _pickCrossGroupForFolder(
+    ChecklistSubFolder movingFolder,
+    Set<String> excludedFolderIds,
+  ) async {
+    final files = await storageService.getAllChecklistGroups(
+      await storageService.getBaseDirSetting(),
+    );
+    final List<ChecklistGroup> otherGroups = [];
+    for (final file in files) {
+      try {
+        final raw = await storageService.loadOrInitializeJson(file);
+        final decoded = jsonDecode(raw);
+        final grp = decoded is Map<String, dynamic>
+            ? ChecklistGroup.fromJson(decoded)
+            : ChecklistGroup.fromJson(Map<String, dynamic>.from(decoded as Map));
+        if (grp.id != currentGroup.id) {
+          otherGroups.add(grp);
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    if (otherGroups.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak ada group checklist lain.')),
+      );
+      return;
+    }
+
+    await MoveTargetPickerDialog.showGrouped<ChecklistGroup>(
+      context: context,
+      title: 'Pilih Group Checklist',
+      themeColor: Colors.teal[700]!,
+      items: otherGroups,
+      sectionOf: (g) => g.sectionCategory.trim().isEmpty
+          ? 'Lainnya'
+          : g.sectionCategory.trim(),
+      itemTitle: (g) => g.groupName,
+      itemSubtitle: (g) => '${g.itemIds.length} checklist',
+      onSelect: (selectedGroup) async {
+        await itemStorageService.migrateGroupIfNeeded(selectedGroup);
+        if (!mounted) return;
+        await _pickFolderStepByStepForFolder(
+          movingFolder: movingFolder,
+          excludedFolderIds: excludedFolderIds,
           targetGroup: selectedGroup,
           isCrossGroup: true,
           currentFolderIdCursor: null,
