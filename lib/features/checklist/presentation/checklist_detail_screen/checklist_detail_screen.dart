@@ -490,23 +490,78 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
       ),
       body: Column(
         children: [
-          // Search bar
+          // Search bar + Tombol Tambah (mirip MyQuiz)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-            child: TextField(
-              onChanged: updateSearchQuery,
-              decoration: InputDecoration(
-                hintText: 'Cari checklist...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    onChanged: updateSearchQuery,
+                    decoration: InputDecoration(
+                      hintText: 'Cari folder atau checklist...',
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      isDense: true,
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.grey[300]!),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.grey[300]!),
+                      ),
+                    ),
+                  ),
                 ),
-                border: OutlineInputBorder(
+                const SizedBox(width: 8),
+                Material(
+                  color: Colors.teal[700],
                   borderRadius: BorderRadius.circular(10),
+                  child: PopupMenuButton<String>(
+                    tooltip: 'Tambah Folder atau Checklist',
+                    icon: const Icon(
+                      Icons.add_box_outlined,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                    onSelected: (val) {
+                      if (val == 'folder') {
+                        _showCreateFolderDialog();
+                      } else if (val == 'checklist') {
+                        _showAddChecklistInCurrentFolder();
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem<String>(
+                        value: 'folder',
+                        child: Row(
+                          children: [
+                            Icon(Icons.create_new_folder_outlined, size: 18),
+                            SizedBox(width: 8),
+                            Text('Buat Folder Baru'),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem<String>(
+                        value: 'checklist',
+                        child: Row(
+                          children: [
+                            Icon(Icons.post_add_rounded, size: 18),
+                            SizedBox(width: 8),
+                            Text('Tambah Checklist Baru'),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
           // Breadcrumb bar (selalu tampil seperti MyQuiz)
@@ -578,13 +633,6 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                   ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddChecklistInCurrentFolder,
-        backgroundColor: Colors.teal[700],
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah'),
       ),
       ),
     );
