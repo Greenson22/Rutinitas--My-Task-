@@ -14,6 +14,7 @@ class MoveTargetPickerDialog {
     required String Function(T item) itemTitle,
     required String Function(T item) itemSubtitle,
     required IconData itemIcon,
+    Widget Function(T item)? itemLeadingBuilder,
     IconData trailingIcon = Icons.drive_file_move_rounded,
     required void Function(T item) onSelect,
   }) {
@@ -56,7 +57,9 @@ class MoveTargetPickerDialog {
                     return _buildOptionCard(
                       title: itemTitle(item),
                       subtitle: itemSubtitle(item),
-                      leading: Icon(itemIcon, color: themeColor, size: 20),
+                      leading: itemLeadingBuilder != null
+                          ? itemLeadingBuilder(item)
+                          : Icon(itemIcon, color: themeColor, size: 20),
                       trailing: Icon(
                         trailingIcon,
                         color: themeColor,

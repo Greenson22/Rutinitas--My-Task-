@@ -921,6 +921,33 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         return 'Buka sub-folder';
       },
       itemIcon: Icons.folder_rounded,
+      itemLeadingBuilder: (opt) {
+        if (opt == '__cross_group__') {
+          return const Icon(
+            Icons.drive_file_move_rounded,
+            color: Colors.indigo,
+            size: 20,
+          );
+        }
+        if (opt == '__back__') {
+          return Icon(
+            Icons.arrow_upward_rounded,
+            color: Colors.orange[700],
+            size: 20,
+          );
+        }
+        if (opt == '__here__') {
+          return Icon(
+            currentFolderObj == null
+                ? Icons.home_rounded
+                : Icons.check_circle_outline_rounded,
+            color: Colors.teal[700],
+            size: 20,
+          );
+        }
+        final folder = opt as ChecklistSubFolder;
+        return Text(folder.icon, style: const TextStyle(fontSize: 20));
+      },
       onSelect: (opt) async {
         if (opt == '__cross_group__') {
           await _pickCrossGroupForSubject(subject);
