@@ -1,5 +1,6 @@
 // lib/features/jurnal_aktivitas/presentation/widgets/jurnal_statistik_dialog.dart
 
+import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -18,6 +19,7 @@ class JurnalStatistikDialog extends StatefulWidget {
 class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
   String _selectedFilter = 'Minggu Ini';
   String? _selectedTaskName;
+  bool _isLineChartScrollable = true;
   final List<String> _filters = [
     'Minggu Ini',
     'Bulan Ini',
@@ -181,6 +183,7 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
         dailyChartData.add({
           'label': DateFormat('E').format(day),
           'subLabel': DateFormat('dd/MM').format(day),
+          'lineLabel': DateFormat('dd/MM').format(day),
           'minutes': dailyTotals[key] ?? 0,
           'tasks': dailyTaskBreakdown[key] ?? <String, int>{},
         });
@@ -197,6 +200,7 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
         dailyChartData.add({
           'label': DateFormat('dd').format(day),
           'subLabel': DateFormat('MMM').format(day),
+          'lineLabel': DateFormat('dd/MM').format(day),
           'minutes': dailyTotals[key] ?? 0,
           'tasks': dailyTaskBreakdown[key] ?? <String, int>{},
         });
@@ -213,6 +217,7 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
         dailyChartData.add({
           'label': DateFormat('dd/MM').format(day),
           'subLabel': DateFormat('yy').format(day),
+          'lineLabel': DateFormat('dd/MM').format(day),
           'minutes': dailyTotals[key] ?? 0,
           'tasks': dailyTaskBreakdown[key] ?? <String, int>{},
         });
@@ -229,6 +234,7 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
         dailyChartData.add({
           'label': DateFormat('dd').format(day),
           'subLabel': DateFormat('MM').format(day),
+          'lineLabel': DateFormat('dd/MM/yy').format(day),
           'minutes': dailyTotals[key] ?? 0,
           'tasks': dailyTaskBreakdown[key] ?? <String, int>{},
         });
@@ -249,6 +255,7 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
             dailyChartData.add({
               'label': DateFormat('dd/MM').format(day),
               'subLabel': DateFormat('yy').format(day),
+              'lineLabel': DateFormat('dd/MM/yy').format(day),
               'minutes': dailyTotals[key] ?? 0,
               'tasks': dailyTaskBreakdown[key] ?? <String, int>{},
             });
@@ -263,6 +270,7 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
               dailyChartData.add({
                 'label': DateFormat('dd/MM').format(day),
                 'subLabel': DateFormat('yy').format(day),
+                'lineLabel': DateFormat('dd/MM/yy').format(day),
                 'minutes': dailyTotals[key] ?? 0,
                 'tasks': dailyTaskBreakdown[key] ?? <String, int>{},
               });
@@ -589,7 +597,9 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
                             style: TextStyle(color: Colors.grey),
                           ),
                         )
-                      : Column(
+                      : SingleChildScrollView(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Column(
                           children: [
                             Padding(
                               padding: const EdgeInsets.symmetric(
@@ -748,7 +758,8 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
                                 ),
                               ),
                             const SizedBox(height: 10),
-                            Expanded(
+                            SizedBox(
+                              height: 190,
                               child: Builder(
                                 builder: (context) {
                                   // Inisialisasi ScrollController baru setiap kali build dipanggil
@@ -919,6 +930,7 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
                                 taskColorMap,
                               ),
                           ],
+                          ),
                         ),
                 ],
               ),
@@ -963,7 +975,9 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
           preventCurveOverShooting: true,
           color: lineColor,
           barWidth: isAll ? 2.0 : 2.5,
-          dotData: FlDotData(show: dailyChartData.length <= 14),
+          dotData: FlDotData(
+            show: _isLineChartScrollable || dailyChartData.length <= 14,
+          ),
           belowBarData: BarAreaData(
             show: !isAll,
             color: lineColor.withValues(alpha: 0.15),
@@ -1028,98 +1042,192 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
                     ),
                   ),
                 ),
+              const SizedBox(width: 6),
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  setState(() {
+                    _isLineChartScrollable = !_isLineChartScrollable;
+                  });
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade200,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _isLineChartScrollable
+                            ? Icons.swap_horiz_rounded
+                            : Icons.fit_screen_rounded,
+                        size: 13,
+                        color: Colors.teal[800],
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _isLineChartScrollable ? 'Scroll' : 'Semua',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.teal[800],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 110,
-            child: LineChart(
-              LineChartData(
-                minY: 0,
-                maxY: chartMaxY,
-                minX: 0,
-                maxX: (dailyChartData.length - 1)
-                    .toDouble()
-                    .clamp(0, double.infinity),
-                gridData: FlGridData(
-                  show: true,
-                  drawVerticalLine: false,
-                  horizontalInterval: chartMaxY / 2,
-                  getDrawingHorizontalLine: (value) => FlLine(
-                    color: Colors.grey.shade200,
-                    strokeWidth: 1,
-                  ),
-                ),
-                borderData: FlBorderData(
-                  show: true,
-                  border: Border(
-                    bottom: BorderSide(color: Colors.grey.shade300, width: 1),
-                    left: BorderSide(color: Colors.grey.shade300, width: 1),
-                  ),
-                ),
-                titlesData: FlTitlesData(
-                  topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  rightTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 38,
-                      interval: chartMaxY / 2,
-                      getTitlesWidget: (value, meta) {
-                        if (value == 0) {
-                          return const Text(
-                            '0m',
-                            style: TextStyle(fontSize: 9, color: Colors.grey),
-                          );
-                        }
-                        if ((value - chartMaxY).abs() < 0.01) {
-                          return Text(
-                            _formatDuration(chartMaxY.round()),
-                            style: const TextStyle(
-                              fontSize: 9,
-                              color: Colors.grey,
-                            ),
-                          );
-                        }
-                        return const SizedBox.shrink();
-                      },
-                    ),
-                  ),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 20,
-                      interval: 1,
-                      getTitlesWidget: (value, meta) {
-                        final idx = value.toInt();
-                        if (idx < 0 || idx >= dailyChartData.length) {
-                          return const SizedBox.shrink();
-                        }
-                        if (dailyChartData.length > 10 &&
-                            idx % (dailyChartData.length > 20 ? 5 : 2) != 0 &&
-                            idx != dailyChartData.length - 1) {
-                          return const SizedBox.shrink();
-                        }
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 4.0),
-                          child: Text(
-                            dailyChartData[idx]['subLabel']?.toString() ?? '',
-                            style: const TextStyle(
-                              fontSize: 9,
-                              color: Colors.black87,
-                            ),
+            height: 135,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final bool hasYear = _selectedFilter == 'Pilih Rentang' ||
+                    _selectedFilter == 'Semua Waktu';
+                final double perPointWidth = hasYear ? 54.0 : 44.0;
+                final double chartWidth = _isLineChartScrollable
+                    ? math.max(
+                        constraints.maxWidth,
+                        dailyChartData.length * perPointWidth,
+                      )
+                    : constraints.maxWidth;
+
+                final chartWidget = Container(
+                  width: chartWidth,
+                  height: 135,
+                  padding: const EdgeInsets.only(top: 10, right: 8),
+                  child: LineChart(
+                    LineChartData(
+                      minY: 0,
+                      maxY: chartMaxY,
+                      minX: 0,
+                      maxX: (dailyChartData.length - 1)
+                          .toDouble()
+                          .clamp(0, double.infinity),
+                      gridData: FlGridData(
+                        show: true,
+                        drawVerticalLine: false,
+                        horizontalInterval: chartMaxY / 2,
+                        checkToShowHorizontalLine: (_) => true,
+                        getDrawingHorizontalLine: (value) => FlLine(
+                          color: Colors.grey.shade200,
+                          strokeWidth: 1,
+                        ),
+                      ),
+                      borderData: FlBorderData(
+                        show: true,
+                        border: Border(
+                          bottom: BorderSide(
+                            color: Colors.grey.shade300,
+                            width: 1,
                           ),
-                        );
-                      },
+                          left: BorderSide(
+                            color: Colors.grey.shade300,
+                            width: 1,
+                          ),
+                        ),
+                      ),
+                      titlesData: FlTitlesData(
+                        topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 38,
+                            interval: chartMaxY / 2,
+                            getTitlesWidget: (value, meta) {
+                              if (value == 0) {
+                                return const Text(
+                                  '0m',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: Colors.grey,
+                                  ),
+                                );
+                              }
+                              final midY = chartMaxY / 2;
+                              if ((value - midY).abs() < 0.01) {
+                                return Text(
+                                  _formatDuration(midY.round()),
+                                  style: const TextStyle(
+                                    fontSize: 9,
+                                    color: Colors.grey,
+                                  ),
+                                );
+                              }
+                              if ((value - chartMaxY).abs() < 0.01) {
+                                return Text(
+                                  _formatDuration(chartMaxY.round()),
+                                  style: const TextStyle(
+                                    fontSize: 9,
+                                    color: Colors.grey,
+                                  ),
+                                );
+                              }
+                              return const SizedBox.shrink();
+                            },
+                          ),
+                        ),
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 22,
+                            interval: 1,
+                            getTitlesWidget: (value, meta) {
+                              final idx = value.toInt();
+                              if (idx < 0 || idx >= dailyChartData.length) {
+                                return const SizedBox.shrink();
+                              }
+                              if (!_isLineChartScrollable &&
+                                  dailyChartData.length > 10) {
+                                final step = (dailyChartData.length / 6).ceil();
+                                if (idx % step != 0 &&
+                                    idx != dailyChartData.length - 1) {
+                                  return const SizedBox.shrink();
+                                }
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 4.0),
+                                child: Text(
+                                  dailyChartData[idx]['lineLabel']
+                                          ?.toString() ??
+                                      dailyChartData[idx]['subLabel']
+                                          ?.toString() ??
+                                      '',
+                                  style: const TextStyle(
+                                    fontSize: 9,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      lineBarsData: lineBarsData,
                     ),
                   ),
-                ),
-                lineBarsData: lineBarsData,
-              ),
+                );
+
+                if (_isLineChartScrollable) {
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: chartWidget,
+                  );
+                }
+                return chartWidget;
+              },
             ),
           ),
         ],
