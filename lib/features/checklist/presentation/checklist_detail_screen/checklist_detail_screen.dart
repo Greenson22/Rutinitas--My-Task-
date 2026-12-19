@@ -90,6 +90,147 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         .toList();
   }
 
+  // === PENGURUTAN UNIK PER FOLDER / GROUP ===
+  String get _currentSortMode {
+    if (currentFolderId == null) {
+      return currentGroup.sortMode;
+    }
+    final idx = currentGroup.subFolders.indexWhere(
+      (f) => f.id == currentFolderId,
+    );
+    if (idx != -1) {
+      return currentGroup.subFolders[idx].sortMode;
+    }
+    return 'manual';
+  }
+
+  Future<void> _setCurrentSortMode(String mode) async {
+    setState(() {
+      if (currentFolderId == null) {
+        currentGroup.sortMode = mode;
+      } else {
+        final idx = currentGroup.subFolders.indexWhere(
+          (f) => f.id == currentFolderId,
+        );
+        if (idx != -1) {
+          currentGroup.subFolders[idx].sortMode = mode;
+        }
+      }
+    });
+    await saveGroupData();
+  }
+
+  List<DailySubject> _sortSubjectsForCurrentLocation(
+    List<DailySubject> items,
+  ) {
+    final sorted = List<DailySubject>.from(items);
+    final mode = _currentSortMode;
+    if (mode == 'az') {
+      sorted.sort(
+        (a, b) => a.subjectName.toLowerCase().compareTo(
+          b.subjectName.toLowerCase(),
+        ),
+      );
+    } else if (mode == 'za') {
+      sorted.sort(
+        (a, b) => b.subjectName.toLowerCase().compareTo(
+          a.subjectName.toLowerCase(),
+        ),
+      );
+    } else if (mode == 'time') {
+      DateTime? parseCreatedAt(DailySubject s) {
+        if (s.createdAt != null && s.createdAt!.trim().isNotEmpty) {
+          final parsed = DateTime.tryParse(s.createdAt!.trim());
+          if (parsed != null) return parsed;
+        }
+        final digits = RegExp(r'\d{13,16}').firstMatch(s.id)?.group(0);
+        if (digits != null) {
+          final numVal = int.tryParse(digits);
+          if (numVal != null) {
+            return digits.length >= 16
+                ? DateTime.fromMicrosecondsSinceEpoch(numVal)
+                : DateTime.fromMillisecondsSinceEpoch(numVal);
+          }
+        }
+        return null;
+      }
+
+      sorted.sort((a, b) {
+        final ta = parseCreatedAt(a);
+        final tb = parseCreatedAt(b);
+        if (ta != null && tb != null) {
+          final cmp = tb.compareTo(ta);
+          if (cmp != 0) return cmp;
+        } else if (ta != null) {
+          return -1;
+        } else if (tb != null) {
+          return 1;
+        }
+        return b.id.compareTo(a.id);
+      });
+    } else {
+      // 'manual': ikuti urutan currentGroup.itemIds
+      final orderMap = <String, int>{};
+      for (int i = 0; i < currentGroup.itemIds.length; i++) {
+        orderMap[currentGroup.itemIds[i]] = i;
+      }
+      sorted.sort((a, b) {
+        final ia = orderMap[a.id] ?? 1 << 30;
+        final ib = orderMap[b.id] ?? 1 << 30;
+        return ia.compareTo(ib);
+      });
+    }
+    return sorted;
+  }
+
+  Future<void> _onReorderManualSubjects(
+    List<DailySubject> currentSortedItems,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (oldIndex < newIndex) {
+      newIndex -= 1;
+    }
+    final reordered = List<DailySubject>.from(currentSortedItems);
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+
+    final Set<String> reorderedIds = reordered.map((e) => e.id).toSet();
+    final List<String> updatedOrder = [];
+
+    // Pastikan seluruh ID di groupSubjects masuk ke currentGroup.itemIds
+    final allIdsInGroup = currentGroup.itemIds.toList();
+    for (final s in groupSubjects) {
+      if (!allIdsInGroup.contains(s.id)) {
+        allIdsInGroup.add(s.id);
+      }
+    }
+
+    int insertIdx = 0;
+    bool inserted = false;
+    for (final id in allIdsInGroup) {
+      if (reorderedIds.contains(id)) {
+        if (!inserted) {
+          updatedOrder.addAll(reordered.map((e) => e.id));
+          inserted = true;
+        }
+      } else {
+        updatedOrder.add(id);
+      }
+      insertIdx++;
+    }
+    if (!inserted && insertIdx >= 0) {
+      updatedOrder.addAll(reordered.map((e) => e.id));
+    }
+
+    setState(() {
+      currentGroup.itemIds
+        ..clear()
+        ..addAll(updatedOrder);
+    });
+    await saveGroupData();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -469,9 +610,9 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
     }
 
     final foldersHere = currentFolders;
-    final itemsHere = currentItems
-        .where((s) => _showHiddenItems || !s.isHidden)
-        .toList();
+    final itemsHere = _sortSubjectsForCurrentLocation(
+      currentItems.where((s) => _showHiddenItems || !s.isHidden).toList(),
+    );
     final breadcrumbs = getBreadcrumbs();
 
     void handleBack() {
@@ -558,6 +699,46 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                 _showHiddenItems = !_showHiddenItems;
               });
             },
+          ),
+          AppPopupMenuButton<String>(
+            icon: Icons.sort_rounded,
+            iconColor: Colors.white,
+            tooltip: 'Urutkan Checklist',
+            onSelected: _setCurrentSortMode,
+            items: [
+              AppPopupMenuItemData<String>(
+                value: 'manual',
+                icon: _currentSortMode == 'manual'
+                    ? Icons.check_rounded
+                    : Icons.drag_indicator_rounded,
+                label: 'Manual',
+                color: _currentSortMode == 'manual' ? Colors.teal[700] : null,
+              ),
+              AppPopupMenuItemData<String>(
+                value: 'az',
+                icon: _currentSortMode == 'az'
+                    ? Icons.check_rounded
+                    : Icons.sort_by_alpha_rounded,
+                label: 'A-Z',
+                color: _currentSortMode == 'az' ? Colors.teal[700] : null,
+              ),
+              AppPopupMenuItemData<String>(
+                value: 'za',
+                icon: _currentSortMode == 'za'
+                    ? Icons.check_rounded
+                    : Icons.sort_by_alpha_rounded,
+                label: 'Z-A',
+                color: _currentSortMode == 'za' ? Colors.teal[700] : null,
+              ),
+              AppPopupMenuItemData<String>(
+                value: 'time',
+                icon: _currentSortMode == 'time'
+                    ? Icons.check_rounded
+                    : Icons.access_time_rounded,
+                label: 'Time',
+                color: _currentSortMode == 'time' ? Colors.teal[700] : null,
+              ),
+            ],
           ),
           IconButton(
             icon: Icon(
@@ -714,13 +895,42 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                     themeColor: Colors.teal[700]!,
                     onPressed: _showAddChecklistInCurrentFolder,
                   )
-                : ListView(
-                    padding: const EdgeInsets.all(12),
-                    children: [
-                      ...foldersHere.map(_buildFolderTile),
-                      ...itemsHere.map(_buildSimpleSubjectTile),
-                    ],
-                  ),
+                : (_isSelectionMode && _currentSortMode == 'manual')
+                    ? ReorderableListView.builder(
+                        padding: const EdgeInsets.all(12),
+                        buildDefaultDragHandles: false,
+                        header: foldersHere.isEmpty
+                            ? null
+                            : Column(
+                                children: foldersHere
+                                    .map(_buildFolderTile)
+                                    .toList(),
+                              ),
+                        itemCount: itemsHere.length,
+                        onReorder: (oldIndex, newIndex) =>
+                            _onReorderManualSubjects(
+                              itemsHere,
+                              oldIndex,
+                              newIndex,
+                            ),
+                        itemBuilder: (context, index) {
+                          final subject = itemsHere[index];
+                          return KeyedSubtree(
+                            key: ValueKey('reorder_${subject.id}'),
+                            child: _buildSimpleSubjectTile(
+                              subject,
+                              reorderIndex: index,
+                            ),
+                          );
+                        },
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.all(12),
+                        children: [
+                          ...foldersHere.map(_buildFolderTile),
+                          ...itemsHere.map(_buildSimpleSubjectTile),
+                        ],
+                      ),
           ),
         ],
       ),
@@ -863,7 +1073,7 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
     );
   }
 
-  Widget _buildSimpleSubjectTile(DailySubject subject) {
+  Widget _buildSimpleSubjectTile(DailySubject subject, {int? reorderIndex}) {
     final String? dateText =
         (subject.isDateActive && subject.date != null && subject.date!.isNotEmpty)
             ? (subject.dateType == 'range' &&
@@ -921,15 +1131,29 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         ),
       ),
       child: ListTile(
-        leading: _isSelectionMode
-            ? Icon(
-                isSelected
-                    ? Icons.check_circle_rounded
-                    : Icons.radio_button_unchecked_rounded,
-                color: isSelected ? Colors.teal[700] : Colors.grey[500],
-                size: 26,
+        leading: (_isSelectionMode &&
+                _currentSortMode == 'manual' &&
+                reorderIndex != null)
+            ? ReorderableDragStartListener(
+                index: reorderIndex,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(
+                    Icons.drag_indicator_rounded,
+                    color: Colors.grey[600],
+                    size: 24,
+                  ),
+                ),
               )
-            : Text(subject.icon, style: const TextStyle(fontSize: 22)),
+            : _isSelectionMode
+                ? Icon(
+                    isSelected
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: isSelected ? Colors.teal[700] : Colors.grey[500],
+                    size: 26,
+                  )
+                : Text(subject.icon, style: const TextStyle(fontSize: 22)),
         title: Text(
           subject.subjectName,
           style: TextStyle(
@@ -1029,7 +1253,15 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
           );
         },
         trailing: _isSelectionMode
-            ? null
+            ? (_currentSortMode == 'manual' && reorderIndex != null
+                ? Icon(
+                    isSelected
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: isSelected ? Colors.teal[700] : Colors.grey[500],
+                    size: 26,
+                  )
+                : null)
             : AppPopupMenuButton<String>(
           onSelected: (val) async {
             if (val == 'save_today') {

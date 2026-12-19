@@ -27,6 +27,7 @@ class DailySubject {
   int? currentItemPage; // Melacak indeks halaman daftar item aktif/terakhir yang dibuka
 
   String? date;
+  String? createdAt;
   bool isDateActive;
   String dateType;
   String? endDate;
@@ -108,6 +109,7 @@ class DailySubject {
     this.itemPageTitles,
     this.currentItemPage,
     this.date,
+    String? createdAt,
     this.isDateActive = false,
     this.dateType = 'single',
     this.endDate,
@@ -130,6 +132,7 @@ class DailySubject {
   }) : id = (id != null && id.isNotEmpty)
             ? id
             : '${DateTime.now().microsecondsSinceEpoch}_${subjectName.hashCode.abs()}',
+       createdAt = createdAt ?? DateTime.now().toIso8601String(),
        dailyLogs = dailyLogs ?? {},
        monitorItems = monitorItems ?? [];
 
@@ -189,6 +192,7 @@ class DailySubject {
       currentItemPage: json['currentItemPage'] ?? 0,
 
       date: json['date'],
+      createdAt: json['createdAt'],
       isDateActive: json['isDateActive'] ?? false,
       dateType: json['dateType'] ?? 'single',
       endDate: json['endDate'],
@@ -242,6 +246,7 @@ class DailySubject {
       'currentItemPage': currentItemPage,
 
       'date': date,
+      'createdAt': createdAt,
       'isDateActive': isDateActive,
       'dateType': dateType,
       'endDate': endDate,
@@ -729,6 +734,7 @@ class ChecklistSubFolder {
   String name;
   String icon;
   int orderIndex;
+  String sortMode; // 'manual', 'az', 'za', 'time'
 
   ChecklistSubFolder({
     required this.id,
@@ -736,6 +742,7 @@ class ChecklistSubFolder {
     required this.name,
     this.icon = '📁',
     this.orderIndex = 0,
+    this.sortMode = 'manual',
   });
 
   factory ChecklistSubFolder.fromJson(Map<String, dynamic> json) {
@@ -746,6 +753,7 @@ class ChecklistSubFolder {
       name: json['name'] ?? 'Folder Baru',
       icon: json['icon'] ?? '📁',
       orderIndex: json['orderIndex'] ?? 0,
+      sortMode: json['sortMode'] ?? 'manual',
     );
   }
 
@@ -756,6 +764,7 @@ class ChecklistSubFolder {
       'name': name,
       'icon': icon,
       'orderIndex': orderIndex,
+      'sortMode': sortMode,
     };
   }
 }
@@ -771,6 +780,7 @@ class ChecklistGroup {
   bool isHidden;
   bool isEncrypted;
   int orderIndex;
+  String sortMode; // 'manual', 'az', 'za', 'time'
 
   ChecklistGroup({
     required this.id,
@@ -780,6 +790,7 @@ class ChecklistGroup {
     this.isHidden = false,
     this.isEncrypted = false,
     this.orderIndex = 0,
+    this.sortMode = 'manual',
     required this.allList,
     List<ChecklistSubFolder>? subFolders,
     List<String>? itemIds,
@@ -802,6 +813,7 @@ class ChecklistGroup {
       isHidden: json['isHidden'] ?? false,
       isEncrypted: json['isEncrypted'] ?? false,
       orderIndex: json['order_index'] ?? 0,
+      sortMode: json['sort_mode'] ?? 'manual',
       allList: list.map((i) => ChecklistSection.fromJson(i)).toList(),
       subFolders: rawSubFolders
           .map((i) => ChecklistSubFolder.fromJson(Map<String, dynamic>.from(i)))
@@ -819,6 +831,7 @@ class ChecklistGroup {
       'isHidden': isHidden,
       'isEncrypted': isEncrypted,
       'order_index': orderIndex,
+      'sort_mode': sortMode,
       'semua_list': allList.map((e) => e.toJson()).toList(),
       'sub_folders': subFolders.map((e) => e.toJson()).toList(),
       'item_ids': itemIds,
