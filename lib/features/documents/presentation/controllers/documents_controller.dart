@@ -719,6 +719,87 @@ class DocumentsController extends ChangeNotifier {
     return null;
   }
 
+  /// Memindahkan folder beserta seluruh subfolder dan berkas fisiknya ke group lain.
+  Future<String?> moveFolderToGroup({
+    required String sourceGroupId,
+    required String folderId,
+    required String targetGroupId,
+    String? newParentId,
+  }) async {
+    if (sourceGroupId == targetGroupId) {
+      return moveFolder(
+        groupId: sourceGroupId,
+        folderId: folderId,
+        newParentId: newParentId,
+      );
+    }
+
+    final sourceGroup =
+        allGroupRaw.where((g) => g.id == sourceGroupId).firstOrNull;
+    final targetGroup =
+        allGroupRaw.where((g) => g.id == targetGroupId).firstOrNull;
+    if (sourceGroup == null || targetGroup == null) {
+      return 'Group tidak ditemukan';
+    }
+
+    final folder =
+        sourceGroup.folders.where((f) => f.id == folderId).firstOrNull;
+    if (folder == null) return 'Folder tidak ditemukan';
+
+    final normalizedParent = (newParentId == null || newParentId.isEmpty)
+        ? null
+        : newParentId;
+    final duplicate = targetGroup.folders.any(
+      (f) =>
+          f.parentId == normalizedParent &&
+          f.name.toLowerCase() == folder.name.toLowerCase(),
+    );
+    if (duplicate) {
+      return 'Folder "${folder.name}" sudah ada di tujuan "${targetGroup.groupName}"';
+    }
+
+    // Kumpulkan folder ini beserta seluruh subfolder turunannya.
+    final toMoveIds = <String>{folderId};
+    bool added = true;
+    while (added) {
+      added = false;
+      for (final f in sourceGroup.folders) {
+        if (f.parentId != null &&
+            toMoveIds.contains(f.parentId) &&
+            toMoveIds.add(f.id)) {
+          added = true;
+        }
+      }
+    }
+
+    final oldRelPath = folderRelativePath(sourceGroup, folderId);
+    final movingFolders =
+        sourceGroup.folders.where((f) => toMoveIds.contains(f.id)).toList();
+
+    sourceGroup.folders.removeWhere((f) => toMoveIds.contains(f.id));
+    folder.parentId = normalizedParent;
+    targetGroup.folders.addAll(movingFolders);
+
+    final newRelPath = folderRelativePath(targetGroup, folderId);
+
+    // Pindahkan direktori fisik lintas group.
+    final sourceDir = Directory(
+      '${_fileService.groupDirectory(sourceGroupId).path}/$oldRelPath',
+    );
+    final targetDir = Directory(
+      '${_fileService.groupDirectory(targetGroupId).path}/$newRelPath',
+    );
+    if (await sourceDir.exists()) {
+      await targetDir.parent.create(recursive: true);
+      await sourceDir.rename(targetDir.path);
+    }
+
+    await saveGroupDataToFile(sourceGroup);
+    await saveGroupDataToFile(targetGroup);
+    await loadGroupsData();
+    return null;
+  }
+
   /// Menghapus folder beserta seluruh subfolder dan berkas fisiknya secara rekursif.
   Future<bool> deleteFolder({
     required String groupId,

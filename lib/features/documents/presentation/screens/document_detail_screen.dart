@@ -720,15 +720,31 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
   }
 
-  void _showMoveDocumentsDialog(
+  Future<void> _showMoveDocumentsDialog(
     List<File> filesToMove, {
     bool isCopy = false,
+    DocumentGroup? targetGroup,
+    bool isCrossGroup = false,
+    String? currentFolderIdCursor,
+    bool useCurrentLocation = true,
   }) async {
-    await _documentsController.loadGroupsData();
-    final List<DocumentGroup> availableGroups = _documentsController
-        .getAvailableTargetGroups(widget.group.id);
+    if (targetGroup == null) {
+      await _documentsController.loadGroupsData();
+    }
+    final activeTargetGroup = targetGroup ?? _currentGroup;
+    final effectiveCursor =
+        useCurrentLocation && !isCrossGroup
+            ? _currentFolderId
+            : currentFolderIdCursor;
+    final availableGroups = _documentsController.getAvailableTargetGroups(
+      widget.group.id,
+    );
 
-    if (!isCopy && availableGroups.isEmpty && _currentGroup.folders.isEmpty) {
+    if (!isCopy &&
+        !isCrossGroup &&
+        availableGroups.isEmpty &&
+        _currentGroup.folders.isEmpty) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -740,391 +756,177 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       return;
     }
 
-    final allGroups = _documentsController.allGroupRaw;
-    if (allGroups.isEmpty) return;
+    DocumentFolder? currentFolderObj;
+    if (effectiveCursor != null) {
+      final idx = activeTargetGroup.folders.indexWhere(
+        (f) => f.id == effectiveCursor,
+      );
+      if (idx != -1) currentFolderObj = activeTargetGroup.folders[idx];
+    }
 
-    String? selectedSection;
-    DocumentGroup? selectedGroup;
-    String? selectedFolderId;
-
-    final result = await showDialog<({DocumentGroup group, String? folderId})>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final folders = selectedGroup == null
-              ? const <DocumentFolder>[]
-              : _documentsController.getChildFolders(
-                  selectedGroup!,
-                  selectedFolderId,
-                );
-          final currentPath = selectedGroup == null
-              ? ''
-              : _documentsController.folderRelativePath(
-                  selectedGroup!,
-                  selectedFolderId,
-                );
-
-          return BasePopupDialog(
-            themeColor: Colors.indigo,
-            titleColor: Colors.white,
-            title: Row(
-              children: [
-                const Icon(
-                  Icons.drive_file_move_outlined,
-                  color: Colors.white,
-                  size: 22,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    selectedGroup == null
-                        ? (isCopy
-                              ? 'Salin ${filesToMove.length} Dokumen'
-                              : 'Pindahkan ${filesToMove.length} Dokumen')
-                        : '${selectedGroup!.groupName}${currentPath.isEmpty ? '' : ' / $currentPath'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            content: Padding(
-              padding: const EdgeInsets.all(14.0),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 340),
-                child: selectedSection == null
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Pilih Seksi Tujuan:',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Flexible(
-                            child: Builder(
-                              builder: (context) {
-                                final sections = allGroups
-                                    .map(
-                                      (g) => g.sectionCategory.isEmpty
-                                          ? 'Catatan Utama'
-                                          : g.sectionCategory,
-                                    )
-                                    .toSet()
-                                    .toList();
-                                return ListView.separated(
-                                  shrinkWrap: true,
-                                  itemCount: sections.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(height: 6),
-                                  itemBuilder: (context, index) {
-                                    final sectionName = sections[index];
-                                    final groupCount = allGroups
-                                        .where(
-                                          (g) =>
-                                              (g.sectionCategory.isEmpty
-                                                  ? 'Catatan Utama'
-                                                  : g.sectionCategory) ==
-                                              sectionName,
-                                        )
-                                        .length;
-                                    return Card(
-                                      margin: EdgeInsets.zero,
-                                      elevation: 0,
-                                      color: Colors.indigo.withValues(
-                                        alpha: 0.05,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                        side: BorderSide(
-                                          color: Colors.indigo.withValues(
-                                            alpha: 0.16,
-                                          ),
-                                        ),
-                                      ),
-                                      child: ListTile(
-                                        dense: true,
-                                        leading: const Icon(
-                                          Icons.folder_special_outlined,
-                                          color: Colors.indigo,
-                                        ),
-                                        title: Text(
-                                          sectionName,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                        subtitle: Text('$groupCount grup'),
-                                        trailing: const Icon(
-                                          Icons.chevron_right,
-                                        ),
-                                        onTap: () => setDialogState(() {
-                                          selectedSection = sectionName;
-                                          selectedGroup = null;
-                                          selectedFolderId = null;
-                                        }),
-                                      ),
-                                    );
-                                  },
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      )
-                    : selectedGroup == null
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.arrow_back, size: 18),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                                onPressed: () => setDialogState(() {
-                                  selectedSection = null;
-                                  selectedGroup = null;
-                                  selectedFolderId = null;
-                                }),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  'Pilih Group di "$selectedSection":',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Flexible(
-                            child: Builder(
-                              builder: (context) {
-                                final sectionGroups = allGroups
-                                    .where(
-                                      (g) =>
-                                          (g.sectionCategory.isEmpty
-                                              ? 'Catatan Utama'
-                                              : g.sectionCategory) ==
-                                          selectedSection,
-                                    )
-                                    .toList();
-                                return ListView.separated(
-                                  shrinkWrap: true,
-                                  itemCount: sectionGroups.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(height: 6),
-                                  itemBuilder: (context, index) {
-                                    final targetGroup = sectionGroups[index];
-                                return Card(
-                                  elevation: 0,
-                                  margin: EdgeInsets.zero,
-                                  color: Colors.grey.shade50,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    side: BorderSide(
-                                      color: Colors.grey.shade200,
-                                    ),
-                                  ),
-                                  child: ListTile(
-                                    leading: Text(
-                                      targetGroup.icon.isEmpty
-                                          ? '📁'
-                                          : targetGroup.icon,
-                                      style: const TextStyle(fontSize: 22),
-                                    ),
-                                    title: Text(
-                                      targetGroup.groupName,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      'Kategori: ${targetGroup.sectionCategory}',
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                    trailing: const Icon(
-                                      Icons.chevron_right_rounded,
-                                      color: Colors.indigo,
-                                    ),
-                                    onTap: () => setDialogState(() {
-                                      selectedGroup = targetGroup;
-                                      selectedFolderId = null;
-                                    }),
-                                  ),
-                                );
-                              },
-                            );
-                              },
-                            ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () => setDialogState(() {
-                              selectedGroup = null;
-                              selectedFolderId = null;
-                            }),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                vertical: 4,
-                                horizontal: 2,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.arrow_back_ios_new_rounded,
-                                    size: 14,
-                                    color: Colors.indigo,
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Kembali ke Daftar Group',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                      color: Colors.indigo,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Flexible(
-                            child: folders.isEmpty
-                                ? const Center(
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        vertical: 24,
-                                      ),
-                                      child: Text(
-                                        'Tidak ada subfolder di sini.',
-                                      ),
-                                    ),
-                                  )
-                                : ListView.separated(
-                                    shrinkWrap: true,
-                                    itemCount: folders.length,
-                                    separatorBuilder: (_, __) =>
-                                        const SizedBox(height: 6),
-                                    itemBuilder: (context, index) {
-                                      final folder = folders[index];
-                                      return Card(
-                                        elevation: 0,
-                                        margin: EdgeInsets.zero,
-                                        color: Colors.grey.shade50,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                          side: BorderSide(
-                                            color: Colors.grey.shade200,
-                                          ),
-                                        ),
-                                        child: ListTile(
-                                          leading: Text(
-                                            folder.icon.isEmpty
-                                                ? '📁'
-                                                : folder.icon,
-                                            style: const TextStyle(
-                                              fontSize: 22,
-                                            ),
-                                          ),
-                                          title: Text(
-                                            folder.name,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                          trailing: const Icon(
-                                            Icons.chevron_right_rounded,
-                                            color: Colors.indigo,
-                                          ),
-                                          onTap: () => setDialogState(() {
-                                            selectedFolderId = folder.id;
-                                          }),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-            footer: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text(
-                      'Batal',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ),
-                  if (selectedGroup != null) ...[
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed: () => Navigator.pop(ctx, (
-                        group: selectedGroup!,
-                        folderId: selectedFolderId,
-                      )),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.indigo,
-                      ),
-                      child: Text(
-                        isCopy ? 'Salin ke Sini' : 'Pindahkan ke Sini',
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+    final foldersHere = _documentsController.getChildFolders(
+      activeTargetGroup,
+      effectiveCursor,
     );
 
-    if (result == null) return;
-    final targetGroup = result.group;
-    final targetRelPath = _documentsController.folderRelativePath(
-      targetGroup,
-      result.folderId,
-    );
+    final List<Object> options = [
+      if (!isCrossGroup && effectiveCursor == null) '__cross_group__',
+      if (effectiveCursor != null) '__back__',
+      '__here__',
+      ...foldersHere,
+    ];
 
     if (!mounted) return;
+    await MoveTargetPickerDialog.showSingleLevel<Object>(
+      context: context,
+      title: isCrossGroup
+          ? '${isCopy ? 'Salin' : 'Pindah'} ke ${activeTargetGroup.groupName}'
+          : (isCopy ? 'Salin ke Folder' : 'Pindah ke Folder'),
+      subtitleLabel: currentFolderObj == null
+          ? 'Pilih Folder Tujuan (Root):'
+          : 'Folder: ${currentFolderObj.name}',
+      themeColor: Colors.indigo,
+      items: options,
+      itemTitle: (opt) {
+        if (opt == '__cross_group__') {
+          return isCopy
+              ? 'Salin ke Group Document Lain'
+              : 'Pindah ke Group Document Lain';
+        }
+        if (opt == '__back__') return 'Kembali ke Folder Induk';
+        if (opt == '__here__') {
+          return currentFolderObj == null
+              ? (isCopy ? 'Salin ke Root' : 'Pindahkan ke Root')
+              : (isCopy
+                  ? 'Salin ke "${currentFolderObj.name}"'
+                  : 'Pindahkan ke "${currentFolderObj.name}"');
+        }
+        return (opt as DocumentFolder).name;
+      },
+      itemSubtitle: (opt) {
+        if (opt == '__cross_group__') return 'Pilih Section → Group → Folder';
+        if (opt == '__back__') return 'Naik satu tingkat';
+        if (opt == '__here__') return 'Simpan di lokasi ini';
+        return 'Buka sub-folder';
+      },
+      itemIcon: Icons.folder_rounded,
+      itemLeadingBuilder: (opt) {
+        if (opt == '__cross_group__') {
+          return const Icon(
+            Icons.drive_file_move_rounded,
+            color: Colors.indigo,
+            size: 20,
+          );
+        }
+        if (opt == '__back__') {
+          return Icon(
+            Icons.arrow_upward_rounded,
+            color: Colors.orange[700],
+            size: 20,
+          );
+        }
+        if (opt == '__here__') {
+          return Icon(
+            currentFolderObj == null
+                ? Icons.home_rounded
+                : Icons.check_circle_outline_rounded,
+            color: Colors.indigo,
+            size: 20,
+          );
+        }
+        final target = opt as DocumentFolder;
+        return Text(
+          target.icon.isNotEmpty ? target.icon : '📁',
+          style: const TextStyle(fontSize: 20),
+        );
+      },
+      onSelect: (opt) async {
+        if (opt == '__cross_group__') {
+          await _pickCrossGroupForDocuments(filesToMove, isCopy: isCopy);
+        } else if (opt == '__back__') {
+          await _showMoveDocumentsDialog(
+            filesToMove,
+            isCopy: isCopy,
+            targetGroup: activeTargetGroup,
+            isCrossGroup: isCrossGroup,
+            currentFolderIdCursor: currentFolderObj?.parentId,
+            useCurrentLocation: false,
+          );
+        } else if (opt == '__here__') {
+          await _executeMoveOrCopyDocuments(
+            filesToMove: filesToMove,
+            targetGroup: activeTargetGroup,
+            targetFolderId: effectiveCursor,
+            isCopy: isCopy,
+          );
+        } else {
+          final nextFolder = opt as DocumentFolder;
+          await _showMoveDocumentsDialog(
+            filesToMove,
+            isCopy: isCopy,
+            targetGroup: activeTargetGroup,
+            isCrossGroup: isCrossGroup,
+            currentFolderIdCursor: nextFolder.id,
+            useCurrentLocation: false,
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> _pickCrossGroupForDocuments(
+    List<File> filesToMove, {
+    required bool isCopy,
+  }) async {
+    final otherGroups = _documentsController.getAvailableTargetGroups(
+      widget.group.id,
+    );
+    if (otherGroups.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak ada group document lain yang tersedia.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    await MoveTargetPickerDialog.showGrouped<DocumentGroup>(
+      context: context,
+      title: 'Pilih Group Document',
+      themeColor: Colors.indigo,
+      items: otherGroups,
+      sectionOf: (g) =>
+          g.sectionCategory.trim().isEmpty ? 'Umum' : g.sectionCategory.trim(),
+      itemTitle: (g) => g.groupName,
+      itemIconEmoji: (g) => g.icon.isEmpty ? '📁' : g.icon,
+      onSelect: (selectedGroup) {
+        _showMoveDocumentsDialog(
+          filesToMove,
+          isCopy: isCopy,
+          targetGroup: selectedGroup,
+          isCrossGroup: true,
+        );
+      },
+    );
+  }
+
+  Future<void> _executeMoveOrCopyDocuments({
+    required List<File> filesToMove,
+    required DocumentGroup targetGroup,
+    required String? targetFolderId,
+    required bool isCopy,
+  }) async {
+    final targetRelPath = _documentsController.folderRelativePath(
+      targetGroup,
+      targetFolderId,
+    );
+
     final success = await MoveProgressDialog.run<File>(
       context: context,
+      title: isCopy ? 'Menyalin Dokumen...' : 'Memindahkan Dokumen...',
       items: filesToMove,
-      title: isCopy ? 'Menyalin Dokumen' : 'Memindahkan Dokumen',
-      unitLabel: 'berkas',
       itemLabelBuilder: (file) => _fileService.fileName(file),
       onMoveItem: (file) async {
         if (isCopy) {
@@ -1679,46 +1481,183 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     }
   }
 
-  Future<void> _showMoveFolderDialog(DocumentFolder folder) async {
-    final targets = _currentGroup.folders
-        .where((f) => f.id != folder.id)
+  Future<void> _showMoveFolderDialog(
+    DocumentFolder folder, {
+    DocumentGroup? targetGroup,
+    bool isCrossGroup = false,
+    String? currentFolderIdCursor,
+    bool useCurrentLocation = true,
+  }) async {
+    final activeTargetGroup = targetGroup ?? _currentGroup;
+    final effectiveCursor =
+        useCurrentLocation && !isCrossGroup
+            ? folder.parentId
+            : currentFolderIdCursor;
+    DocumentFolder? currentFolderObj;
+    if (effectiveCursor != null) {
+      final idx = activeTargetGroup.folders.indexWhere(
+        (f) => f.id == effectiveCursor,
+      );
+      if (idx != -1) currentFolderObj = activeTargetGroup.folders[idx];
+    }
+
+    final foldersHere = activeTargetGroup.folders
+        .where(
+          (f) =>
+              f.parentId == effectiveCursor &&
+              (isCrossGroup || f.id != folder.id),
+        )
         .toList();
-    final List<DocumentFolder?> items = [
-      if (folder.parentId != null) null,
-      ...targets.where((f) => f.id != folder.parentId),
+
+    final List<Object> options = [
+      if (!isCrossGroup && effectiveCursor == null) '__cross_group__',
+      if (effectiveCursor != null) '__back__',
+      '__here__',
+      ...foldersHere,
     ];
 
-    await MoveTargetPickerDialog.showSingleLevel<DocumentFolder?>(
+    await MoveTargetPickerDialog.showSingleLevel<Object>(
       context: context,
-      title: 'Pindahkan Folder',
-      subtitleLabel: 'Pindahkan "${folder.name}" ke:',
+      title: isCrossGroup
+          ? 'Pindah ke ${activeTargetGroup.groupName}'
+          : 'Pindah ke Folder',
+      subtitleLabel: currentFolderObj == null
+          ? 'Pilih Folder Tujuan (Root):'
+          : 'Folder: ${currentFolderObj.name}',
       themeColor: Colors.indigo,
-      items: items,
-      itemTitle: (target) => target == null
-          ? 'Root (${_currentGroup.groupName})'
-          : '${target.icon.isNotEmpty ? target.icon : '📁'} ${target.name}',
-      itemSubtitle: (target) {
-        if (target == null) return 'Folder Utama Grup';
-        final rel = _documentsController.folderRelativePath(
-          _currentGroup,
-          target.id,
-        );
-        return rel.isEmpty ? 'Folder Tujuan' : rel;
+      items: options,
+      itemTitle: (opt) {
+        if (opt == '__cross_group__') return 'Pindah ke Group Document Lain';
+        if (opt == '__back__') return 'Kembali ke Folder Induk';
+        if (opt == '__here__') {
+          return currentFolderObj == null
+              ? 'Pindahkan ke Root'
+              : 'Pindahkan ke "${currentFolderObj.name}"';
+        }
+        return (opt as DocumentFolder).name;
+      },
+      itemSubtitle: (opt) {
+        if (opt == '__cross_group__') return 'Pilih Section → Group → Folder';
+        if (opt == '__back__') return 'Naik satu tingkat';
+        if (opt == '__here__') return 'Simpan di lokasi ini';
+        return 'Buka sub-folder';
       },
       itemIcon: Icons.folder_rounded,
-      onSelect: (target) async {
-        final messenger = ScaffoldMessenger.of(context);
-        final err = await _documentsController.moveFolder(
-          groupId: _currentGroup.id,
-          folderId: folder.id,
-          newParentId: target?.id,
-        );
-        if (!mounted) return;
-        if (err != null) {
-          messenger.showSnackBar(SnackBar(content: Text(err)));
-        } else {
-          await _loadPhysicalFiles();
+      itemLeadingBuilder: (opt) {
+        if (opt == '__cross_group__') {
+          return const Icon(
+            Icons.drive_file_move_rounded,
+            color: Colors.indigo,
+            size: 20,
+          );
         }
+        if (opt == '__back__') {
+          return Icon(
+            Icons.arrow_upward_rounded,
+            color: Colors.orange[700],
+            size: 20,
+          );
+        }
+        if (opt == '__here__') {
+          return Icon(
+            currentFolderObj == null
+                ? Icons.home_rounded
+                : Icons.check_circle_outline_rounded,
+            color: Colors.indigo,
+            size: 20,
+          );
+        }
+        final target = opt as DocumentFolder;
+        return Text(
+          target.icon.isNotEmpty ? target.icon : '📁',
+          style: const TextStyle(fontSize: 20),
+        );
+      },
+      onSelect: (opt) async {
+        if (opt == '__cross_group__') {
+          await _pickCrossGroupForFolder(folder);
+        } else if (opt == '__back__') {
+          await _showMoveFolderDialog(
+            folder,
+            targetGroup: activeTargetGroup,
+            isCrossGroup: isCrossGroup,
+            currentFolderIdCursor: currentFolderObj?.parentId,
+            useCurrentLocation: false,
+          );
+        } else if (opt == '__here__') {
+          final messenger = ScaffoldMessenger.of(context);
+          final err = isCrossGroup
+              ? await _documentsController.moveFolderToGroup(
+                  sourceGroupId: _currentGroup.id,
+                  folderId: folder.id,
+                  targetGroupId: activeTargetGroup.id,
+                  newParentId: effectiveCursor,
+                )
+              : await _documentsController.moveFolder(
+                  groupId: _currentGroup.id,
+                  folderId: folder.id,
+                  newParentId: effectiveCursor,
+                );
+          if (!mounted) return;
+          if (err != null) {
+            messenger.showSnackBar(SnackBar(content: Text(err)));
+          } else {
+            if (isCrossGroup) {
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Folder "${folder.name}" dipindahkan ke "${activeTargetGroup.groupName}".',
+                  ),
+                  backgroundColor: Colors.indigo,
+                ),
+              );
+            }
+            await _loadPhysicalFiles();
+          }
+        } else {
+          final nextFolder = opt as DocumentFolder;
+          await _showMoveFolderDialog(
+            folder,
+            targetGroup: activeTargetGroup,
+            isCrossGroup: isCrossGroup,
+            currentFolderIdCursor: nextFolder.id,
+            useCurrentLocation: false,
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> _pickCrossGroupForFolder(DocumentFolder folder) async {
+    final otherGroups = _documentsController.getAvailableTargetGroups(
+      _currentGroup.id,
+    );
+    if (otherGroups.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak ada group document lain yang tersedia.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    await MoveTargetPickerDialog.showGrouped<DocumentGroup>(
+      context: context,
+      title: 'Pilih Group Document',
+      themeColor: Colors.indigo,
+      items: otherGroups,
+      sectionOf: (g) =>
+          g.sectionCategory.trim().isEmpty ? 'Umum' : g.sectionCategory.trim(),
+      itemTitle: (g) => g.groupName,
+      itemIconEmoji: (g) => g.icon.isEmpty ? '📁' : g.icon,
+      onSelect: (selectedGroup) {
+        _showMoveFolderDialog(
+          folder,
+          targetGroup: selectedGroup,
+          isCrossGroup: true,
+        );
       },
     );
   }
