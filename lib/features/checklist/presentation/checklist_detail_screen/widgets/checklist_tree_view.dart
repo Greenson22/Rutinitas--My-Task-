@@ -452,6 +452,25 @@ class ChecklistTreeView extends StatelessWidget {
                                           ],
                                         ),
                                       ),
+                                      if (item.description != null &&
+                                          item.description!.trim().isNotEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 2.0,
+                                          ),
+                                          child: Text(
+                                            item.description!.trim(),
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: isChecked
+                                                  ? Colors.grey.shade500
+                                                  : Colors.grey.shade600,
+                                              decoration: item.isDisabled
+                                                  ? TextDecoration.lineThrough
+                                                  : null,
+                                            ),
+                                          ),
+                                        ),
                                       if (monitorSourceLabel != null)
                                         Text(
                                           monitorSourceLabel!,

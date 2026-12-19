@@ -445,6 +445,7 @@ class SubSubjectItem {
   String? linkedQuizTitle;
 
   int? textColor;
+  String? description;
 
   bool get hasLinkedDocument =>
       linkedDocumentGroupId != null &&
@@ -492,6 +493,7 @@ class SubSubjectItem {
     this.linkedQuizFolderId,
     this.linkedQuizTitle,
     this.textColor,
+    this.description,
     this.isExpanded = false,
   })  : id = id ?? generateId(),
         subMateri = subMateri ?? [];
@@ -525,6 +527,7 @@ class SubSubjectItem {
       linkedQuizFolderId: linkedQuizFolderId,
       linkedQuizTitle: linkedQuizTitle,
       textColor: textColor,
+      description: description,
       isExpanded: isExpanded,
     );
   }
@@ -563,6 +566,7 @@ class SubSubjectItem {
       linkedQuizFolderId: json['linkedQuizFolderId'],
       linkedQuizTitle: json['linkedQuizTitle'],
       textColor: json['textColor'],
+      description: json['description'],
       isExpanded: false,
     );
   }
@@ -596,6 +600,7 @@ class SubSubjectItem {
       'linkedQuizFolderId': linkedQuizFolderId,
       'linkedQuizTitle': linkedQuizTitle,
       'textColor': textColor,
+      'description': description,
     };
   }
 

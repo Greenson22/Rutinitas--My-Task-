@@ -50,6 +50,7 @@ class EditItemRelationsDialog extends StatefulWidget {
 
 class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
   late final TextEditingController _editController;
+  late final TextEditingController _descriptionController;
   late final TextEditingController _currentValController;
   late final TextEditingController _targetValController;
   late final TextEditingController _stepValController;
@@ -200,6 +201,9 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
       text: widget.item.checkboxStepValue.toString(),
     );
     _editController = TextEditingController(text: widget.item.subjectName);
+    _descriptionController = TextEditingController(
+      text: widget.item.description ?? '',
+    );
     _currentValController = TextEditingController(
       text: widget.item.currentValue.toString(),
     );
@@ -306,6 +310,7 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
   @override
   void dispose() {
     _editController.dispose();
+    _descriptionController.dispose();
     _currentValController.dispose();
     _targetValController.dispose();
     _stepValController.dispose();
@@ -335,6 +340,17 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
               controller: _editController,
               decoration: const InputDecoration(
                 labelText: 'Nama Sub-Materi',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _descriptionController,
+              minLines: 1,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Keterangan (Opsional)',
+                hintText: 'Tambahkan sub teks keterangan item...',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -1286,6 +1302,8 @@ class _EditItemRelationsDialogState extends State<EditItemRelationsDialog> {
                   int.tryParse(_targetValController.text) ??
                   widget.item.targetValue;
 
+              final descText = _descriptionController.text.trim();
+              widget.item.description = descText.isEmpty ? null : descText;
               widget.item.linkedDocumentGroupId = _localDocGroupId;
               widget.item.linkedDocumentRelativePath = _localDocRelativePath;
               widget.item.linkedDocumentName = _localDocName;
