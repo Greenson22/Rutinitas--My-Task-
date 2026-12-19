@@ -28,6 +28,19 @@ class PromptController extends ChangeNotifier {
   // State hidden per seksi
   final Set<String> _hiddenSections = {};
 
+  // State per-card loading & lazy loading (hanya untuk Prompt Groups)
+  static const String _metaIndexPrefsKey = 'prompt_group_meta_index_v1';
+  final Set<String> _loadingGroupIds = {};
+  final Set<String> _loadedGroupIds = {};
+  final Map<String, File> _groupFileMap = {};
+  Map<String, dynamic> _metaIndex = {};
+  bool _cachedIsEncrypted = false;
+  String? _cachedPassword;
+  int _loadGeneration = 0;
+  bool _showHiddenGroups = false;
+
+  bool isGroupLoading(String groupId) => _loadingGroupIds.contains(groupId);
+
   // STATE BARU: Menyimpan jenis pengurutan aktif ('manual', 'az', 'za')
   String currentSortType = 'manual';
 
@@ -56,12 +69,16 @@ class PromptController extends ChangeNotifier {
       _hiddenSections.contains(sectionName);
 
   Future<void> toggleSectionCollapse(String sectionName) async {
-    if (_collapsedSections.contains(sectionName)) {
+    final bool wasCollapsed = _collapsedSections.contains(sectionName);
+    if (wasCollapsed) {
       _collapsedSections.remove(sectionName);
     } else {
       _collapsedSections.add(sectionName);
     }
     notifyListeners();
+    if (wasCollapsed) {
+      _loadUnloadedGroupsInSection(sectionName);
+    }
     final prefs = await SharedPreferences.getInstance();
     final rememberCollapse =
         prefs.getBool('sections_remember_collapse_state') ?? true;
@@ -70,6 +87,14 @@ class PromptController extends ChangeNotifier {
         'prompt_collapsed_sections',
         jsonEncode(_collapsedSections.toList()),
       );
+    }
+  }
+
+  void setShowHiddenGroups(bool show, BuildContext context) {
+    _showHiddenGroups = show;
+    notifyListeners();
+    if (show) {
+      loadAllPrompts(context);
     }
   }
 
@@ -157,91 +182,132 @@ class PromptController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<PromptGroup?> _loadSinglePromptGroupFromFile(
+    String fileName,
+    File file,
+  ) async {
+    if (!await file.exists()) return null;
+    String content = await file.readAsString();
+
+    try {
+      final trimmedContent = content.trim();
+      bool isRawJson =
+          trimmedContent.startsWith('{') || trimmedContent.startsWith('[');
+
+      if (_cachedIsEncrypted && _cachedPassword != null && !isRawJson) {
+        content = CryptoHelper.decrypt(content, _cachedPassword!);
+      }
+
+      final jsonMap = jsonDecode(content);
+      final parsed = PromptGroup.fromJson(jsonMap);
+      final secName = parsed.sectionName.isEmpty
+          ? 'GENERAL'
+          : parsed.sectionName.toUpperCase();
+      _metaIndex[fileName] = {
+        'isHidden': parsed.isHidden,
+        'sectionName': secName,
+        'title': parsed.title,
+        'icon': parsed.icon,
+        'orderIndex': parsed.orderIndex,
+      };
+      return parsed;
+    } catch (parseError) {
+      debugPrint(
+        "Gagal memuat atau mendecode berkas prompt ${file.path}: $parseError",
+      );
+      return PromptGroup(
+        id: "CORRUPTED_${DateTime.now().millisecondsSinceEpoch}_$fileName",
+        title: fileName,
+        icon: '⚠️',
+        sectionName: 'BERKAS RUSAK / TERKUNCI',
+        isHidden: false,
+        prompts: [],
+      );
+    }
+  }
+
+  Future<void> _loadGroupsIncrementally(
+    List<String> fileNamesToLoad,
+    int generation,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    bool metaChanged = false;
+
+    for (final fileName in fileNamesToLoad) {
+      if (generation != _loadGeneration) return;
+      final file = _groupFileMap[fileName];
+      if (file == null) {
+        _loadingGroupIds.remove(fileName);
+        continue;
+      }
+
+      final loaded = await _loadSinglePromptGroupFromFile(fileName, file);
+      if (generation != _loadGeneration) return;
+
+      _loadingGroupIds.remove(fileName);
+      _loadedGroupIds.add(fileName);
+
+      if (loaded != null) {
+        final idx = _promptGroups.indexWhere((g) => g.id == fileName);
+        if (idx != -1) {
+          _promptGroups[idx] = loaded;
+        } else {
+          _promptGroups.add(loaded);
+        }
+        metaChanged = true;
+      } else {
+        _promptGroups.removeWhere((g) => g.id == fileName);
+      }
+
+      _promptGroups.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      notifyListeners();
+    }
+
+    if (metaChanged) {
+      await prefs.setString(_metaIndexPrefsKey, jsonEncode(_metaIndex));
+    }
+  }
+
+  void _loadUnloadedGroupsInSection(String sectionName) {
+    final normalizedSection = sectionName.toUpperCase();
+    final toLoad = <String>[];
+    for (final group in _promptGroups) {
+      final sec = group.sectionName.isEmpty
+          ? 'GENERAL'
+          : group.sectionName.toUpperCase();
+      if (sec == normalizedSection &&
+          !_loadedGroupIds.contains(group.id) &&
+          !_loadingGroupIds.contains(group.id) &&
+          _groupFileMap.containsKey(group.id)) {
+        _loadingGroupIds.add(group.id);
+        toLoad.add(group.id);
+      }
+    }
+    if (toLoad.isNotEmpty) {
+      notifyListeners();
+      _loadGroupsIncrementally(toLoad, _loadGeneration);
+    }
+  }
+
   // =========================================================================
-  // PERBAIKAN LOGIKA MUAT DATA (MEMATIKAN SEKUENS AUTO-ENCRYPT PAKSA)
+  // PER-CARD LOADING & LAZY LOADING (LEWATI SEKSI TERTUTUP / TERSEMBUNYI)
   // =========================================================================
   Future<void> loadAllPrompts(BuildContext context) async {
-    _isLoading = true;
-    notifyListeners();
+    final int generation = ++_loadGeneration;
     try {
-      final baseDir = await _storageService.getBaseDirSetting();
-      final files = await _storageService.getAllPromptGroups(baseDir);
-
-      // Ambil status konfigurasi enkripsi master sistem saat ini
-      bool isEncrypted = await _storageService.isEncryptionEnabled();
-      String? password = await _storageService.getEncryptionPassword();
-
-      List<PromptGroup> loadedGroups = [];
-
-      for (var file in files) {
-        if (!await file.exists()) continue;
-        String content = await file.readAsString();
-        String fileName = file.path.split('/').last.replaceAll('.json', '');
-
-        try {
-          // Cek bentuk fisik biner teks berkas
-          final trimmedContent = content.trim();
-          bool isRawJson =
-              trimmedContent.startsWith('{') || trimmedContent.startsWith('[');
-
-          if (isEncrypted && password != null) {
-            if (!isRawJson) {
-              // KONDISI 1: Enkripsi sistem ON dan berkas berbentuk ciphertext -> Lakukan dekripsi
-              content = CryptoHelper.decrypt(content, password);
-            } else {
-              // =========================================================================
-              // PERBAIKAN UTAMA: MODUL AUTO-ENCRYPT PAKSA DI SINI TELAH DIHAPUS TOTAL
-              // Berkas mentah JSON yang polos dibiarkan apa adanya tanpa enkripsi paksa sepihak.
-              // =========================================================================
-              debugPrint(
-                "Berkas JSON polos prompt ditemukan dan dibiarkan normal: ${file.path}",
-              );
-            }
-          }
-
-          final jsonMap = jsonDecode(content);
-          loadedGroups.add(PromptGroup.fromJson(jsonMap));
-        } catch (parseError) {
-          debugPrint(
-            "Gagal memuat atau mendecode berkas prompt ${file.path}: $parseError",
-          );
-
-          // MEKANISME CARD MERAH: Masukkan objek mock penanda korup jika benar-benar gagal parse / salah password
-          loadedGroups.add(
-            PromptGroup(
-              id: "CORRUPTED_${DateTime.now().millisecondsSinceEpoch}_$fileName",
-              title: fileName,
-              icon: '⚠️',
-              sectionName:
-                  'BERKAS RUSAK / TERKUNCI', // Seksi pengelompokan card merah
-              isHidden: false,
-              prompts: [],
-            ),
-          );
-        }
-      }
-      _promptGroups = loadedGroups;
-
       final prefs = await SharedPreferences.getInstance();
       final defaultCollapsed =
           prefs.getBool('sections_default_collapsed') ?? false;
       final rememberCollapse =
           prefs.getBool('sections_remember_collapse_state') ?? true;
+
       _collapsedSections.clear();
-      final allSectionNames = {
-        ...loadedGroups.map((g) => g.sectionName),
-        ..._localEmptySections,
-      };
       if (rememberCollapse) {
         final rawCollapsed = prefs.getString('prompt_collapsed_sections');
         if (rawCollapsed != null) {
           final decoded = jsonDecode(rawCollapsed) as List<dynamic>;
           _collapsedSections.addAll(decoded.map((e) => e.toString()));
-        } else if (defaultCollapsed) {
-          _collapsedSections.addAll(allSectionNames);
         }
-      } else if (defaultCollapsed) {
-        _collapsedSections.addAll(allSectionNames);
       }
 
       _hiddenSections.clear();
@@ -251,11 +317,97 @@ class PromptController extends ChangeNotifier {
         _hiddenSections.addAll(decodedHidden.map((e) => e.toString()));
       }
 
-      // Mengurutkan berdasarkan orderIndex
-      _promptGroups.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      final baseDir = await _storageService.getBaseDirSetting();
+      final files = await _storageService.getAllPromptGroups(baseDir);
 
+      _cachedIsEncrypted = await _storageService.isEncryptionEnabled();
+      _cachedPassword = await _storageService.getEncryptionPassword();
+
+      _metaIndex = {};
+      final rawMetaIndex = prefs.getString(_metaIndexPrefsKey);
+      if (rawMetaIndex != null && rawMetaIndex.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawMetaIndex);
+          if (decoded is Map) {
+            _metaIndex.addAll(Map<String, dynamic>.from(decoded));
+          }
+        } catch (_) {}
+      }
+
+      _groupFileMap.clear();
+      _loadedGroupIds.clear();
+      _loadingGroupIds.clear();
+
+      final List<PromptGroup> initialGroups = [];
+      final List<String> filesToLoad = [];
+      final Set<String> discoveredSections = {..._localEmptySections};
+
+      for (var file in files) {
+        final String fileName = file.path.split('/').last.replaceAll('.json', '');
+        _groupFileMap[fileName] = file;
+
+        final meta = _metaIndex[fileName];
+        final bool hasMeta = meta is Map;
+        final bool isHiddenMeta = hasMeta && meta['isHidden'] == true;
+        final String secMeta = hasMeta
+            ? (meta['sectionName'] ?? 'GENERAL').toString().toUpperCase()
+            : 'GENERAL';
+        final String titleMeta = hasMeta
+            ? (meta['title'] ?? fileName).toString()
+            : fileName;
+        final String iconMeta = hasMeta
+            ? (meta['icon'] ?? '💡').toString()
+            : '💡';
+        final int orderMeta = hasMeta && meta['orderIndex'] is int
+            ? meta['orderIndex'] as int
+            : initialGroups.length;
+
+        // Skip file JSON yang group atau seksinya sedang disembunyikan
+        if (!_showHiddenGroups &&
+            hasMeta &&
+            (isHiddenMeta || _hiddenSections.contains(secMeta))) {
+          continue;
+        }
+
+        discoveredSections.add(secMeta);
+
+        initialGroups.add(
+          PromptGroup(
+            id: fileName,
+            title: titleMeta,
+            icon: iconMeta,
+            sectionName: secMeta,
+            isHidden: isHiddenMeta,
+            orderIndex: orderMeta,
+            prompts: [],
+          ),
+        );
+
+        final bool isCollapsed =
+            _collapsedSections.contains(secMeta) ||
+            (!rememberCollapse && defaultCollapsed);
+        if (!isCollapsed) {
+          _loadingGroupIds.add(fileName);
+          filesToLoad.add(fileName);
+        }
+      }
+
+      if (defaultCollapsed &&
+          (!rememberCollapse ||
+              prefs.getString('prompt_collapsed_sections') == null)) {
+        _collapsedSections.addAll(discoveredSections);
+        _loadingGroupIds.clear();
+        filesToLoad.clear();
+      }
+
+      initialGroups.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      _promptGroups = initialGroups;
       _isLoading = false;
       notifyListeners();
+
+      if (filesToLoad.isNotEmpty && generation == _loadGeneration) {
+        await _loadGroupsIncrementally(filesToLoad, generation);
+      }
     } catch (e) {
       _isLoading = false;
       notifyListeners();

@@ -823,6 +823,7 @@ class _PromptScreenState extends State<PromptScreen> {
                 setState(() {
                   _showHiddenSection = !_showHiddenSection;
                 });
+                _controller.setShowHiddenGroups(_showHiddenSection, context);
               },
             ),
             sectionKeys: sectionKeys,
@@ -912,6 +913,54 @@ class _PromptScreenState extends State<PromptScreen> {
             gridItemBuilder:
                 (context, promptGroup, index, items, isLayoutEditMode) {
                   if (index >= items.length) return const SizedBox.shrink();
+
+                  if (_controller.isGroupLoading(promptGroup.id)) {
+                    return InteractiveGridCard(
+                      themeColor: Colors.indigo,
+                      isEditMode: false,
+                      isHiddenStyle:
+                          promptGroup.isHidden ||
+                          _controller.isSectionHidden(
+                            promptGroup.sectionName.isEmpty
+                                ? 'GENERAL'
+                                : promptGroup.sectionName.toUpperCase(),
+                          ),
+                      isFirst: isSearching ? true : (index == 0),
+                      isLast: isSearching ? true : (index == items.length - 1),
+                      onTap: () {},
+                      onLongPress: () {},
+                      onMoveLeft: () {},
+                      onMoveRight: () {},
+                      popupMenuItems: const [],
+                      onPopupSelected: (_) {},
+                      content: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.indigo,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            promptGroup.title,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              color: Colors.grey[600],
+                            ),
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ],
+                      ),
+                    );
+                  }
 
                   final bool isCorrupted = promptGroup.id.startsWith(
                     "CORRUPTED_",
