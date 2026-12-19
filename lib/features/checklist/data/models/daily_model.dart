@@ -777,6 +777,7 @@ class ChecklistSubFolder {
   String icon;
   int orderIndex;
   String sortMode; // 'manual', 'az', 'za', 'time'
+  bool isHidden;
 
   ChecklistSubFolder({
     required this.id,
@@ -785,6 +786,7 @@ class ChecklistSubFolder {
     this.icon = '📁',
     this.orderIndex = 0,
     this.sortMode = 'manual',
+    this.isHidden = false,
   });
 
   factory ChecklistSubFolder.fromJson(Map<String, dynamic> json) {
@@ -796,6 +798,7 @@ class ChecklistSubFolder {
       icon: json['icon'] ?? '📁',
       orderIndex: json['orderIndex'] ?? 0,
       sortMode: json['sortMode'] ?? 'manual',
+      isHidden: json['isHidden'] ?? false,
     );
   }
 
@@ -807,6 +810,7 @@ class ChecklistSubFolder {
       'icon': icon,
       'orderIndex': orderIndex,
       'sortMode': sortMode,
+      'isHidden': isHidden,
     };
   }
 }

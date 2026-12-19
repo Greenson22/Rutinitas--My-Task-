@@ -742,7 +742,8 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
       );
     }
 
-    final foldersHere = currentFolders;
+    final foldersHere =
+        currentFolders.where((f) => _showHiddenItems || !f.isHidden).toList();
     final itemsHere = _sortSubjectsForCurrentLocation(
       currentItems.where((s) => _showHiddenItems || !s.isHidden).toList(),
     );
@@ -826,61 +827,67 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                   ),
                 ]
               : [
-          IconButton(
-            icon: const Icon(Icons.groups_rounded, color: Colors.white),
-            tooltip: 'Daftar Team',
-            onPressed: _showTeamsDialog,
-          ),
-          IconButton(
-            icon: Icon(
-              _showHiddenItems ? Icons.visibility : Icons.visibility_off,
-              color: Colors.white,
-            ),
-            tooltip: _showHiddenItems
-                ? 'Sembunyikan Item Tersembunyi'
-                : 'Tampilkan Item Tersembunyi',
-            onPressed: () {
-              setState(() {
-                _showHiddenItems = !_showHiddenItems;
-              });
-            },
-          ),
           AppPopupMenuButton<String>(
-            icon: Icons.sort_rounded,
+            icon: Icons.more_vert_rounded,
             iconColor: Colors.white,
-            tooltip: 'Urutkan Checklist',
-            onSelected: _setCurrentSortMode,
+            tooltip: 'Opsi',
+            onSelected: (val) {
+              if (val == 'teams') {
+                _showTeamsDialog();
+              } else if (val == 'toggle_hidden') {
+                setState(() {
+                  _showHiddenItems = !_showHiddenItems;
+                });
+              } else if (val.startsWith('sort_')) {
+                _setCurrentSortMode(val.replaceFirst('sort_', ''));
+              }
+            },
             items: [
+              const AppPopupMenuItemData<String>(
+                value: 'teams',
+                icon: Icons.groups_rounded,
+                label: 'Daftar Team',
+              ),
               AppPopupMenuItemData<String>(
-                value: 'manual',
+                value: 'toggle_hidden',
+                icon: _showHiddenItems
+                    ? Icons.visibility
+                    : Icons.visibility_off,
+                label: _showHiddenItems
+                    ? 'Sembunyikan Tersembunyi'
+                    : 'Tampilkan Tersembunyi',
+              ),
+              AppPopupMenuItemData<String>(
+                value: 'sort_manual',
                 icon: _currentSortMode == 'manual'
                     ? Icons.check_rounded
                     : Icons.drag_indicator_rounded,
-                label: 'Manual',
+                label: 'Urutkan: Manual',
                 color: _currentSortMode == 'manual' ? Colors.teal[700] : null,
+                showDividerBefore: true,
               ),
               AppPopupMenuItemData<String>(
-                value: 'az',
+                value: 'sort_az',
                 icon: _currentSortMode == 'az'
                     ? Icons.check_rounded
                     : Icons.sort_by_alpha_rounded,
-                label: 'A-Z',
+                label: 'Urutkan: A-Z',
                 color: _currentSortMode == 'az' ? Colors.teal[700] : null,
               ),
               AppPopupMenuItemData<String>(
-                value: 'za',
+                value: 'sort_za',
                 icon: _currentSortMode == 'za'
                     ? Icons.check_rounded
                     : Icons.sort_by_alpha_rounded,
-                label: 'Z-A',
+                label: 'Urutkan: Z-A',
                 color: _currentSortMode == 'za' ? Colors.teal[700] : null,
               ),
               AppPopupMenuItemData<String>(
-                value: 'time',
+                value: 'sort_time',
                 icon: _currentSortMode == 'time'
                     ? Icons.check_rounded
                     : Icons.access_time_rounded,
-                label: 'Time',
+                label: 'Urutkan: Time',
                 color: _currentSortMode == 'time' ? Colors.teal[700] : null,
               ),
             ],
@@ -1093,58 +1100,86 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
       if (fileCount > 0) '$fileCount file',
     ];
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: Text(folder.icon, style: const TextStyle(fontSize: 22)),
-        title: Text(
-          folder.name,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: countParts.isNotEmpty
-            ? Text(
-                countParts.join(' • '),
-                style: TextStyle(fontSize: 12, color: Colors.grey[700]),
-              )
-            : null,
-        onTap: () => openFolder(folder.id),
-        trailing: AppPopupMenuButton<String>(
-          onSelected: (val) async {
-            if (val == 'rename') {
-              await _showRenameFolderDialog(folder);
-            } else if (val == 'move') {
-              await _showMoveFolderDialog(folder);
-            } else if (val == 'delete') {
-              final ok = await ConfirmDialog.show(
-                context: context,
-                title: 'Hapus Folder',
-                message:
-                    'Folder "${folder.name}" beserta seluruh isinya akan dihapus.',
-                confirmText: 'Hapus',
-              );
-              if (ok) {
-                await deleteFolderAndContents(folder);
+    return Opacity(
+      opacity: folder.isHidden ? 0.55 : 1.0,
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          leading: Text(folder.icon, style: const TextStyle(fontSize: 22)),
+          title: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  folder.name,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (folder.isHidden)
+                Icon(
+                  Icons.visibility_off,
+                  size: 16,
+                  color: Colors.grey[600],
+                ),
+            ],
+          ),
+          subtitle: countParts.isNotEmpty
+              ? Text(
+                  countParts.join(' • '),
+                  style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                )
+              : null,
+          onTap: () => openFolder(folder.id),
+          trailing: AppPopupMenuButton<String>(
+            onSelected: (val) async {
+              if (val == 'rename') {
+                await _showRenameFolderDialog(folder);
+              } else if (val == 'move') {
+                await _showMoveFolderDialog(folder);
+              } else if (val == 'toggle_hide') {
+                setState(() {
+                  folder.isHidden = !folder.isHidden;
+                });
+                await saveGroupData();
+              } else if (val == 'delete') {
+                final ok = await ConfirmDialog.show(
+                  context: context,
+                  title: 'Hapus Folder',
+                  message:
+                      'Folder "${folder.name}" beserta seluruh isinya akan dihapus.',
+                  confirmText: 'Hapus',
+                );
+                if (ok) {
+                  await deleteFolderAndContents(folder);
+                }
               }
-            }
-          },
-          items: const [
-            AppPopupMenuItemData<String>(
-              value: 'rename',
-              icon: Icons.edit_outlined,
-              label: 'Ubah Nama',
-            ),
-            AppPopupMenuItemData<String>(
-              value: 'move',
-              icon: Icons.drive_file_move_outline,
-              label: 'Pindah ke Folder',
-            ),
-            AppPopupMenuItemData<String>(
-              value: 'delete',
-              icon: Icons.delete_outline,
-              label: 'Hapus Folder',
-              isDestructive: true,
-            ),
-          ],
+            },
+            items: [
+              const AppPopupMenuItemData<String>(
+                value: 'rename',
+                icon: Icons.edit_outlined,
+                label: 'Ubah Nama',
+              ),
+              const AppPopupMenuItemData<String>(
+                value: 'move',
+                icon: Icons.drive_file_move_outline,
+                label: 'Pindah ke Folder',
+              ),
+              AppPopupMenuItemData<String>(
+                value: 'toggle_hide',
+                icon: folder.isHidden
+                    ? Icons.visibility
+                    : Icons.visibility_off,
+                label: folder.isHidden ? 'Tampilkan' : 'Sembunyikan',
+              ),
+              const AppPopupMenuItemData<String>(
+                value: 'delete',
+                icon: Icons.delete_outline,
+                label: 'Hapus Folder',
+                isDestructive: true,
+                showDividerBefore: true,
+              ),
+            ],
+          ),
         ),
       ),
     );
