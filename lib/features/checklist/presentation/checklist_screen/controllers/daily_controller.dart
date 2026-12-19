@@ -44,14 +44,28 @@ class DailyController extends ChangeNotifier {
   bool _defaultCollapseState = false;
   bool _hasLoadedDefaultCollapseState = false;
 
+  // State per-card loading (hanya untuk checklist groups)
+  final Set<String> loadingGroupIds = {};
+  final Set<String> _loadedGroupIds = {};
+  final Map<String, File> _groupFileMap = {};
+  String? _cachedPassword;
+  Map<String, dynamic> _metaIndex = {};
+  int _loadGeneration = 0;
+
+  bool isGroupLoading(String groupId) => loadingGroupIds.contains(groupId);
+
   bool isSectionCollapsed(String sectionKey) {
     return _collapsedSections[sectionKey] ?? _defaultCollapseState;
   }
 
   void toggleSectionCollapsed(String sectionKey) {
-    _collapsedSections[sectionKey] = !isSectionCollapsed(sectionKey);
+    final wasCollapsed = isSectionCollapsed(sectionKey);
+    _collapsedSections[sectionKey] = !wasCollapsed;
     notifyListeners();
     _saveCollapsedSections();
+    if (wasCollapsed) {
+      _loadUnloadedGroupsInSection(sectionKey);
+    }
   }
 
   Future<void> _saveCollapsedSections() async {
@@ -89,6 +103,9 @@ class DailyController extends ChangeNotifier {
   void toggleShowHiddenSection() {
     showHiddenSection = !showHiddenSection;
     notifyListeners();
+    if (showHiddenSection) {
+      loadGroupsData(showLoading: true);
+    }
   }
 
   void toggleSectionEditMode() {
@@ -104,12 +121,164 @@ class DailyController extends ChangeNotifier {
     ); // Refresh tanpa loading screen saat mengetik
   }
 
-  // MODIFIKASI: Tambah parameter showLoading agar bisa reload diam-diam di background
-  Future<void> loadGroupsData({bool showLoading = true}) async {
-    if (showLoading) {
-      isLoading = true;
+  void _rebuildGroupedLists() {
+    allGroupRaw.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+
+    final filteredList = allGroupRaw.where((group) {
+      if (searchQuery.isEmpty) return true;
+      return group.groupName.toLowerCase().contains(searchQuery);
+    }).toList();
+
+    final visibleList = filteredList
+        .where((group) => !group.isHidden)
+        .toList();
+    final hiddenList = filteredList.where((group) => group.isHidden).toList();
+
+    groupedVisibleGroup.clear();
+    groupedHiddenGroup.clear();
+
+    for (var section in _localEmptySections) {
+      groupedVisibleGroup[section] = [];
+    }
+
+    for (var group in visibleList) {
+      String kategori = group.sectionCategory.trim().isEmpty
+          ? "Lainnya"
+          : group.sectionCategory;
+      groupedVisibleGroup.putIfAbsent(kategori, () => []);
+      groupedVisibleGroup[kategori]!.add(group);
+    }
+
+    for (var group in hiddenList) {
+      String kategori = group.sectionCategory.trim().isEmpty
+          ? "Lainnya"
+          : group.sectionCategory;
+      groupedHiddenGroup.putIfAbsent(kategori, () => []);
+      groupedHiddenGroup[kategori]!.add(group);
+    }
+
+    hiddenGroup = hiddenList;
+  }
+
+  Future<ChecklistGroup?> _loadSingleGroupFromFile(
+    String fileName,
+    File file,
+  ) async {
+    if (!await file.exists()) return null;
+
+    String jsonString = await file.readAsString();
+    final trimmedContent = jsonString.trim();
+    bool isRawJson =
+        trimmedContent.startsWith('{') || trimmedContent.startsWith('[');
+
+    try {
+      if (!isRawJson) {
+        if (_cachedPassword != null && _cachedPassword!.isNotEmpty) {
+          jsonString = CryptoHelper.decrypt(jsonString, _cachedPassword!);
+        } else {
+          throw Exception("Terkunci: Password sistem tidak tersedia.");
+        }
+      }
+
+      final Map<String, dynamic> jsonMap = jsonDecode(jsonString);
+      jsonMap['id'] = fileName;
+      final ChecklistGroup parsedGroup = ChecklistGroup.fromJson(jsonMap);
+      parsedGroup.isEncrypted = !isRawJson;
+
+      _metaIndex[fileName] = {
+        'isHidden': parsedGroup.isHidden,
+        'sectionCategory': parsedGroup.sectionCategory.trim().isEmpty
+            ? 'Lainnya'
+            : parsedGroup.sectionCategory.trim(),
+        'groupName': parsedGroup.groupName,
+        'icon': parsedGroup.icon,
+        'orderIndex': parsedGroup.orderIndex,
+      };
+
+      return parsedGroup;
+    } catch (error) {
+      debugPrint(
+        "Gagal memuat atau mendekripsi berkas checklist ${file.path}: $error",
+      );
+      return ChecklistGroup(
+        id: "CORRUPTED_${DateTime.now().millisecondsSinceEpoch}_$fileName",
+        groupName: fileName,
+        icon: '⚠️',
+        sectionCategory: 'Berkas Rusak / Terenkripsi',
+        isHidden: false,
+        allList: [],
+      );
+    }
+  }
+
+  Future<void> _loadGroupsIncrementally(
+    List<String> fileNamesToLoad,
+    int generation,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    bool metaChanged = false;
+
+    for (final fileName in fileNamesToLoad) {
+      if (generation != _loadGeneration) return;
+      final file = _groupFileMap[fileName];
+      if (file == null) {
+        loadingGroupIds.remove(fileName);
+        continue;
+      }
+
+      final loaded = await _loadSingleGroupFromFile(fileName, file);
+      if (generation != _loadGeneration) return;
+
+      loadingGroupIds.remove(fileName);
+      _loadedGroupIds.add(fileName);
+
+      if (loaded != null) {
+        final idx = allGroupRaw.indexWhere((g) => g.id == fileName);
+        if (idx != -1) {
+          allGroupRaw[idx] = loaded;
+        } else {
+          allGroupRaw.add(loaded);
+        }
+        metaChanged = true;
+      } else {
+        allGroupRaw.removeWhere((g) => g.id == fileName);
+      }
+
+      _rebuildGroupedLists();
       notifyListeners();
     }
+
+    if (metaChanged) {
+      await prefs.setString(
+        'checklist_group_meta_index_v1',
+        jsonEncode(_metaIndex),
+      );
+    }
+  }
+
+  void _loadUnloadedGroupsInSection(String sectionKey) {
+    final toLoad = <String>[];
+    for (final group in allGroupRaw) {
+      final sec = group.sectionCategory.trim().isEmpty
+          ? 'Lainnya'
+          : group.sectionCategory;
+      if (sec == sectionKey &&
+          !_loadedGroupIds.contains(group.id) &&
+          !loadingGroupIds.contains(group.id) &&
+          _groupFileMap.containsKey(group.id)) {
+        loadingGroupIds.add(group.id);
+        toLoad.add(group.id);
+      }
+    }
+    if (toLoad.isNotEmpty) {
+      notifyListeners();
+      _loadGroupsIncrementally(toLoad, _loadGeneration);
+    }
+  }
+
+  // MODIFIKASI: Muat card secara instan dengan animasi loading per-card, dan lewati yang tidak terlihat
+  Future<void> loadGroupsData({bool showLoading = true}) async {
+    final int generation = ++_loadGeneration;
 
     if (!_hasLoadedDefaultCollapseState) {
       final prefs = await SharedPreferences.getInstance();
@@ -118,7 +287,8 @@ class DailyController extends ChangeNotifier {
       final savedCollapsedJson = prefs.getString(_collapsedSectionsPrefsKey);
       if (savedCollapsedJson != null && savedCollapsedJson.isNotEmpty) {
         try {
-          final decoded = jsonDecode(savedCollapsedJson) as Map<String, dynamic>;
+          final decoded =
+              jsonDecode(savedCollapsedJson) as Map<String, dynamic>;
           for (final entry in decoded.entries) {
             if (entry.value is bool) {
               _collapsedSections.putIfAbsent(
@@ -147,7 +317,6 @@ class DailyController extends ChangeNotifier {
     }
 
     try {
-      // BERIKAN JEDA MIKRO: Menjamin penulisan selesai sepenuhnya di disk storage
       selectedBaseDir = await _storageService.getBaseDirSetting();
       List<File> groupFiles = await _storageService.getAllChecklistGroups(
         selectedBaseDir,
@@ -160,144 +329,98 @@ class DailyController extends ChangeNotifier {
       });
 
       bool isEncrypted = await _storageService.isEncryptionEnabled();
-      String? password = await _storageService.getEncryptionPassword();
-
-      // Sinkronisasikan status enkripsi sistem untuk kontrol UI ikon AppBar
+      _cachedPassword = await _storageService.getEncryptionPassword();
       isGlobalEncryptionEnabled = isEncrypted;
 
-      List<ChecklistGroup> loadedGroups = [];
       final prefs = await SharedPreferences.getInstance();
-      final Map<String, dynamic> metaIndex = {};
+      _metaIndex = {};
       final rawMetaIndex = prefs.getString('checklist_group_meta_index_v1');
       if (rawMetaIndex != null && rawMetaIndex.isNotEmpty) {
         try {
           final decoded = jsonDecode(rawMetaIndex);
           if (decoded is Map) {
-            metaIndex.addAll(Map<String, dynamic>.from(decoded));
+            _metaIndex.addAll(Map<String, dynamic>.from(decoded));
           }
         } catch (_) {}
       }
 
-      for (var file in groupFiles) {
-        if (!await file.exists()) continue;
+      _groupFileMap.clear();
+      if (showLoading) {
+        _loadedGroupIds.clear();
+        loadingGroupIds.clear();
+      }
 
+      final List<ChecklistGroup> initialGroups = [];
+      final List<String> filesToLoad = [];
+
+      for (var file in groupFiles) {
         String fileName = file.path.split('/').last.replaceAll('.json', '');
+        _groupFileMap[fileName] = file;
+
+        final meta = _metaIndex[fileName];
+        final bool hasMeta = meta is Map;
+        final bool isHiddenMeta = hasMeta && meta['isHidden'] == true;
+        final String secMeta = hasMeta
+            ? (meta['sectionCategory'] ?? 'Lainnya').toString()
+            : 'Lainnya';
+        final String nameMeta = hasMeta
+            ? (meta['groupName'] ?? fileName).toString()
+            : fileName;
+        final String iconMeta = hasMeta
+            ? (meta['icon'] ?? '📋').toString()
+            : '📋';
+        final int orderMeta = hasMeta && meta['orderIndex'] is int
+            ? meta['orderIndex'] as int
+            : initialGroups.length;
 
         // Skip file JSON yang group atau section-nya sedang disembunyikan
-        if (!showHiddenSection && metaIndex.containsKey(fileName)) {
-          final meta = metaIndex[fileName];
-          if (meta is Map) {
-            final bool isHiddenMeta = meta['isHidden'] == true;
-            final String secMeta =
-                (meta['sectionCategory'] ?? 'Lainnya').toString();
-            if (isHiddenMeta || isSectionHidden(secMeta)) {
-              continue;
-            }
+        if (!showHiddenSection &&
+            hasMeta &&
+            (isHiddenMeta || isSectionHidden(secMeta))) {
+          continue;
+        }
+
+        final bool alreadyLoaded =
+            !showLoading && _loadedGroupIds.contains(fileName);
+        if (alreadyLoaded) {
+          final existing = allGroupRaw.where((g) => g.id == fileName).toList();
+          if (existing.isNotEmpty) {
+            initialGroups.add(existing.first);
+            continue;
           }
         }
 
-        String jsonString = await file.readAsString();
-        final trimmedContent = jsonString.trim();
-        bool isRawJson =
-            trimmedContent.startsWith('{') || trimmedContent.startsWith('[');
+        // Buat placeholder card langsung agar tidak menunggu di tengah layar
+        initialGroups.add(
+          ChecklistGroup(
+            id: fileName,
+            groupName: nameMeta,
+            icon: iconMeta,
+            sectionCategory: secMeta,
+            isHidden: isHiddenMeta,
+            orderIndex: orderMeta,
+            allList: [],
+          ),
+        );
 
-        try {
-          if (!isRawJson) {
-            if (password != null && password.isNotEmpty) {
-              jsonString = CryptoHelper.decrypt(jsonString, password);
-            } else {
-              throw Exception("Terkunci: Password sistem tidak tersedia.");
-            }
-          }
-
-          // PERBAIKAN MUTLAK: Ambil JSON objek dan paksa ID internalnya agar menggunakan `fileName` murni
-          final Map<String, dynamic> jsonMap = jsonDecode(jsonString);
-          jsonMap['id'] = fileName;
-          final ChecklistGroup parsedGroup = ChecklistGroup.fromJson(jsonMap);
-
-          // Status pembacaan fisik (apakah terenkrip atau raw json) mendikte status memorinya secara absolut
-          parsedGroup.isEncrypted = !isRawJson;
-
-          metaIndex[fileName] = {
-            'isHidden': parsedGroup.isHidden,
-            'sectionCategory': parsedGroup.sectionCategory.trim().isEmpty
-                ? 'Lainnya'
-                : parsedGroup.sectionCategory.trim(),
-          };
-
-          loadedGroups.add(parsedGroup);
-        } catch (error) {
-          debugPrint(
-            "Gagal memuat atau mendekripsi berkas checklist ${file.path}: $error",
-          );
-          // TETAP TAMPILKAN SEBAGAI CARD MOCK UNTUK BERKAS RUSAK
-          loadedGroups.add(
-            ChecklistGroup(
-              id: "CORRUPTED_${DateTime.now().millisecondsSinceEpoch}_$fileName",
-              groupName: fileName,
-              icon: '⚠️',
-              sectionCategory:
-                  'Berkas Rusak / Terenkripsi', // Seksi otomatis khusus berkas bermasalah
-              isHidden: false,
-              allList: [],
-            ),
-          );
+        // Jangan load data dari disk sama sekali jika seksinya sedang ditutup (collapsed)
+        final bool isCollapsed = isSectionCollapsed(secMeta);
+        if (!isCollapsed) {
+          loadingGroupIds.add(fileName);
+          filesToLoad.add(fileName);
         }
       }
 
-      await prefs.setString(
-        'checklist_group_meta_index_v1',
-        jsonEncode(metaIndex),
-      );
-
-      loadedGroups.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
-      allGroupRaw = loadedGroups;
-
-      // INTEGRASI LOGIKA FILTER DAN PENGELOMPOKAN TAMPILAN
-      final filteredList = allGroupRaw.where((group) {
-        if (searchQuery.isEmpty) return true;
-        return group.groupName.toLowerCase().contains(searchQuery);
-      }).toList();
-
-      final visibleList = filteredList
-          .where((group) => !group.isHidden)
-          .toList();
-      final hiddenList = filteredList.where((group) => group.isHidden).toList();
-
-      groupedVisibleGroup.clear();
-      groupedHiddenGroup.clear();
-
-      // Kembalikan struktur seksi kosong lokal terlebih dahulu agar tidak hilang saat re-process
-      for (var section in _localEmptySections) {
-        groupedVisibleGroup[section] = [];
-      }
-
-      for (var group in visibleList) {
-        String kategori = group.sectionCategory.trim().isEmpty
-            ? "Lainnya"
-            : group.sectionCategory;
-        groupedVisibleGroup.putIfAbsent(kategori, () => []);
-        groupedVisibleGroup[kategori]!.add(group);
-      }
-
-      for (var group in hiddenList) {
-        String kategori = group.sectionCategory.trim().isEmpty
-            ? "Lainnya"
-            : group.sectionCategory;
-        groupedHiddenGroup.putIfAbsent(kategori, () => []);
-        groupedHiddenGroup[kategori]!.add(group);
-      }
-
-      hiddenGroup = hiddenList;
-
-      if (showLoading) {
-        isLoading = false;
-      }
+      allGroupRaw = initialGroups;
+      _rebuildGroupedLists();
+      isLoading = false;
       notifyListeners();
-    } catch (e) {
-      if (showLoading) {
-        isLoading = false;
+
+      if (filesToLoad.isNotEmpty && generation == _loadGeneration) {
+        await _loadGroupsIncrementally(filesToLoad, generation);
       }
+    } catch (e) {
+      isLoading = false;
       notifyListeners();
       debugPrint("Error loading groups: $e");
     }
