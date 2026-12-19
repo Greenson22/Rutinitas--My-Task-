@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:rutinitasku/core/presentation/widgets/app_popup_menu.dart';
 import 'package:rutinitasku/core/presentation/widgets/confirm_dialog.dart';
+import 'package:rutinitasku/core/presentation/widgets/move_progress_dialog.dart';
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
 import 'package:rutinitasku/features/checklist/data/services/checklist_history_storage_service.dart';
 import 'package:rutinitasku/features/checklist/presentation/checklist_detail_screen/widgets/checklist_dialog.dart';
@@ -51,6 +52,43 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
   // === STATE SAKELAR GLOBAL: Tampil/Sembunyikan item tersembunyi ===
   bool _showHiddenItems = false;
   bool _isSearchPanelExpanded = false;
+
+  // === STATE MODE EDIT / PILIH MASAL CARD CHECKLIST ===
+  bool _isSelectionMode = false;
+  final Set<String> _selectedSubjectIds = {};
+
+  void _enterSelectionMode(DailySubject subject) {
+    setState(() {
+      _isSelectionMode = true;
+      _selectedSubjectIds.add(subject.id);
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _isSelectionMode = false;
+      _selectedSubjectIds.clear();
+    });
+  }
+
+  void _toggleSubjectSelection(DailySubject subject) {
+    setState(() {
+      if (_selectedSubjectIds.contains(subject.id)) {
+        _selectedSubjectIds.remove(subject.id);
+        if (_selectedSubjectIds.isEmpty) {
+          _isSelectionMode = false;
+        }
+      } else {
+        _selectedSubjectIds.add(subject.id);
+      }
+    });
+  }
+
+  List<DailySubject> _getSelectedSubjects() {
+    return groupSubjects
+        .where((s) => _selectedSubjectIds.contains(s.id))
+        .toList();
+  }
 
   @override
   void initState() {
@@ -456,14 +494,57 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: handleBack,
-          ),
-          title: Text('${currentGroup.icon} ${currentGroup.groupName}'),
-        backgroundColor: Colors.teal[700],
-        foregroundColor: Colors.white,
-        actions: [
+          leading: _isSelectionMode
+              ? IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Keluar Mode Pilih',
+                  onPressed: _exitSelectionMode,
+                )
+              : IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: handleBack,
+                ),
+          title: _isSelectionMode
+              ? Text('${_selectedSubjectIds.length} dipilih')
+              : Text('${currentGroup.icon} ${currentGroup.groupName}'),
+          backgroundColor: _isSelectionMode ? Colors.teal[900] : Colors.teal[700],
+          foregroundColor: Colors.white,
+          actions: _isSelectionMode
+              ? [
+                  AppPopupMenuButton<String>(
+                    iconColor: Colors.white,
+                    tooltip: 'Opsi Pilih Masal',
+                    onSelected: (val) async {
+                      if (val == 'bulk_move') {
+                        await _showBulkMoveOrCopyDialog(isCopy: false);
+                      } else if (val == 'bulk_copy') {
+                        await _showBulkMoveOrCopyDialog(isCopy: true);
+                      } else if (val == 'bulk_delete') {
+                        await _confirmBulkDelete();
+                      }
+                    },
+                    items: const [
+                      AppPopupMenuItemData<String>(
+                        value: 'bulk_move',
+                        icon: Icons.drive_file_move_outline,
+                        label: 'Pindah Masal',
+                      ),
+                      AppPopupMenuItemData<String>(
+                        value: 'bulk_copy',
+                        icon: Icons.copy_all_rounded,
+                        label: 'Salin Masal',
+                      ),
+                      AppPopupMenuItemData<String>(
+                        value: 'bulk_delete',
+                        icon: Icons.delete_outline,
+                        label: 'Hapus Masal',
+                        isDestructive: true,
+                        showDividerBefore: true,
+                      ),
+                    ],
+                  ),
+                ]
+              : [
           IconButton(
             icon: Icon(
               _showHiddenItems ? Icons.visibility : Icons.visibility_off,
@@ -824,16 +905,31 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
             (progressRatio - 0.5) * 2,
           )!;
 
+    final bool isSelected = _selectedSubjectIds.contains(subject.id);
+
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 0,
-      color: Theme.of(context).colorScheme.surface,
+      color: isSelected
+          ? Colors.teal.withValues(alpha: 0.12)
+          : Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: subjectColor, width: 1.5),
+        side: BorderSide(
+          color: isSelected ? Colors.teal.shade700 : subjectColor,
+          width: isSelected ? 2.2 : 1.5,
+        ),
       ),
       child: ListTile(
-        leading: Text(subject.icon, style: const TextStyle(fontSize: 22)),
+        leading: _isSelectionMode
+            ? Icon(
+                isSelected
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: isSelected ? Colors.teal[700] : Colors.grey[500],
+                size: 26,
+              )
+            : Text(subject.icon, style: const TextStyle(fontSize: 22)),
         title: Text(
           subject.subjectName,
           style: TextStyle(
@@ -908,7 +1004,18 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
             ),
           ],
         ),
+        onLongPress: () {
+          if (!_isSelectionMode) {
+            _enterSelectionMode(subject);
+          } else {
+            _toggleSubjectSelection(subject);
+          }
+        },
         onTap: () {
+          if (_isSelectionMode) {
+            _toggleSubjectSelection(subject);
+            return;
+          }
           showDialog(
             context: context,
             builder: (_) => DailyChecklistDialog(
@@ -921,7 +1028,9 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
             ),
           );
         },
-        trailing: AppPopupMenuButton<String>(
+        trailing: _isSelectionMode
+            ? null
+            : AppPopupMenuButton<String>(
           onSelected: (val) async {
             if (val == 'save_today') {
               final history = await _ensureAndLoadHistory(subject);
@@ -1788,6 +1897,278 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         groupSubjects.add(newSubject);
       });
       await saveSingleSubject(newSubject);
+    }
+  }
+
+  // === AKSI MASAL: PINDAH / SALIN / HAPUS ===
+  Future<void> _showBulkMoveOrCopyDialog({required bool isCopy}) async {
+    final selected = _getSelectedSubjects();
+    if (selected.isEmpty) return;
+
+    await _pickFolderStepByStepForBulk(
+      subjects: selected,
+      targetGroup: currentGroup,
+      isCrossGroup: false,
+      isCopy: isCopy,
+      currentFolderIdCursor: currentFolderId,
+    );
+  }
+
+  Future<void> _pickFolderStepByStepForBulk({
+    required List<DailySubject> subjects,
+    required ChecklistGroup targetGroup,
+    required bool isCrossGroup,
+    required bool isCopy,
+    required String? currentFolderIdCursor,
+  }) async {
+    final actionVerb = isCopy ? 'Salin' : 'Pindah';
+    final ChecklistSubFolder? currentFolderObj = currentFolderIdCursor == null
+        ? null
+        : targetGroup.subFolders
+              .cast<ChecklistSubFolder?>()
+              .firstWhere(
+                (f) => f?.id == currentFolderIdCursor,
+                orElse: () => null,
+              );
+
+    final foldersHere = targetGroup.subFolders
+        .where((f) => f.parentId == currentFolderIdCursor)
+        .toList()
+      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+
+    final List<Object> options = [
+      if (!isCrossGroup && currentFolderIdCursor == null) '__cross_group__',
+      if (currentFolderIdCursor != null) '__back__',
+      '__here__',
+      ...foldersHere,
+    ];
+
+    await MoveTargetPickerDialog.showSingleLevel<Object>(
+      context: context,
+      title: isCrossGroup
+          ? '$actionVerb ${subjects.length} ke ${targetGroup.groupName}'
+          : '$actionVerb ${subjects.length} Checklist',
+      subtitleLabel: currentFolderObj == null
+          ? 'Pilih Folder Tujuan (Root):'
+          : 'Folder: ${currentFolderObj.name}',
+      themeColor: Colors.teal[700]!,
+      items: options,
+      itemTitle: (opt) {
+        if (opt == '__cross_group__') {
+          return '$actionVerb ke Group Checklist Lain';
+        }
+        if (opt == '__back__') return 'Kembali ke Folder Induk';
+        if (opt == '__here__') {
+          return currentFolderObj == null
+              ? '$actionVerb ke Root'
+              : '$actionVerb ke "${currentFolderObj.name}"';
+        }
+        return (opt as ChecklistSubFolder).name;
+      },
+      itemSubtitle: (opt) {
+        if (opt == '__cross_group__') return 'Pilih Section → Group → Folder';
+        if (opt == '__back__') return 'Naik satu tingkat';
+        if (opt == '__here__') return 'Simpan di lokasi ini';
+        return 'Buka sub-folder';
+      },
+      itemIcon: Icons.folder_rounded,
+      itemLeadingBuilder: (opt) {
+        if (opt == '__cross_group__') {
+          return Icon(
+            isCopy ? Icons.copy_all_rounded : Icons.drive_file_move_rounded,
+            color: Colors.indigo,
+            size: 20,
+          );
+        }
+        if (opt == '__back__') {
+          return Icon(
+            Icons.arrow_upward_rounded,
+            color: Colors.orange[700],
+            size: 20,
+          );
+        }
+        if (opt == '__here__') {
+          return Icon(
+            currentFolderObj == null
+                ? Icons.home_rounded
+                : Icons.check_circle_outline_rounded,
+            color: Colors.teal[700],
+            size: 20,
+          );
+        }
+        final folder = opt as ChecklistSubFolder;
+        return Text(folder.icon, style: const TextStyle(fontSize: 20));
+      },
+      onSelect: (opt) async {
+        if (opt == '__cross_group__') {
+          await _pickCrossGroupForBulk(subjects: subjects, isCopy: isCopy);
+        } else if (opt == '__back__') {
+          await _pickFolderStepByStepForBulk(
+            subjects: subjects,
+            targetGroup: targetGroup,
+            isCrossGroup: isCrossGroup,
+            isCopy: isCopy,
+            currentFolderIdCursor: currentFolderObj?.parentId,
+          );
+        } else if (opt == '__here__') {
+          final done = await MoveProgressDialog.run<DailySubject>(
+            context: context,
+            items: subjects,
+            title: isCopy ? 'Menyalin Checklist' : 'Memindahkan Checklist',
+            unitLabel: 'checklist',
+            itemLabelBuilder: (s) => s.subjectName,
+            onMoveItem: (subject) async {
+              if (isCopy) {
+                final copyJson = Map<String, dynamic>.from(subject.toJson());
+                final newId =
+                    '${DateTime.now().microsecondsSinceEpoch}_${subjects.indexOf(subject)}';
+                copyJson['id'] = newId;
+                copyJson['folderId'] = currentFolderIdCursor;
+                final copied = DailySubject.fromJson(copyJson);
+                if (!targetGroup.itemIds.contains(copied.id)) {
+                  targetGroup.itemIds.add(copied.id);
+                }
+                await itemStorageService.saveSubject(targetGroup, copied);
+                if (!isCrossGroup && mounted) {
+                  groupSubjects.add(copied);
+                }
+              } else {
+                if (!isCrossGroup) {
+                  await moveSubjectToFolder(subject, currentFolderIdCursor);
+                } else {
+                  subject.folderId = currentFolderIdCursor;
+                  currentGroup.itemIds.remove(subject.id);
+                  if (!targetGroup.itemIds.contains(subject.id)) {
+                    targetGroup.itemIds.add(subject.id);
+                  }
+                  await itemStorageService.saveSubject(targetGroup, subject);
+                  if (mounted) {
+                    groupSubjects.removeWhere((s) => s.id == subject.id);
+                  }
+                }
+              }
+              return true;
+            },
+          );
+
+          await saveGroupData();
+          if (isCrossGroup) {
+            final targetFile = await storageService.getSpecificGroupFile(
+              await storageService.getBaseDirSetting(),
+              targetGroup.id,
+            );
+            await storageService.saveJsonData(
+              targetFile,
+              const JsonEncoder.withIndent('  ').convert(targetGroup.toJson()),
+            );
+          }
+
+          if (mounted) {
+            _exitSelectionMode();
+            if (done) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    isCopy
+                        ? '${subjects.length} checklist berhasil disalin.'
+                        : '${subjects.length} checklist berhasil dipindahkan.',
+                  ),
+                ),
+              );
+            }
+          }
+        } else if (opt is ChecklistSubFolder) {
+          await _pickFolderStepByStepForBulk(
+            subjects: subjects,
+            targetGroup: targetGroup,
+            isCrossGroup: isCrossGroup,
+            isCopy: isCopy,
+            currentFolderIdCursor: opt.id,
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> _pickCrossGroupForBulk({
+    required List<DailySubject> subjects,
+    required bool isCopy,
+  }) async {
+    final files = await storageService.getAllChecklistGroups(
+      await storageService.getBaseDirSetting(),
+    );
+    final List<ChecklistGroup> otherGroups = [];
+    for (final file in files) {
+      try {
+        final raw = await storageService.loadOrInitializeJson(file);
+        final decoded = jsonDecode(raw);
+        final grp = decoded is Map<String, dynamic>
+            ? ChecklistGroup.fromJson(decoded)
+            : ChecklistGroup.fromJson(Map<String, dynamic>.from(decoded as Map));
+        if (grp.id != currentGroup.id) {
+          otherGroups.add(grp);
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    if (otherGroups.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak ada group checklist lain.')),
+      );
+      return;
+    }
+
+    await MoveTargetPickerDialog.showGrouped<ChecklistGroup>(
+      context: context,
+      title: 'Pilih Group Checklist',
+      themeColor: Colors.teal[700]!,
+      items: otherGroups,
+      sectionOf: (g) => g.sectionCategory.trim().isEmpty
+          ? 'Lainnya'
+          : g.sectionCategory.trim(),
+      itemTitle: (g) => g.groupName,
+      itemSubtitle: (g) => '${g.itemIds.length} checklist',
+      onSelect: (selectedGroup) async {
+        await itemStorageService.migrateGroupIfNeeded(selectedGroup);
+        if (!mounted) return;
+        await _pickFolderStepByStepForBulk(
+          subjects: subjects,
+          targetGroup: selectedGroup,
+          isCrossGroup: true,
+          isCopy: isCopy,
+          currentFolderIdCursor: null,
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmBulkDelete() async {
+    final selected = _getSelectedSubjects();
+    if (selected.isEmpty) return;
+
+    final ok = await ConfirmDialog.show(
+      context: context,
+      title: 'Hapus Checklist Masal',
+      message: 'Hapus ${selected.length} checklist yang dipilih?',
+      confirmText: 'Hapus',
+    );
+    if (!ok) return;
+
+    for (final subject in selected) {
+      await itemStorageService.deleteSubject(currentGroup, subject.id);
+      groupSubjects.removeWhere((s) => s.id == subject.id);
+      currentGroup.itemIds.remove(subject.id);
+    }
+    await saveGroupData();
+
+    if (mounted) {
+      _exitSelectionMode();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${selected.length} checklist berhasil dihapus.'),
+        ),
+      );
     }
   }
 }
