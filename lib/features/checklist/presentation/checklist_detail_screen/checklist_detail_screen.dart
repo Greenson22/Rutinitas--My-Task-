@@ -1135,6 +1135,7 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
       opacity: folder.isHidden ? 0.55 : 1.0,
       child: Card(
         margin: const EdgeInsets.only(bottom: 8),
+        color: folder.isHidden ? Colors.grey.withValues(alpha: 0.25) : null,
         child: ListTile(
           leading: Text(folder.icon, style: const TextStyle(fontSize: 22)),
           title: Row(
@@ -1328,16 +1329,24 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
 
     final bool isSelected = _selectedSubjectIds.contains(subject.id);
 
-    return Card(
+    return Opacity(
+      opacity: subject.isHidden ? 0.55 : 1.0,
+      child: Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 0,
       color: isSelected
           ? Colors.teal.withValues(alpha: 0.12)
-          : Theme.of(context).colorScheme.surface,
+          : subject.isHidden
+              ? Colors.grey.withValues(alpha: 0.25)
+              : Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: isSelected ? Colors.teal.shade700 : subjectColor,
+          color: isSelected
+              ? Colors.teal.shade700
+              : subject.isHidden
+                  ? Colors.grey.shade500
+                  : subjectColor,
           width: isSelected ? 2.2 : 1.5,
         ),
       ),
@@ -1585,6 +1594,7 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
           ],
         ),
       ),
+    ),
     );
   }
 
