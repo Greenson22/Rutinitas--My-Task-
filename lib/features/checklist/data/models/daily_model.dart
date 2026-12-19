@@ -774,6 +774,40 @@ class ChecklistSubFolder {
   }
 }
 
+class ChecklistTeam {
+  String id;
+  String name;
+  List<String> subjectIds;
+  String createdAt;
+
+  ChecklistTeam({
+    required this.id,
+    required this.name,
+    List<String>? subjectIds,
+    String? createdAt,
+  }) : subjectIds = subjectIds ?? [],
+       createdAt = createdAt ?? DateTime.now().toIso8601String();
+
+  factory ChecklistTeam.fromJson(Map<String, dynamic> json) {
+    final rawIds = json['subjectIds'] as List? ?? [];
+    return ChecklistTeam(
+      id: json['id'] ?? '',
+      name: json['name'] ?? 'Team Baru',
+      subjectIds: rawIds.map((e) => e.toString()).toList(),
+      createdAt: json['createdAt'],
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'subjectIds': subjectIds,
+      'createdAt': createdAt,
+    };
+  }
+}
+
 class ChecklistGroup {
   String id;
   String groupName;
@@ -782,6 +816,7 @@ class ChecklistGroup {
   List<ChecklistSection> allList;
   List<ChecklistSubFolder> subFolders;
   List<String> itemIds;
+  List<ChecklistTeam> teams;
   bool isHidden;
   bool isEncrypted;
   int orderIndex;
@@ -799,8 +834,10 @@ class ChecklistGroup {
     required this.allList,
     List<ChecklistSubFolder>? subFolders,
     List<String>? itemIds,
+    List<ChecklistTeam>? teams,
   }) : subFolders = subFolders ?? [],
-       itemIds = itemIds ?? [];
+       itemIds = itemIds ?? [],
+       teams = teams ?? [];
 
   void updateSectionCategory(String newSection) {
     sectionCategory = newSection;
@@ -810,6 +847,7 @@ class ChecklistGroup {
     var list = json['semua_list'] as List? ?? [];
     var rawSubFolders = json['sub_folders'] as List? ?? [];
     var rawItemIds = json['item_ids'] as List? ?? [];
+    var rawTeams = json['teams'] as List? ?? [];
     return ChecklistGroup(
       id: json['id'] ?? '',
       groupName: json['nama_hub'] ?? 'Hub Baru',
@@ -824,6 +862,9 @@ class ChecklistGroup {
           .map((i) => ChecklistSubFolder.fromJson(Map<String, dynamic>.from(i)))
           .toList(),
       itemIds: rawItemIds.map((e) => e.toString()).toList(),
+      teams: rawTeams
+          .map((i) => ChecklistTeam.fromJson(Map<String, dynamic>.from(i)))
+          .toList(),
     );
   }
 
@@ -840,6 +881,7 @@ class ChecklistGroup {
       'semua_list': allList.map((e) => e.toJson()).toList(),
       'sub_folders': subFolders.map((e) => e.toJson()).toList(),
       'item_ids': itemIds,
+      'teams': teams.map((e) => e.toJson()).toList(),
     };
   }
 }

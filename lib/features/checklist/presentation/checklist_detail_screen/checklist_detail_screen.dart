@@ -25,6 +25,7 @@ import '../../../../core/presentation/widgets/interactive_section_header.dart';
 import '../../../../core/presentation/widgets/universal_empty_state.dart'; // Using Universal Widget from Core[cite: 5]
 import '../../../../core/presentation/widgets/adaptive_banner_ad.dart'; // <--- IMPORT WIDGET ADMOB BARU
 import 'widgets/checklist_dialog.dart'; // Import Dialog kustom[cite: 5]
+import 'widgets/checklist_teams_dialog.dart';
 import '../daily_tracker_history_screen/daily_tracker_history_screen.dart';
 
 class ChecklistDetailScreen extends StatefulWidget {
@@ -88,6 +89,85 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
     return groupSubjects
         .where((s) => _selectedSubjectIds.contains(s.id))
         .toList();
+  }
+
+  Future<void> _showCreateTeamDialog() async {
+    final selected = _getSelectedSubjects();
+    if (selected.isEmpty) return;
+
+    final teamName = await ChecklistTeamsDialog.showNameInputDialog(
+      context: context,
+      title: 'Jadikan Team',
+      icon: Icons.groups_rounded,
+      confirmText: 'Buat Team',
+      helperText:
+          '${selected.length} checklist terpilih akan digabungkan ke dalam satu team.',
+      hintText: 'Contoh: Team Harian Pagi',
+    );
+
+    if (teamName == null || teamName.isEmpty || !mounted) return;
+
+    final newTeam = ChecklistTeam(
+      id: 'team_${DateTime.now().microsecondsSinceEpoch}',
+      name: teamName,
+      subjectIds: selected.map((s) => s.id).toList(),
+    );
+
+    setState(() {
+      currentGroup.teams.add(newTeam);
+      _isSelectionMode = false;
+      _selectedSubjectIds.clear();
+    });
+    await saveGroupData();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Team "$teamName" berhasil dibuat (${selected.length} checklist).',
+        ),
+        backgroundColor: Colors.teal[700],
+      ),
+    );
+  }
+
+  void _showTeamsDialog() {
+    ChecklistTeamsDialog.show(
+      context: context,
+      teams: currentGroup.teams,
+      subjects: groupSubjects,
+      onOpenSubject: (subject) {
+        showDialog(
+          context: context,
+          builder: (_) => DailyChecklistDialog(
+            subject: subject,
+            allAvailableSubjects: groupSubjects,
+            onDataChanged: () async {
+              await saveSingleSubject(subject);
+              if (mounted) setState(() {});
+            },
+          ),
+        );
+      },
+      onRenameTeam: (team, newName) async {
+        setState(() {
+          team.name = newName;
+        });
+        await saveGroupData();
+      },
+      onDeleteTeam: (team) async {
+        setState(() {
+          currentGroup.teams.removeWhere((t) => t.id == team.id);
+        });
+        await saveGroupData();
+      },
+      onRemoveMember: (team, subjectId) async {
+        setState(() {
+          team.subjectIds.remove(subjectId);
+        });
+        await saveGroupData();
+      },
+    );
   }
 
   // === PENGURUTAN UNIK PER FOLDER / GROUP ===
@@ -656,7 +736,9 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                     iconColor: Colors.white,
                     tooltip: 'Opsi Pilih Masal',
                     onSelected: (val) async {
-                      if (val == 'bulk_move') {
+                      if (val == 'create_team') {
+                        await _showCreateTeamDialog();
+                      } else if (val == 'bulk_move') {
                         await _showBulkMoveOrCopyDialog(isCopy: false);
                       } else if (val == 'bulk_copy') {
                         await _showBulkMoveOrCopyDialog(isCopy: true);
@@ -665,6 +747,11 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                       }
                     },
                     items: const [
+                      AppPopupMenuItemData<String>(
+                        value: 'create_team',
+                        icon: Icons.groups_rounded,
+                        label: 'Jadikan Team',
+                      ),
                       AppPopupMenuItemData<String>(
                         value: 'bulk_move',
                         icon: Icons.drive_file_move_outline,
@@ -686,6 +773,11 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                   ),
                 ]
               : [
+          IconButton(
+            icon: const Icon(Icons.groups_rounded, color: Colors.white),
+            tooltip: 'Daftar Team',
+            onPressed: _showTeamsDialog,
+          ),
           IconButton(
             icon: Icon(
               _showHiddenItems ? Icons.visibility : Icons.visibility_off,
