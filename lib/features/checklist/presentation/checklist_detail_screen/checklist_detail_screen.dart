@@ -722,24 +722,37 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                 ? '${subject.date} - ${subject.endDate}'
                 : subject.date)
             : null;
-    final String firstItemText = subject.subMateri.isNotEmpty
+    final String? firstItemText = subject.subMateri.isNotEmpty
         ? subject.subMateri.first.subjectName
-        : 'Belum ada item';
+        : null;
+    final int totalCount = subject.subMateri.length;
     final int doneCount = subject.subMateri
         .where((item) => item.progress == 'selesai')
         .length;
-    final String progressText = subject.subMateri.isNotEmpty
-        ? '${subject.progress} ($doneCount/${subject.subMateri.length})'
+    final double progressRatio = totalCount > 0
+        ? (doneCount / totalCount).clamp(0.0, 1.0)
+        : (subject.progress == 'selesai' ? 1.0 : 0.0);
+    final String progressText = totalCount > 0
+        ? '${subject.progress} ($doneCount/$totalCount)'
         : subject.progress;
+    final Color subjectColor = Color(subject.backgroundColor);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      color: Color(subject.backgroundColor).withValues(alpha: 0.14),
+      elevation: 0,
+      color: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: subjectColor, width: 1.5),
+      ),
       child: ListTile(
         leading: Text(subject.icon, style: const TextStyle(fontSize: 22)),
         title: Text(
           subject.subjectName,
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            color: subjectColor,
+          ),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -749,19 +762,55 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                 '📅 $dateText',
                 style: TextStyle(fontSize: 12, color: Colors.teal[800]),
               ),
-            Text(
-              '• $firstItemText',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5),
-            ),
-            Text(
-              'Progress: $progressText',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[700],
-                fontWeight: FontWeight.w500,
+            if (firstItemText != null)
+              Text(
+                '• $firstItemText',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5),
               ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Text(
+                  'Progress: $progressText',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey[700],
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: SizedBox(
+                      height: 6,
+                      child: Stack(
+                        children: [
+                          Container(color: Colors.grey.shade200),
+                          if (progressRatio > 0)
+                            FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: progressRatio,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Colors.red.shade500,
+                                      Colors.amber.shade600,
+                                      Colors.green.shade600,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
