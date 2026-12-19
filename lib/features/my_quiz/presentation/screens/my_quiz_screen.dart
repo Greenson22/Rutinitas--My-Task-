@@ -33,34 +33,108 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
   bool _showHiddenGroups = false;
   String _searchQuery = '';
 
+  // State per-card loading & lazy loading (hanya untuk MyQuiz)
+  final Set<String> _loadingGroupIds = {};
+  final Set<String> _loadedGroupIds = {};
+  int _loadGeneration = 0;
+
   @override
   void initState() {
     super.initState();
     _loadData();
   }
 
-  Future<void> _loadData() async {
-    final loaded = await _storage.loadFolders();
-    final counts = <String, ({int folders, int files})>{};
-    for (final folder in loaded) {
+  Future<void> _loadGroupCountsIncrementally(
+    List<QuizFolder> foldersToLoad,
+    int generation,
+  ) async {
+    for (final folder in foldersToLoad) {
+      if (generation != _loadGeneration || !mounted) return;
       final subs = await _storage.loadSubFolders(folder.id);
+      if (generation != _loadGeneration || !mounted) return;
       final items = await _storage.loadQuizItems(folder.id);
-      counts[folder.id] = (
-        folders: subs.where((f) => f.parentId == null).length,
-        files: items.where((q) => q.folderId == null).length,
-      );
+      if (generation != _loadGeneration || !mounted) return;
+
+      setState(() {
+        _groupCounts[folder.id] = (
+          folders: subs.where((f) => f.parentId == null).length,
+          files: items.where((q) => q.folderId == null).length,
+        );
+        _loadingGroupIds.remove(folder.id);
+        _loadedGroupIds.add(folder.id);
+      });
     }
+  }
+
+  void _loadUnloadedGroupsInSection(String sectionKey) {
+    final toLoad = <QuizFolder>[];
+    for (final folder in _folders) {
+      final sec = folder.sectionCategory.isEmpty
+          ? 'Umum'
+          : folder.sectionCategory;
+      if (sec == sectionKey &&
+          !_loadedGroupIds.contains(folder.id) &&
+          !_loadingGroupIds.contains(folder.id)) {
+        _loadingGroupIds.add(folder.id);
+        toLoad.add(folder);
+      }
+    }
+    if (toLoad.isNotEmpty) {
+      setState(() {});
+      _loadGroupCountsIncrementally(toLoad, _loadGeneration);
+    }
+  }
+
+  Future<void> _loadData() async {
+    final int generation = ++_loadGeneration;
     final prefs = await SharedPreferences.getInstance();
     final hiddenList = prefs.getStringList('my_quiz_hidden_sections_v1') ?? [];
-    if (!mounted) return;
+    final collapsedList =
+        prefs.getStringList('my_quiz_collapsed_sections_v1') ?? [];
+    final loaded = await _storage.loadFolders();
+    if (!mounted || generation != _loadGeneration) return;
+
+    _hiddenSections
+      ..clear()
+      ..addAll(hiddenList);
+    _collapsedSections
+      ..clear()
+      ..addAll(collapsedList);
+    _loadingGroupIds.clear();
+    _loadedGroupIds.clear();
+    _groupCounts = {};
+
+    final toLoad = <QuizFolder>[];
+    for (final folder in loaded) {
+      final sec = folder.sectionCategory.isEmpty
+          ? 'Umum'
+          : folder.sectionCategory;
+      final isHidden =
+          !_showHiddenGroups &&
+          (folder.isHidden || _hiddenSections.contains(sec));
+      final isCollapsed = _collapsedSections.contains(sec);
+      if (!isHidden && !isCollapsed) {
+        _loadingGroupIds.add(folder.id);
+        toLoad.add(folder);
+      }
+    }
+
     setState(() {
       _folders = loaded;
-      _groupCounts = counts;
-      _hiddenSections
-        ..clear()
-        ..addAll(hiddenList);
       _isLoading = false;
     });
+
+    if (toLoad.isNotEmpty && generation == _loadGeneration) {
+      await _loadGroupCountsIncrementally(toLoad, generation);
+    }
+  }
+
+  Future<void> _saveCollapsedSections() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      'my_quiz_collapsed_sections_v1',
+      _collapsedSections.toList(),
+    );
   }
 
   Future<void> _saveHiddenSections() async {
@@ -540,7 +614,27 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
         tooltip: _showHiddenGroups
             ? 'Sembunyikan Grup Nonaktif'
             : 'Tampilkan Grup Tersembunyi',
-        onPressed: () => setState(() => _showHiddenGroups = !_showHiddenGroups),
+        onPressed: () {
+          setState(() => _showHiddenGroups = !_showHiddenGroups);
+          if (_showHiddenGroups) {
+            final toLoad = <QuizFolder>[];
+            for (final folder in _folders) {
+              final sec = folder.sectionCategory.isEmpty
+                  ? 'Umum'
+                  : folder.sectionCategory;
+              if (!_collapsedSections.contains(sec) &&
+                  !_loadedGroupIds.contains(folder.id) &&
+                  !_loadingGroupIds.contains(folder.id)) {
+                _loadingGroupIds.add(folder.id);
+                toLoad.add(folder);
+              }
+            }
+            if (toLoad.isNotEmpty) {
+              setState(() {});
+              _loadGroupCountsIncrementally(toLoad, _loadGeneration);
+            }
+          }
+        },
       ),
       emptyStateView: UniversalEmptyState(
         icon: Icons.quiz_outlined,
@@ -574,13 +668,18 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
           isFirst: index == 0,
           isLast: index == sectionKeys.length - 1,
           onToggleCollapse: () {
+            final wasCollapsed = isCollapsed;
             setState(() {
-              if (isCollapsed) {
+              if (wasCollapsed) {
                 _collapsedSections.remove(sectionKey);
               } else {
                 _collapsedSections.add(sectionKey);
               }
             });
+            _saveCollapsedSections();
+            if (wasCollapsed) {
+              _loadUnloadedGroupsInSection(sectionKey);
+            }
           },
           onToggleEdit: () =>
               setState(() => _isSectionEditMode = !_isSectionEditMode),
@@ -591,6 +690,46 @@ class _MyQuizScreenState extends State<MyQuizScreen> {
       },
       gridItemBuilder:
           (context, folder, index, sectionItems, isLayoutEditMode) {
+            if (_loadingGroupIds.contains(folder.id)) {
+              return InteractiveGridCard(
+                themeColor: _themeColor,
+                isEditMode: false,
+                isHiddenStyle: folder.isHidden,
+                isFirst: index == 0,
+                isLast: index == sectionItems.length - 1,
+                onTap: () {},
+                onLongPress: () {},
+                popupMenuItems: const [],
+                onPopupSelected: (_) {},
+                content: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: _themeColor,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      folder.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: Colors.grey[600],
+                      ),
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                  ],
+                ),
+              );
+            }
+
             return InteractiveGridCard(
               themeColor: _themeColor,
               isEditMode: isLayoutEditMode ? true : _isPageEditMode,
