@@ -168,10 +168,19 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         await saveGroupData();
       },
       onResetTeam: (team, members) async {
+        final now = DateTime.now();
+        int changedTypeCount = 0;
+
         void resetRecursive(List<SubSubjectItem> items) {
           for (var item in items) {
+            if (item.applyResetSchedule(now)) {
+              changedTypeCount++;
+            }
             item.progress = 'belum';
-            item.currentValue = 0;
+            item.currentValue =
+                (item.itemType == 'countdown' && item.targetValue > 0)
+                ? item.targetValue
+                : 0;
             if (item.subMateri.isNotEmpty) {
               resetRecursive(item.subMateri);
             }
@@ -189,7 +198,10 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
           await saveSingleSubject(subject);
         }
         await saveGroupData();
-        return 'Team "${team.name}": ${resetNames.length} checklist berhasil direset (${resetNames.join(', ')}).';
+        final typeNote = changedTypeCount > 0
+            ? ' • $changedTypeCount item berubah tipe sesuai jadwal hari ini.'
+            : '';
+        return 'Team "${team.name}": ${resetNames.length} checklist berhasil direset (${resetNames.join(', ')})$typeNote';
       },
       onSaveTodayTeam: (team, members) async {
         final monitorMembers = members.where((s) => s.isMonitorMode).toList();

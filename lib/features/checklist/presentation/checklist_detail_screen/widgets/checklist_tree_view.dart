@@ -11,6 +11,7 @@ import 'package:rutinitasku/features/multimedia/services/multimedia_opener_servi
 import 'package:rutinitasku/features/my_quiz/presentation/screens/my_quiz_play_screen.dart';
 import 'package:rutinitasku/features/my_quiz/presentation/widgets/quiz_target_picker_dialog.dart';
 import '../../../data/models/daily_model.dart';
+import 'reset_schedule_dialog.dart';
 
 class ChecklistTreeView extends StatelessWidget {
   final SubSubjectItem item;
@@ -34,6 +35,7 @@ class ChecklistTreeView extends StatelessWidget {
 
   // Callback untuk kustomisasi Progress angka harian (Menerima parameter string tipe)
   final Function(SubSubjectItem, String)? onToggleItemType;
+  final Function(SubSubjectItem)? onResetScheduleChanged;
   final Function(SubSubjectItem)? onUpdateProgressValue;
   final Map<SubSubjectItem, int>? sessionFilledProgressValues;
 
@@ -72,6 +74,7 @@ class ChecklistTreeView extends StatelessWidget {
     required this.onAddChild,
     required this.onDeleteItem,
     this.onToggleItemType,
+    this.onResetScheduleChanged,
     this.onUpdateProgressValue,
     this.sessionFilledProgressValues,
     this.monitorSourceLabel,
@@ -646,6 +649,15 @@ class ChecklistTreeView extends StatelessWidget {
                         ),
                     ],
                     AppPopupMenuItemData<String>(
+                      value: 'reset_schedule',
+                      label: (item.resetTypeByDay != null &&
+                              item.resetTypeByDay!.isNotEmpty)
+                          ? 'Jadwal Reset (${item.resetTypeByDay!.length} hari)'
+                          : 'Jadwal Tipe Saat Reset',
+                      icon: Icons.event_repeat_rounded,
+                      color: Colors.teal,
+                    ),
+                    AppPopupMenuItemData<String>(
                       value: 'delete',
                       label: monitorSourceLabel != null
                           ? 'Lepas Item'
@@ -748,6 +760,16 @@ class ChecklistTreeView extends StatelessWidget {
                         item,
                         value.replaceFirst('type_', ''),
                       );
+                    } else if (value == 'reset_schedule') {
+                      final result = await ResetScheduleDialog.show(
+                        context: context,
+                        itemName: item.subjectName,
+                        initialSchedule: item.resetTypeByDay,
+                      );
+                      if (result != null) {
+                        item.resetTypeByDay = result.isEmpty ? null : result;
+                        onResetScheduleChanged?.call(item);
+                      }
                     } else if (value == 'delete') {
                       onDeleteItem(item);
                     }
@@ -806,6 +828,7 @@ class ChecklistTreeView extends StatelessWidget {
                         onAddChild: onAddChild,
                         onDeleteItem: onDeleteItem,
                         onToggleItemType: onToggleItemType,
+                        onResetScheduleChanged: onResetScheduleChanged,
                         onUpdateProgressValue: onUpdateProgressValue,
                         sessionFilledProgressValues:
                             sessionFilledProgressValues,

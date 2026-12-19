@@ -447,6 +447,10 @@ class SubSubjectItem {
   int? textColor;
   String? description;
 
+  /// Jadwal perubahan tipe item saat reset berdasarkan hari (1=Senin .. 7=Minggu).
+  /// Nilai: 'normal', 'progress', 'countdown', atau 'disabled'.
+  Map<String, String>? resetTypeByDay;
+
   bool get hasLinkedDocument =>
       linkedDocumentGroupId != null &&
       linkedDocumentGroupId!.isNotEmpty &&
@@ -494,6 +498,7 @@ class SubSubjectItem {
     this.linkedQuizTitle,
     this.textColor,
     this.description,
+    this.resetTypeByDay,
     this.isExpanded = false,
   })  : id = id ?? generateId(),
         subMateri = subMateri ?? [];
@@ -528,6 +533,9 @@ class SubSubjectItem {
       linkedQuizTitle: linkedQuizTitle,
       textColor: textColor,
       description: description,
+      resetTypeByDay: resetTypeByDay != null
+          ? Map<String, String>.from(resetTypeByDay!)
+          : null,
       isExpanded: isExpanded,
     );
   }
@@ -567,6 +575,13 @@ class SubSubjectItem {
       linkedQuizTitle: json['linkedQuizTitle'],
       textColor: json['textColor'],
       description: json['description'],
+      resetTypeByDay: json['resetTypeByDay'] is Map
+          ? Map<String, String>.from(
+              (json['resetTypeByDay'] as Map).map(
+                (k, v) => MapEntry(k.toString(), v.toString()),
+              ),
+            )
+          : null,
       isExpanded: false,
     );
   }
@@ -601,7 +616,29 @@ class SubSubjectItem {
       'linkedQuizTitle': linkedQuizTitle,
       'textColor': textColor,
       'description': description,
+      if (resetTypeByDay != null && resetTypeByDay!.isNotEmpty)
+        'resetTypeByDay': resetTypeByDay,
     };
+  }
+
+  /// Menerapkan perubahan tipe item berdasarkan jadwal hari saat reset.
+  /// Mengembalikan true jika tipe atau status nonaktif berubah.
+  bool applyResetSchedule([DateTime? referenceTime]) {
+    if (resetTypeByDay == null || resetTypeByDay!.isEmpty) return false;
+    final now = referenceTime ?? DateTime.now();
+    final targetType = resetTypeByDay![now.weekday.toString()];
+    if (targetType == null || targetType.isEmpty) return false;
+
+    if (targetType == 'disabled') {
+      final changed = !isDisabled;
+      isDisabled = true;
+      return changed;
+    }
+
+    final changed = isDisabled || itemType != targetType;
+    isDisabled = false;
+    itemType = targetType;
+    return changed;
   }
 
   void updateStatusFromChildren() {

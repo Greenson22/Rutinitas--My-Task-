@@ -1001,6 +1001,10 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
               sourceSubject.subjectName,
             ),
             onToggleItemType: handleToggleItemTypeView,
+            onResetScheduleChanged: (_) {
+              setState(() {});
+              widget.onDataChanged();
+            },
             onUpdateProgressValue: showUpdateProgressValueDialogView,
             sessionFilledProgressValues: _sessionFilledProgressValues,
             onToggleDisable: (target) {
@@ -2767,6 +2771,10 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                                 onDeleteItem: (targetItem) =>
                                     deleteSingleSubMateriView(targetItem),
                                 onToggleItemType: handleToggleItemTypeView,
+            onResetScheduleChanged: (_) {
+              setState(() {});
+              widget.onDataChanged();
+            },
                                 onUpdateProgressValue:
                                     showUpdateProgressValueDialogView,
                                 sessionFilledProgressValues:
@@ -2883,6 +2891,10 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                                     onDeleteItem: (targetItem) =>
                                         deleteSingleSubMateriView(targetItem),
                                     onToggleItemType: handleToggleItemTypeView,
+            onResetScheduleChanged: (_) {
+              setState(() {});
+              widget.onDataChanged();
+            },
                                     onUpdateProgressValue:
                                         showUpdateProgressValueDialogView,
                                     sessionFilledProgressValues:

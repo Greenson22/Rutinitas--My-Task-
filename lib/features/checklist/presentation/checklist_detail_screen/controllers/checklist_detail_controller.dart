@@ -1166,10 +1166,15 @@ abstract class ChecklistDetailController extends State<ChecklistDetailScreen> {
 
     if (!confirm) return false;
 
+    final now = DateTime.now();
     void resetRecursive(List<SubSubjectItem> items) {
       for (var item in items) {
+        item.applyResetSchedule(now);
         item.progress = 'belum';
-        item.currentValue = 0;
+        item.currentValue =
+            (item.itemType == 'countdown' && item.targetValue > 0)
+            ? item.targetValue
+            : 0;
         if (item.subMateri.isNotEmpty) {
           resetRecursive(item.subMateri);
         }
