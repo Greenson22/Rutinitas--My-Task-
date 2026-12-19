@@ -26,8 +26,9 @@ class HistoryBarChart extends StatefulWidget {
 
 class _HistoryBarChartState extends State<HistoryBarChart>
     with SingleTickerProviderStateMixin {
-  static final Set<String> _seenDateKeys = {};
-  final Set<String> _animatingKeys = {};
+  static final Map<String, double> _lastSeenPercentages = {};
+  final Map<String, double> _animStartPercentages = {};
+  final Map<String, double> _animTargetPercentages = {};
   late final AnimationController _controller;
   late final Animation<double> _animation;
 
@@ -47,31 +48,49 @@ class _HistoryBarChartState extends State<HistoryBarChart>
     });
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
-        _seenDateKeys.addAll(_animatingKeys);
-        _animatingKeys.clear();
+        _lastSeenPercentages.addAll(_animTargetPercentages);
+        _animStartPercentages.clear();
+        _animTargetPercentages.clear();
       }
     });
-    _triggerAnimationForNewKeys(widget.dateKeys);
+    _triggerAnimationForChangedKeys();
   }
 
   @override
   void didUpdateWidget(covariant HistoryBarChart oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.dateKeys != widget.dateKeys) {
-      _triggerAnimationForNewKeys(widget.dateKeys);
+    if (oldWidget.dateKeys != widget.dateKeys ||
+        oldWidget.dailyLogs != widget.dailyLogs) {
+      _triggerAnimationForChangedKeys();
     }
   }
 
-  void _triggerAnimationForNewKeys(List<String> keys) {
-    final newKeys = keys.where((k) => !_seenDateKeys.contains(k)).toList();
-    if (newKeys.isEmpty) return;
-    _animatingKeys.addAll(newKeys);
-    _controller.forward(from: 0.0);
+  double _computeRawPercentage(String key) {
+    final entries = widget.dailyLogs[key] ?? [];
+    final total = widget.countTotal(entries);
+    final finished = widget.countFinished(entries);
+    return total > 0 ? (finished / total) * 100 : 0.0;
+  }
+
+  void _triggerAnimationForChangedKeys() {
+    bool hasChanges = false;
+    for (final key in widget.dateKeys) {
+      final target = _computeRawPercentage(key);
+      final previous = _lastSeenPercentages[key];
+      if (previous == null || (previous - target).abs() > 0.01) {
+        _animStartPercentages[key] = previous ?? 0.0;
+        _animTargetPercentages[key] = target;
+        hasChanges = true;
+      }
+    }
+    if (hasChanges) {
+      _controller.forward(from: 0.0);
+    }
   }
 
   @override
   void dispose() {
-    _seenDateKeys.addAll(_animatingKeys);
+    _lastSeenPercentages.addAll(_animTargetPercentages);
     _controller.dispose();
     super.dispose();
   }
@@ -132,13 +151,15 @@ class _HistoryBarChartState extends State<HistoryBarChart>
     final barGroups = <BarChartGroupData>[];
     for (int i = 0; i < dateKeys.length; i++) {
       final key = dateKeys[i];
-      final double animFactor =
-          _animatingKeys.contains(key) ? _animation.value : 1.0;
       final entries = dailyLogs[key] ?? [];
       final total = countTotal(entries);
       final finished = countFinished(entries);
-      final double percentage =
-          (total > 0 ? (finished / total) * 100 : 0.0) * animFactor;
+      final double rawPercentage = total > 0 ? (finished / total) * 100 : 0.0;
+      final double percentage = _animTargetPercentages.containsKey(key)
+          ? _animStartPercentages[key]! +
+              (_animTargetPercentages[key]! - _animStartPercentages[key]!) *
+                  _animation.value
+          : rawPercentage;
 
       final contributingEntries = <({dynamic entry, double weight})>[];
       void collectContributing(List<dynamic> list) {
@@ -175,6 +196,26 @@ class _HistoryBarChartState extends State<HistoryBarChart>
       }
       collectContributing(entries);
 
+      final selectedDescendants = <String>{};
+      final bool isFilteringSingleItem = selectedItemName != null &&
+          selectedItemName != '__ALL__' &&
+          selectedItemName != '__FULL_COMPLETE__';
+      if (isFilteringSingleItem) {
+        void collectDescendants(List<dynamic> list, bool insideSelectedParent) {
+          for (final e in list) {
+            if (e.isDisabled) continue;
+            final bool match =
+                insideSelectedParent || e.itemName == selectedItemName;
+            if (e.children.isEmpty) {
+              if (match) selectedDescendants.add(e.itemName.toString());
+            } else {
+              collectDescendants(e.children, match);
+            }
+          }
+        }
+        collectDescendants(entries, false);
+      }
+
       final List<BarChartRodStackItem> stackItems = [];
       if (contributingEntries.isNotEmpty && percentage > 0) {
         final double totalWeight = contributingEntries.fold<double>(
@@ -187,12 +228,10 @@ class _HistoryBarChartState extends State<HistoryBarChart>
             final double segmentHeight =
                 percentage * (item.weight / totalWeight);
             final Color baseColor = colorFromItemName(item.entry.itemName);
-            final Color effectiveColor =
-                selectedItemName != null &&
-                        selectedItemName != '__ALL__' &&
-                        item.entry.itemName != selectedItemName
-                    ? baseColor.withValues(alpha: 0.18)
-                    : baseColor;
+            final Color effectiveColor = isFilteringSingleItem &&
+                    !selectedDescendants.contains(item.entry.itemName)
+                ? baseColor.withValues(alpha: 0.18)
+                : baseColor;
             stackItems.add(
               BarChartRodStackItem(
                 currentY,

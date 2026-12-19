@@ -664,11 +664,46 @@ class _DailyTrackerHistoryScreenState extends State<DailyTrackerHistoryScreen> {
                         },
                       ),
                       if (_selectedLegendItem != null)
-                        HistoryItemLineChart(
-                          dateKeys: chartDateKeys,
-                          dailyLogs: widget.subject.dailyLogs,
-                          itemName: _selectedLegendItem!,
-                        ),
+                        (() {
+                          final childNames = <String>{};
+                          if (_selectedLegendItem !=
+                                  HistoryColorLegend.allItemsKey &&
+                              _selectedLegendItem !=
+                                  HistoryColorLegend.fullCompleteKey) {
+                            void collectChildren(
+                              List<DailyLogEntry> list,
+                              bool insideParent,
+                            ) {
+                              for (final e in list) {
+                                if (e.isDisabled) continue;
+                                final bool match = insideParent ||
+                                    e.itemName == _selectedLegendItem;
+                                if (e.children.isNotEmpty) {
+                                  collectChildren(e.children, match);
+                                } else if (insideParent) {
+                                  childNames.add(e.itemName);
+                                }
+                              }
+                            }
+                            for (final key in chartDateKeys) {
+                              final entries = widget.subject.dailyLogs[key];
+                              if (entries != null) {
+                                collectChildren(entries, false);
+                              }
+                            }
+                          }
+                          final sortedChildren = childNames.toList()
+                            ..sort(
+                              (a, b) =>
+                                  a.toLowerCase().compareTo(b.toLowerCase()),
+                            );
+                          return HistoryItemLineChart(
+                            dateKeys: chartDateKeys,
+                            dailyLogs: widget.subject.dailyLogs,
+                            itemName: _selectedLegendItem!,
+                            extraItemNames: sortedChildren,
+                          );
+                        })(),
                       const SizedBox(height: 8),
                     ],
                   ),

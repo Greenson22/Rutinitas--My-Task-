@@ -930,15 +930,7 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
               final todayKey =
                   '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
               history.logs[todayKey] = subject.subMateri
-                  .map(
-                    (e) => DailyLogEntry(
-                      itemName: e.subjectName,
-                      progress: e.progress,
-                      itemType: e.itemType,
-                      currentValue: e.currentValue,
-                      targetValue: e.targetValue,
-                    ),
-                  )
+                  .map(DailyLogEntry.fromSubSubjectItem)
                   .toList();
               await ChecklistHistoryStorageService().saveHistory(history);
               await saveSingleSubject(subject);

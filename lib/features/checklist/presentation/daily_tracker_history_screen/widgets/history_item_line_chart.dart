@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../../../data/models/daily_model.dart';
+import '../../../utils/checklist_calculation_helper.dart';
 import '../../../utils/item_color_helper.dart';
 
 /// Menampilkan grafik garis kehadiran dan nilai item checklist terpilih
@@ -9,12 +10,14 @@ class HistoryItemLineChart extends StatelessWidget {
   final List<String> dateKeys;
   final Map<String, List<DailyLogEntry>> dailyLogs;
   final String itemName;
+  final List<String> extraItemNames;
 
   const HistoryItemLineChart({
     super.key,
     required this.dateKeys,
     required this.dailyLogs,
     required this.itemName,
+    this.extraItemNames = const [],
   });
 
   double _getItemValueForDay(List<DailyLogEntry> entries, String targetName) {
@@ -74,39 +77,75 @@ class HistoryItemLineChart extends StatelessWidget {
     if (dateKeys.isEmpty) return const SizedBox.shrink();
 
     final bool isAll = itemName == '__ALL__';
+    final bool isFullComplete = itemName == '__FULL_COMPLETE__';
     final List<String> targetNames =
-        isAll ? _collectAllItemNames() : [itemName];
+        isAll ? _collectAllItemNames() : [itemName, ...extraItemNames];
+    final bool isMultiLine = targetNames.length > 1;
     if (targetNames.isEmpty) return const SizedBox.shrink();
 
-    final Color itemColor = isAll ? Colors.teal : colorFromItemName(itemName);
+    final Color itemColor = isFullComplete
+        ? Colors.green.shade700
+        : isAll
+            ? Colors.teal
+            : colorFromItemName(itemName);
     final lineBarsData = <LineChartBarData>[];
     int presentDays = 0;
 
-    for (final name in targetNames) {
+    if (isFullComplete) {
       final spots = <FlSpot>[];
-      int daysForThis = 0;
       for (int i = 0; i < dateKeys.length; i++) {
         final entries = dailyLogs[dateKeys[i]] ?? [];
-        final double val = _getItemValueForDay(entries, name);
-        if (val > 0) daysForThis++;
-        spots.add(FlSpot(i.toDouble(), val));
+        final double total =
+            ChecklistCalculationHelper.countTotalFromLog(entries);
+        final double finished =
+            ChecklistCalculationHelper.countFinishedFromLog(entries);
+        final double pct =
+            total > 0 ? (finished / total).clamp(0.0, 1.0) * 100.0 : 0.0;
+        if (total > 0 && finished >= total) presentDays++;
+        spots.add(FlSpot(i.toDouble(), pct));
       }
-      if (!isAll) presentDays = daysForThis;
-      final Color lineColor = colorFromItemName(name);
       lineBarsData.add(
         LineChartBarData(
           spots: spots,
           isCurved: true,
           preventCurveOverShooting: true,
-          color: lineColor,
-          barWidth: isAll ? 2.0 : 2.5,
-          dotData: FlDotData(show: dateKeys.length <= 14),
+          color: itemColor,
+          barWidth: 2.5,
+          isStrokeCapRound: true,
+          dotData: const FlDotData(show: false),
           belowBarData: BarAreaData(
-            show: !isAll,
-            color: lineColor.withValues(alpha: 0.15),
+            show: true,
+            color: itemColor.withValues(alpha: 0.12),
           ),
         ),
       );
+    } else {
+      for (final name in targetNames) {
+        final spots = <FlSpot>[];
+        int daysForThis = 0;
+        for (int i = 0; i < dateKeys.length; i++) {
+          final entries = dailyLogs[dateKeys[i]] ?? [];
+          final double val = _getItemValueForDay(entries, name);
+          if (val > 0) daysForThis++;
+          spots.add(FlSpot(i.toDouble(), val));
+        }
+        if (!isAll && name == itemName) presentDays = daysForThis;
+        final Color lineColor = colorFromItemName(name);
+        lineBarsData.add(
+          LineChartBarData(
+            spots: spots,
+            isCurved: true,
+            preventCurveOverShooting: true,
+          color: lineColor,
+          barWidth: isMultiLine ? 2.0 : 2.5,
+          dotData: FlDotData(show: dateKeys.length <= 14),
+          belowBarData: BarAreaData(
+            show: !isMultiLine,
+            color: lineColor.withValues(alpha: 0.15),
+          ),
+          ),
+        );
+      }
     }
 
     final double presencePercent = (presentDays / dateKeys.length) * 100.0;
@@ -131,7 +170,11 @@ class HistoryItemLineChart extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  isAll ? 'Semua Item (${targetNames.length})' : itemName,
+                  isFullComplete
+                      ? 'Selesai 100% (Penuh)'
+                      : isAll
+                          ? 'Semua Item (${targetNames.length})'
+                          : itemName,
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
