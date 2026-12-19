@@ -2097,25 +2097,60 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
 
   Future<void> _showAddChecklistInCurrentFolder() async {
     final controller = TextEditingController();
+    final themeColor = Colors.teal.shade700;
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Checklist Baru'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'Nama checklist'),
+      builder: (ctx) => BasePopupDialog(
+        themeColor: themeColor,
+        titleColor: Colors.white,
+        title: const Row(
+          children: [
+            Icon(Icons.add_task, color: Colors.white, size: 20),
+            SizedBox(width: 8),
+            Text(
+              'Checklist Baru',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Nama checklist',
+              hintText: 'Masukkan nama checklist',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Buat'),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('Batal', style: TextStyle(color: themeColor)),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+                child: const Text('Buat'),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
     if (name != null && name.isNotEmpty) {
