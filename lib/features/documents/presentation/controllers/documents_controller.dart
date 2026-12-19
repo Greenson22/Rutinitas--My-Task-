@@ -40,13 +40,27 @@ class DocumentsController extends ChangeNotifier {
   bool isSectionHidden(String sectionName) =>
       hiddenSections.contains(sectionName);
 
+  // State per-card loading & lazy loading (hanya untuk Document Groups)
+  static const String _metaIndexPrefsKey = 'document_group_meta_index_v1';
+  final Set<String> loadingGroupIds = {};
+  final Set<String> _loadedGroupIds = {};
+  final Map<String, File> _groupFileMap = {};
+  Map<String, dynamic> _metaIndex = {};
+  int _loadGeneration = 0;
+
+  bool isGroupLoading(String groupId) => loadingGroupIds.contains(groupId);
+
   Future<void> toggleSectionCollapse(String sectionName) async {
-    if (collapsedSections.contains(sectionName)) {
+    final bool wasCollapsed = collapsedSections.contains(sectionName);
+    if (wasCollapsed) {
       collapsedSections.remove(sectionName);
     } else {
       collapsedSections.add(sectionName);
     }
     notifyListeners();
+    if (wasCollapsed) {
+      _loadUnloadedGroupsInSection(sectionName);
+    }
     final prefs = await SharedPreferences.getInstance();
     final rememberCollapse =
         prefs.getBool('sections_remember_collapse_state') ?? true;
@@ -81,56 +95,110 @@ class DocumentsController extends ChangeNotifier {
     loadGroupsData();
   }
 
-  Future<void> loadGroupsData() async {
-    isLoading = true;
-    notifyListeners();
+  Future<DocumentGroup?> _loadSingleGroupFromFile(
+    String fName,
+    File f,
+  ) async {
+    if (!await f.exists()) return null;
+    String content = await f.readAsString();
+    final trimmed = content.trim();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        final map = jsonDecode(trimmed);
+        map['id'] = fName;
+        final parsed = DocumentGroup.fromJson(map);
+        _metaIndex[fName] = {
+          'isHidden': parsed.isHidden,
+          'sectionCategory': parsed.sectionCategory,
+          'groupName': parsed.groupName,
+          'icon': parsed.icon,
+          'orderIndex': parsed.orderIndex,
+        };
+        return parsed;
+      } catch (_) {}
+    }
+    return null;
+  }
 
-    try {
-      selectedBaseDir = await storageService.getBaseDirSetting();
-      List<File> files = await storageService.getAllDocumentGroups(
-        selectedBaseDir,
-      );
+  Future<void> _loadGroupsIncrementally(
+    List<String> fileNamesToLoad,
+    int generation,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    bool metaChanged = false;
 
-      List<DocumentGroup> loadedGroups = [];
-      for (var f in files) {
-        if (!await f.exists()) continue;
-        String content = await f.readAsString();
-        String fName = f.path.split('/').last.replaceAll('.json', '');
-
-        final trimmed = content.trim();
-        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-          try {
-            final map = jsonDecode(trimmed);
-            map['id'] = fName;
-            loadedGroups.add(DocumentGroup.fromJson(map));
-          } catch (_) {}
-        }
+    for (final fName in fileNamesToLoad) {
+      if (generation != _loadGeneration) return;
+      final file = _groupFileMap[fName];
+      if (file == null) {
+        loadingGroupIds.remove(fName);
+        continue;
       }
 
-      // <--- BARU: Urutkan data berdasarkan orderIndex sesaat setelah diload
-      loadedGroups.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      final loaded = await _loadSingleGroupFromFile(fName, file);
+      if (generation != _loadGeneration) return;
 
-      allGroupRaw = loadedGroups;
+      final int fileCount = await _fileService.countFiles(fName);
+      if (generation != _loadGeneration) return;
 
+      loadingGroupIds.remove(fName);
+      _loadedGroupIds.add(fName);
+      groupFileCounts[fName] = fileCount;
+
+      if (loaded != null) {
+        final idx = allGroupRaw.indexWhere((g) => g.id == fName);
+        if (idx != -1) {
+          allGroupRaw[idx] = loaded;
+        } else {
+          allGroupRaw.add(loaded);
+        }
+        metaChanged = true;
+      } else {
+        allGroupRaw.removeWhere((g) => g.id == fName);
+      }
+
+      allGroupRaw.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      _groupData();
+    }
+
+    if (metaChanged) {
+      await prefs.setString(_metaIndexPrefsKey, jsonEncode(_metaIndex));
+    }
+  }
+
+  void _loadUnloadedGroupsInSection(String sectionName) {
+    final toLoad = <String>[];
+    for (final group in allGroupRaw) {
+      if (group.sectionCategory == sectionName &&
+          !_loadedGroupIds.contains(group.id) &&
+          !loadingGroupIds.contains(group.id) &&
+          _groupFileMap.containsKey(group.id)) {
+        loadingGroupIds.add(group.id);
+        toLoad.add(group.id);
+      }
+    }
+    if (toLoad.isNotEmpty) {
+      notifyListeners();
+      _loadGroupsIncrementally(toLoad, _loadGeneration);
+    }
+  }
+
+  Future<void> loadGroupsData() async {
+    final int generation = ++_loadGeneration;
+    try {
       final prefs = await SharedPreferences.getInstance();
       final defaultCollapsed =
           prefs.getBool('sections_default_collapsed') ?? false;
       final rememberCollapse =
           prefs.getBool('sections_remember_collapse_state') ?? true;
+
       collapsedSections.clear();
-      final allSectionNames = loadedGroups
-          .map((g) => g.sectionCategory)
-          .toSet();
       if (rememberCollapse) {
         final rawCollapsed = prefs.getString('docs_collapsed_sections');
         if (rawCollapsed != null) {
           final decoded = jsonDecode(rawCollapsed) as List<dynamic>;
           collapsedSections.addAll(decoded.map((e) => e.toString()));
-        } else if (defaultCollapsed) {
-          collapsedSections.addAll(allSectionNames);
         }
-      } else if (defaultCollapsed) {
-        collapsedSections.addAll(allSectionNames);
       }
 
       hiddenSections.clear();
@@ -139,20 +207,102 @@ class DocumentsController extends ChangeNotifier {
         final decodedHidden = jsonDecode(rawHidden) as List<dynamic>;
         hiddenSections.addAll(decodedHidden.map((e) => e.toString()));
       }
-      await _countPhysicalFiles();
+
+      selectedBaseDir = await storageService.getBaseDirSetting();
+      List<File> files = await storageService.getAllDocumentGroups(
+        selectedBaseDir,
+      );
+
+      _metaIndex = {};
+      final rawMetaIndex = prefs.getString(_metaIndexPrefsKey);
+      if (rawMetaIndex != null && rawMetaIndex.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawMetaIndex);
+          if (decoded is Map) {
+            _metaIndex.addAll(Map<String, dynamic>.from(decoded));
+          }
+        } catch (_) {}
+      }
+
+      _groupFileMap.clear();
+      _loadedGroupIds.clear();
+      loadingGroupIds.clear();
+      groupFileCounts.clear();
+
+      final List<DocumentGroup> initialGroups = [];
+      final List<String> filesToLoad = [];
+      final Set<String> discoveredSections = {};
+
+      for (var f in files) {
+        final String fName = f.path.split('/').last.replaceAll('.json', '');
+        _groupFileMap[fName] = f;
+
+        final meta = _metaIndex[fName];
+        final bool hasMeta = meta is Map;
+        final bool isHiddenMeta = hasMeta && meta['isHidden'] == true;
+        final String secMeta = hasMeta
+            ? (meta['sectionCategory'] ?? 'Lainnya').toString()
+            : 'Lainnya';
+        final String nameMeta = hasMeta
+            ? (meta['groupName'] ?? fName).toString()
+            : fName;
+        final String iconMeta = hasMeta
+            ? (meta['icon'] ?? '📁').toString()
+            : '📁';
+        final int orderMeta = hasMeta && meta['orderIndex'] is int
+            ? meta['orderIndex'] as int
+            : initialGroups.length;
+
+        // Skip file JSON yang group atau seksinya sedang disembunyikan
+        if (!showHiddenSection &&
+            hasMeta &&
+            (isHiddenMeta || hiddenSections.contains(secMeta))) {
+          continue;
+        }
+
+        discoveredSections.add(secMeta);
+
+        initialGroups.add(
+          DocumentGroup(
+            id: fName,
+            groupName: nameMeta,
+            icon: iconMeta,
+            sectionCategory: secMeta,
+            isHidden: isHiddenMeta,
+            orderIndex: orderMeta,
+            allList: [],
+          ),
+        );
+
+        final bool isCollapsed =
+            collapsedSections.contains(secMeta) ||
+            (!rememberCollapse && defaultCollapsed);
+        if (!isCollapsed) {
+          loadingGroupIds.add(fName);
+          filesToLoad.add(fName);
+        }
+      }
+
+      if (defaultCollapsed &&
+          (!rememberCollapse ||
+              prefs.getString('docs_collapsed_sections') == null)) {
+        collapsedSections.addAll(discoveredSections);
+        loadingGroupIds.clear();
+        filesToLoad.clear();
+      }
+
+      initialGroups.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      allGroupRaw = initialGroups;
+      isLoading = false;
       _groupData();
+
+      if (filesToLoad.isNotEmpty && generation == _loadGeneration) {
+        await _loadGroupsIncrementally(filesToLoad, generation);
+      }
     } catch (e) {
       debugPrint("Gagal memuat Document Groups: $e");
-    } finally {
       isLoading = false;
       notifyListeners();
-    }
-  }
-
-  Future<void> _countPhysicalFiles() async {
-    groupFileCounts.clear();
-    for (var group in allGroupRaw) {
-      groupFileCounts[group.id] = await _fileService.countFiles(group.id);
     }
   }
 
@@ -248,6 +398,9 @@ class DocumentsController extends ChangeNotifier {
   void toggleShowHiddenSection() {
     showHiddenSection = !showHiddenSection;
     notifyListeners();
+    if (showHiddenSection) {
+      loadGroupsData();
+    }
   }
 
   void togglePageEditMode() {

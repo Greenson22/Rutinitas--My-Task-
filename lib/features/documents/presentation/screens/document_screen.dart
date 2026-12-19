@@ -605,6 +605,50 @@ class _MyDocumentsScreenState extends State<MyDocumentsScreen> {
           );
         },
         gridItemBuilder: (context, group, index, sectionItems, isLayoutEditMode) {
+          if (_controller.isGroupLoading(group.id)) {
+            return InteractiveGridCard(
+              themeColor: _themeColor,
+              isEditMode: false,
+              isHiddenStyle:
+                  group.isHidden ||
+                  _controller.isSectionHidden(group.sectionCategory),
+              isFirst: index == 0,
+              isLast: index == sectionItems.length - 1,
+              onTap: () {},
+              onLongPress: () {},
+              onMoveLeft: () {},
+              onMoveRight: () {},
+              popupMenuItems: const [],
+              onPopupSelected: (_) {},
+              content: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: _themeColor,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    group.groupName,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: Colors.grey[600],
+                    ),
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ],
+              ),
+            );
+          }
+
           int totalDocsCount = _controller.groupFileCounts[group.id] ?? 0;
 
           // =========================================================================
