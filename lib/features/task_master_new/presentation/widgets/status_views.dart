@@ -5,17 +5,126 @@ class TaskMasterLoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircularProgressIndicator(color: Colors.indigo),
-          SizedBox(height: 16),
-          Text(
-            'Memuat data Task Master...',
-            style: TextStyle(fontSize: 13, color: Colors.blueGrey),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        const Row(
+          children: [
+            Expanded(child: _LoadingSummaryCard(label: 'Ringkasan')),
+            SizedBox(width: 12),
+            Expanded(child: _LoadingSummaryCard(label: 'Progres')),
+          ],
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Tugas Hari Ini',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: Colors.grey[700],
           ),
-        ],
+        ),
+        const SizedBox(height: 10),
+        const _LoadingItemCard(label: 'Memuat tugas...'),
+        const _LoadingItemCard(label: 'Memuat tugas...'),
+        const SizedBox(height: 14),
+        Text(
+          'Kategori',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: Colors.grey[700],
+          ),
+        ),
+        const SizedBox(height: 10),
+        const _LoadingItemCard(label: 'Memuat kategori...'),
+        const _LoadingItemCard(label: 'Memuat kategori...'),
+        const _LoadingItemCard(label: 'Memuat kategori...'),
+      ],
+    );
+  }
+}
+
+class _LoadingSummaryCard extends StatelessWidget {
+  const _LoadingSummaryCard({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 1.5,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: Colors.indigo,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey[600],
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadingItemCard extends StatelessWidget {
+  const _LoadingItemCard({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 1.5,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: Colors.indigo,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.grey[600],
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
