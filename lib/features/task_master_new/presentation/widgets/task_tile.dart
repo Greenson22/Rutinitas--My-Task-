@@ -81,10 +81,26 @@ class _TaskTileState extends State<TaskTile> {
 
   Task get task => widget.task;
 
+  DateTime? _latestCompletedAt() {
+    final todayEntry = task.history[widget.todayKey];
+    if (todayEntry != null && todayEntry.count > 0) {
+      return todayEntry.updatedAt;
+    }
+    DateTime? latest;
+    for (final entry in task.history.values) {
+      if (entry.count <= 0) continue;
+      if (latest == null || entry.updatedAt.isAfter(latest)) {
+        latest = entry.updatedAt;
+      }
+    }
+    return latest;
+  }
+
   @override
   Widget build(BuildContext context) {
     final countToday = task.countOn(widget.todayKey);
-    final lastUpdated = task.history[widget.todayKey]?.updatedAt;
+    final lastUpdated = _latestCompletedAt();
+    final isDoneToday = countToday > 0;
     final streak = _streakFor(widget.todayKey);
     final isInactive = !task.isActive;
     final targetMet = isTaskTargetMetToday(task, widget.todayKey);
@@ -158,14 +174,16 @@ class _TaskTileState extends State<TaskTile> {
                           ),
                           const SizedBox(height: 2),
                           _buildSubtitle(countToday, targetMet, kindColor),
-                          if (countToday > 0 && lastUpdated != null) ...[
+                          if (lastUpdated != null) ...[
                             const SizedBox(height: 2),
                             Row(
                               children: [
                                 Icon(
                                   Icons.access_time_rounded,
                                   size: 12,
-                                  color: Colors.teal[600],
+                                  color: isDoneToday
+                                      ? Colors.teal[600]
+                                      : Colors.grey[500],
                                 ),
                                 const SizedBox(width: 4),
                                 Expanded(
@@ -177,7 +195,9 @@ class _TaskTileState extends State<TaskTile> {
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w600,
-                                            color: Colors.teal[700],
+                                            color: isDoneToday
+                                                ? Colors.teal[700]
+                                                : Colors.grey[600],
                                           ),
                                         ),
                                         const TextSpan(text: '  '),
@@ -186,7 +206,9 @@ class _TaskTileState extends State<TaskTile> {
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w600,
-                                            color: Colors.indigo[700],
+                                            color: isDoneToday
+                                                ? Colors.indigo[700]
+                                                : Colors.grey[600],
                                           ),
                                         ),
                                       ],
