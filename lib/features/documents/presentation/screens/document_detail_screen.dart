@@ -18,6 +18,7 @@ import '../../data/models/document_model.dart';
 import '../../data/services/document_checklist_link_service.dart';
 import '../../data/services/document_file_service.dart';
 import '../controllers/documents_controller.dart';
+import '../widgets/zip_preview_dialog.dart';
 import '../widgets/document_emoji_picker.dart';
 
 class DocumentDetailScreen extends StatefulWidget {
@@ -1046,6 +1047,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           file.path,
           type: "application/vnd.android.package-archive",
         );
+      } else if (filePath.endsWith('.zip')) {
+        if (mounted) {
+          await ZipPreviewDialog.show(
+            context: context,
+            zipFile: file,
+            extractTargetDirPath: file.parent.path,
+            onExtracted: _loadPhysicalFiles,
+          );
+        }
       } else {
         if (mounted) {
           await MultimediaOpenerService.openFile(context, file);
