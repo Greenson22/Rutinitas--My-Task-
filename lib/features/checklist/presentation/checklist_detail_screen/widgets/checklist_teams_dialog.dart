@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../../../../core/presentation/widgets/base_popup_dialog.dart';
 import '../../../../../core/presentation/widgets/confirm_dialog.dart';
 import '../../../data/models/daily_model.dart';
@@ -11,6 +12,14 @@ class ChecklistTeamsDialog extends StatefulWidget {
   final Future<void> Function(ChecklistTeam team) onDeleteTeam;
   final Future<void> Function(ChecklistTeam team, String subjectId)
       onRemoveMember;
+  final Future<String> Function(
+    ChecklistTeam team,
+    List<DailySubject> members,
+  ) onResetTeam;
+  final Future<String> Function(
+    ChecklistTeam team,
+    List<DailySubject> members,
+  ) onSaveTodayTeam;
 
   const ChecklistTeamsDialog({
     super.key,
@@ -20,6 +29,8 @@ class ChecklistTeamsDialog extends StatefulWidget {
     required this.onRenameTeam,
     required this.onDeleteTeam,
     required this.onRemoveMember,
+    required this.onResetTeam,
+    required this.onSaveTodayTeam,
   });
 
   static Future<String?> showNameInputDialog({
@@ -54,6 +65,14 @@ class ChecklistTeamsDialog extends StatefulWidget {
     required Future<void> Function(ChecklistTeam team) onDeleteTeam,
     required Future<void> Function(ChecklistTeam team, String subjectId)
         onRemoveMember,
+    required Future<String> Function(
+      ChecklistTeam team,
+      List<DailySubject> members,
+    ) onResetTeam,
+    required Future<String> Function(
+      ChecklistTeam team,
+      List<DailySubject> members,
+    ) onSaveTodayTeam,
   }) {
     return showDialog(
       context: context,
@@ -64,6 +83,8 @@ class ChecklistTeamsDialog extends StatefulWidget {
         onRenameTeam: onRenameTeam,
         onDeleteTeam: onDeleteTeam,
         onRemoveMember: onRemoveMember,
+        onResetTeam: onResetTeam,
+        onSaveTodayTeam: onSaveTodayTeam,
       ),
     );
   }
@@ -101,6 +122,74 @@ class _ChecklistTeamsDialogState extends State<ChecklistTeamsDialog> {
     if (!confirmed) return;
     await widget.onDeleteTeam(team);
     if (mounted) setState(() {});
+  }
+
+  Future<void> _confirmRemoveMember(
+    ChecklistTeam team,
+    DailySubject subject,
+  ) async {
+    final confirmed = await ConfirmDialog.show(
+      context: context,
+      title: 'Keluarkan dari Team?',
+      message:
+          'Checklist "${subject.subjectName}" akan dikeluarkan dari team "${team.name}". Card checklist tidak akan terhapus.',
+      confirmText: 'Keluarkan',
+      themeColor: Colors.orange[800]!,
+    );
+    if (!confirmed) return;
+    await widget.onRemoveMember(team, subject.id);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _confirmResetTeam(
+    ChecklistTeam team,
+    List<DailySubject> members,
+  ) async {
+    if (members.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Team "${team.name}" tidak memiliki checklist.'),
+          backgroundColor: Colors.orange[800],
+        ),
+      );
+      return;
+    }
+    final confirmed = await ConfirmDialog.show(
+      context: context,
+      title: 'Reset Semua Checklist?',
+      message:
+          'Seluruh item pada ${members.length} checklist di dalam team "${team.name}" akan direset ke status "belum" (nilai 0). Riwayat yang sudah tersimpan tetap aman.',
+      confirmText: 'Ya, Reset',
+      themeColor: Colors.teal[700]!,
+      icon: Icons.restart_alt_rounded,
+    );
+    if (!confirmed) return;
+    final summary = await widget.onResetTeam(team, members);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(summary),
+        backgroundColor: Colors.teal[700],
+        duration: const Duration(seconds: 4),
+      ),
+    );
+  }
+
+  Future<void> _handleSaveTodayTeam(
+    ChecklistTeam team,
+    List<DailySubject> members,
+  ) async {
+    final summary = await widget.onSaveTodayTeam(team, members);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(summary),
+        backgroundColor: Colors.indigo[700],
+        duration: const Duration(seconds: 4),
+      ),
+    );
   }
 
   @override
@@ -194,25 +283,50 @@ class _ChecklistTeamsDialogState extends State<ChecklistTeamsDialog> {
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined, size: 18),
-                                tooltip: 'Ubah Nama Team',
-                                onPressed: () => _showRenameDialog(team),
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  Icons.delete_outline,
-                                  size: 18,
-                                  color: Colors.red[700],
-                                ),
-                                tooltip: 'Hapus Team',
-                                onPressed: () => _confirmDeleteTeam(team),
-                              ),
                               Icon(
                                 isExpanded
                                     ? Icons.expand_less
                                     : Icons.expand_more,
                                 color: Colors.grey[700],
+                              ),
+                              AppPopupMenuButton<String>(
+                                tooltip: 'Opsi Team',
+                                onSelected: (val) {
+                                  if (val == 'save_today') {
+                                    _handleSaveTodayTeam(team, members);
+                                  } else if (val == 'reset') {
+                                    _confirmResetTeam(team, members);
+                                  } else if (val == 'rename') {
+                                    _showRenameDialog(team);
+                                  } else if (val == 'delete') {
+                                    _confirmDeleteTeam(team);
+                                  }
+                                },
+                                items: [
+                                  if (members.any((s) => s.isMonitorMode))
+                                    const AppPopupMenuItemData<String>(
+                                      value: 'save_today',
+                                      icon: Icons.save_alt_rounded,
+                                      label: 'Simpan Hari Ini',
+                                    ),
+                                  const AppPopupMenuItemData<String>(
+                                    value: 'reset',
+                                    icon: Icons.restart_alt_rounded,
+                                    label: 'Reset',
+                                  ),
+                                  const AppPopupMenuItemData<String>(
+                                    value: 'rename',
+                                    icon: Icons.edit_outlined,
+                                    label: 'Ubah Nama',
+                                    showDividerBefore: true,
+                                  ),
+                                  const AppPopupMenuItemData<String>(
+                                    value: 'delete',
+                                    icon: Icons.delete_outline,
+                                    label: 'Hapus Team',
+                                    isDestructive: true,
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -258,10 +372,8 @@ class _ChecklistTeamsDialogState extends State<ChecklistTeamsDialog> {
                                     size: 16,
                                   ),
                                   tooltip: 'Keluarkan dari team',
-                                  onPressed: () async {
-                                    await widget.onRemoveMember(team, subj.id);
-                                    if (mounted) setState(() {});
-                                  },
+                                  onPressed: () =>
+                                      _confirmRemoveMember(team, subj),
                                 ),
                                 onTap: () {
                                   Navigator.pop(context);

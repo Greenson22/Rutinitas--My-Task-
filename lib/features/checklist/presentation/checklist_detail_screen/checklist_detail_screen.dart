@@ -167,6 +167,47 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         });
         await saveGroupData();
       },
+      onResetTeam: (team, members) async {
+        void resetRecursive(List<SubSubjectItem> items) {
+          for (var item in items) {
+            item.progress = 'belum';
+            item.currentValue = 0;
+            if (item.subMateri.isNotEmpty) {
+              resetRecursive(item.subMateri);
+            }
+          }
+        }
+
+        final resetNames = <String>[];
+        setState(() {
+          for (final subject in members) {
+            resetRecursive(subject.subMateri);
+            resetNames.add(subject.subjectName);
+          }
+        });
+        for (final subject in members) {
+          await saveSingleSubject(subject);
+        }
+        await saveGroupData();
+        return 'Team "${team.name}": ${resetNames.length} checklist berhasil direset (${resetNames.join(', ')}).';
+      },
+      onSaveTodayTeam: (team, members) async {
+        final monitorMembers = members.where((s) => s.isMonitorMode).toList();
+        if (monitorMembers.isEmpty) {
+          return 'Team "${team.name}" tidak memiliki checklist tipe Monitor.';
+        }
+        final savedDetails = <String>[];
+        for (final subject in monitorMembers) {
+          final dateLabel = await saveTodayLog(subject);
+          await saveSingleSubject(subject);
+          savedDetails.add('${subject.subjectName} ($dateLabel)');
+        }
+        final skippedCount = members.length - monitorMembers.length;
+        final skippedNote = skippedCount > 0
+            ? ' • $skippedCount non-monitor dilewati.'
+            : '';
+        return 'Team "${team.name}": ${savedDetails.length} checklist Monitor disimpan hari ini (${savedDetails.join(', ')})$skippedNote';
+      },
     );
   }
 
