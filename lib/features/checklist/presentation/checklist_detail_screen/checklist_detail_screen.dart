@@ -729,13 +729,37 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
     final int doneCount = subject.subMateri
         .where((item) => item.progress == 'selesai')
         .length;
+    double progressSum = 0.0;
+    for (final item in subject.subMateri) {
+      if (item.progress == 'selesai') {
+        progressSum += 1.0;
+      } else if (item.itemType == 'progress' && item.targetValue > 0) {
+        progressSum += (item.currentValue / item.targetValue).clamp(0.0, 1.0);
+      } else if (item.itemType == 'countdown' && item.targetValue > 0) {
+        progressSum +=
+            ((item.targetValue - item.currentValue) / item.targetValue)
+                .clamp(0.0, 1.0);
+      }
+    }
     final double progressRatio = totalCount > 0
-        ? (doneCount / totalCount).clamp(0.0, 1.0)
+        ? (progressSum / totalCount).clamp(0.0, 1.0)
         : (subject.progress == 'selesai' ? 1.0 : 0.0);
+    final int progressPercent = (progressRatio * 100).round();
     final String progressText = totalCount > 0
-        ? '${subject.progress} ($doneCount/$totalCount)'
-        : subject.progress;
+        ? '${subject.progress} ($doneCount/$totalCount) • $progressPercent%'
+        : '${subject.progress} • $progressPercent%';
     final Color subjectColor = Color(subject.backgroundColor);
+    final Color progressBarColor = progressRatio < 0.5
+        ? Color.lerp(
+            Colors.red.shade500,
+            Colors.amber.shade600,
+            progressRatio * 2,
+          )!
+        : Color.lerp(
+            Colors.amber.shade600,
+            Colors.green.shade600,
+            (progressRatio - 0.5) * 2,
+          )!;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -769,48 +793,33 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12.5),
               ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Text(
-                  'Progress: $progressText',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[700],
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: SizedBox(
-                      height: 6,
-                      child: Stack(
-                        children: [
-                          Container(color: Colors.grey.shade200),
-                          if (progressRatio > 0)
-                            FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: progressRatio,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Colors.red.shade500,
-                                      Colors.amber.shade600,
-                                      Colors.green.shade600,
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(
+                height: 6,
+                width: double.infinity,
+                child: Stack(
+                  children: [
+                    Container(color: Colors.grey.shade200),
+                    if (progressRatio > 0)
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: progressRatio,
+                        child: Container(color: progressBarColor),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Progress: $progressText',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.grey[700],
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
