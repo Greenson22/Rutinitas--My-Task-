@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../data/models/daily_model.dart';
 import '../../../utils/item_color_helper.dart';
 
-class HistoryBarChart extends StatelessWidget {
+class HistoryBarChart extends StatefulWidget {
   final List<String> dateKeys; // sorted ascending, 'yyyy-MM-dd'
   final Map<String, List<DailyLogEntry>> dailyLogs;
   final double Function(List<DailyLogEntry>) countTotal;
@@ -19,6 +19,62 @@ class HistoryBarChart extends StatelessWidget {
     required this.countFinished,
     this.selectedItemName,
   });
+
+  @override
+  State<HistoryBarChart> createState() => _HistoryBarChartState();
+}
+
+class _HistoryBarChartState extends State<HistoryBarChart>
+    with SingleTickerProviderStateMixin {
+  static final Set<String> _seenDateKeys = {};
+  final Set<String> _animatingKeys = {};
+  late final AnimationController _controller;
+  late final Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    );
+    _animation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    _controller.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        _seenDateKeys.addAll(_animatingKeys);
+        _animatingKeys.clear();
+      }
+    });
+    _triggerAnimationForNewKeys(widget.dateKeys);
+  }
+
+  @override
+  void didUpdateWidget(covariant HistoryBarChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dateKeys != widget.dateKeys) {
+      _triggerAnimationForNewKeys(widget.dateKeys);
+    }
+  }
+
+  void _triggerAnimationForNewKeys(List<String> keys) {
+    final newKeys = keys.where((k) => !_seenDateKeys.contains(k)).toList();
+    if (newKeys.isEmpty) return;
+    _animatingKeys.addAll(newKeys);
+    _controller.forward(from: 0.0);
+  }
+
+  @override
+  void dispose() {
+    _seenDateKeys.addAll(_animatingKeys);
+    _controller.dispose();
+    super.dispose();
+  }
 
   String _formatBottomTitle(String dateKey, bool showMonth) {
     try {
@@ -43,6 +99,12 @@ class HistoryBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dateKeys = widget.dateKeys;
+    final dailyLogs = widget.dailyLogs;
+    final countTotal = widget.countTotal;
+    final countFinished = widget.countFinished;
+    final selectedItemName = widget.selectedItemName;
+
     if (dateKeys.isEmpty) {
       return SizedBox(
         height: 180,
@@ -70,10 +132,13 @@ class HistoryBarChart extends StatelessWidget {
     final barGroups = <BarChartGroupData>[];
     for (int i = 0; i < dateKeys.length; i++) {
       final key = dateKeys[i];
+      final double animFactor =
+          _animatingKeys.contains(key) ? _animation.value : 1.0;
       final entries = dailyLogs[key] ?? [];
       final total = countTotal(entries);
       final finished = countFinished(entries);
-      final double percentage = total > 0 ? (finished / total) * 100 : 0.0;
+      final double percentage =
+          (total > 0 ? (finished / total) * 100 : 0.0) * animFactor;
 
       final contributingEntries = <({dynamic entry, double weight})>[];
       void collectContributing(List<dynamic> list) {
@@ -88,12 +153,17 @@ class HistoryBarChart extends StatelessWidget {
           if (e.children.isEmpty) {
             if (e.progress == 'selesai') {
               contributingEntries.add((entry: e, weight: 1.0));
-            } else if ((e.itemType == 'progress' ||
-                    e.itemType == 'countdown') &&
-                e.targetValue > 0 &&
-                e.currentValue > 0) {
+            } else if (e.itemType == 'progress' && e.targetValue > 0) {
               final double ratio =
                   (e.currentValue / e.targetValue).clamp(0.0, 1.0).toDouble();
+              if (ratio > 0) {
+                contributingEntries.add((entry: e, weight: ratio));
+              }
+            } else if (e.itemType == 'countdown' && e.targetValue > 0) {
+              final double ratio =
+                  ((e.targetValue - e.currentValue) / e.targetValue)
+                      .clamp(0.0, 1.0)
+                      .toDouble();
               if (ratio > 0) {
                 contributingEntries.add((entry: e, weight: ratio));
               }

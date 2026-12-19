@@ -1049,44 +1049,132 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setDialogState) {
             dialogSetState = setDialogState;
-            return AlertDialog(
+            final themeColor =
+                isDone ? Colors.green.shade700 : Colors.teal.shade700;
+            return BasePopupDialog(
+              themeColor: themeColor,
+              titleColor: Colors.white,
               title: Row(
                 children: [
                   Icon(
                     isDone ? Icons.check_circle_rounded : Icons.sync_rounded,
-                    color: isDone ? Colors.green[700] : Colors.teal[700],
+                    color: Colors.white,
+                    size: 20,
                   ),
                   const SizedBox(width: 8),
-                  Text(isDone ? 'Migrasi History Selesai' : 'Migrasi History'),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!isDone) ...[
-                    LinearProgressIndicator(color: Colors.teal[700]),
-                    const SizedBox(height: 12),
-                    Text(statusMessage, style: const TextStyle(fontSize: 13)),
-                  ] else if (migratedFile != null) ...[
-                    const Text(
-                      'History lama berhasil dimigrasikan:',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                  Text(
+                    isDone ? 'Migrasi History Selesai' : 'Migrasi History',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(height: 8),
-                    Text('• Nama History: ${migratedFile!.name}'),
-                    Text('• File JSON: ${migratedFile!.id}.json'),
-                    Text('• Jumlah hari log: ${migratedFile!.logs.length}'),
-                  ],
+                  ),
                 ],
               ),
-              actions: [
-                if (isDone)
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('OK'),
-                  ),
-              ],
+              content: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!isDone) ...[
+                      LinearProgressIndicator(color: themeColor),
+                      const SizedBox(height: 12),
+                      Text(
+                        statusMessage,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ] else if (migratedFile != null) ...[
+                      const Text(
+                        'History lama berhasil dimigrasikan:',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 10),
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '• Nama History: ',
+                              style: TextStyle(
+                                color: Colors.grey.shade700,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            TextSpan(
+                              text: migratedFile!.name,
+                              style: TextStyle(
+                                color: Colors.teal.shade800,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '• File JSON: ',
+                              style: TextStyle(
+                                color: Colors.grey.shade700,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            TextSpan(
+                              text: '${migratedFile!.id}.json',
+                              style: TextStyle(
+                                color: Colors.indigo.shade700,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '• Jumlah hari log: ',
+                              style: TextStyle(
+                                color: Colors.grey.shade700,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            TextSpan(
+                              text: '${migratedFile!.logs.length}',
+                              style: TextStyle(
+                                color: Colors.green.shade800,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              footer: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (isDone)
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: themeColor,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('OK'),
+                      ),
+                  ],
+                ),
+              ),
             );
           },
         ),
