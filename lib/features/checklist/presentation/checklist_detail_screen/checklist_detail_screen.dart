@@ -792,6 +792,32 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                     onSelected: (val) async {
                       if (val == 'create_team') {
                         await _showCreateTeamDialog();
+                      } else if (val == 'bulk_toggle_hide') {
+                        final selected = _getSelectedSubjects();
+                        if (selected.isNotEmpty) {
+                          final shouldShow = selected.every((s) => s.isHidden);
+                          setState(() {
+                            for (final s in selected) {
+                              s.isHidden = !shouldShow;
+                            }
+                            _isSelectionMode = false;
+                            _selectedSubjectIds.clear();
+                          });
+                          for (final s in selected) {
+                            await saveSingleSubject(s);
+                          }
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  shouldShow
+                                      ? '${selected.length} checklist berhasil ditampilkan.'
+                                      : '${selected.length} checklist berhasil disembunyikan.',
+                                ),
+                              ),
+                            );
+                          }
+                        }
                       } else if (val == 'bulk_move') {
                         await _showBulkMoveOrCopyDialog(isCopy: false);
                       } else if (val == 'bulk_copy') {
@@ -805,6 +831,11 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                         value: 'create_team',
                         icon: Icons.groups_rounded,
                         label: 'Jadikan Team',
+                      ),
+                      AppPopupMenuItemData<String>(
+                        value: 'bulk_toggle_hide',
+                        icon: Icons.visibility_off_outlined,
+                        label: 'Sembunyikan Masal',
                       ),
                       AppPopupMenuItemData<String>(
                         value: 'bulk_move',
@@ -1499,6 +1530,11 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
               if (mounted) setState(() {});
             } else if (val == 'move') {
               await _showMoveSubjectDialog(subject);
+            } else if (val == 'toggle_hide') {
+              setState(() {
+                subject.isHidden = !subject.isHidden;
+              });
+              await saveSingleSubject(subject);
             } else if (val == 'delete') {
               final ok = await ConfirmDialog.show(
                 context: context,
@@ -1516,27 +1552,35 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
               }
             }
           },
-          items: const [
-            AppPopupMenuItemData<String>(
+          items: [
+            const AppPopupMenuItemData<String>(
               value: 'save_today',
               icon: Icons.today_rounded,
               label: 'Simpan Hari Ini',
             ),
-            AppPopupMenuItemData<String>(
+            const AppPopupMenuItemData<String>(
               value: 'history',
               icon: Icons.history_rounded,
               label: 'Lihat History',
             ),
-            AppPopupMenuItemData<String>(
+            const AppPopupMenuItemData<String>(
               value: 'move',
               icon: Icons.drive_file_move_outline,
               label: 'Pindah ke Folder',
             ),
             AppPopupMenuItemData<String>(
+              value: 'toggle_hide',
+              icon: subject.isHidden
+                  ? Icons.visibility
+                  : Icons.visibility_off,
+              label: subject.isHidden ? 'Tampilkan' : 'Sembunyikan',
+            ),
+            const AppPopupMenuItemData<String>(
               value: 'delete',
               icon: Icons.delete_outline,
               label: 'Hapus',
               isDestructive: true,
+              showDividerBefore: true,
             ),
           ],
         ),
