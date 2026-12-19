@@ -2470,6 +2470,176 @@ class _DailyChecklistDialogState extends ChecklistDialogController {
                                       horizontal: 4,
                                     ),
                                     itemCount: widget.subject.subMateri.length,
+                                    footer: (!hideFinishedItems &&
+                                            widget.subject.subMateri.any(
+                                              (i) => i.progress == 'selesai',
+                                            ))
+                                        ? Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  vertical: 8.0,
+                                                  horizontal: 16.0,
+                                                ),
+                                                child: InkWell(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  onTap: () => setState(
+                                                    () => _showFinishedItems =
+                                                        !_showFinishedItems,
+                                                  ),
+                                                  child: Padding(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      vertical: 4.0,
+                                                    ),
+                                                    child: Row(
+                                                      children: [
+                                                        const Expanded(
+                                                          child: Divider(
+                                                            thickness: 1.5,
+                                                            color: Colors.green,
+                                                          ),
+                                                        ),
+                                                        Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 10.0,
+                                                          ),
+                                                          child: Row(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              Text(
+                                                                'List Telah Selesai (${widget.subject.subMateri.where((i) => i.progress == 'selesai').length})',
+                                                                style:
+                                                                    const TextStyle(
+                                                                  fontSize: 12,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  color: Colors
+                                                                      .green,
+                                                                ),
+                                                              ),
+                                                              const SizedBox(
+                                                                width: 4,
+                                                              ),
+                                                              Icon(
+                                                                _showFinishedItems
+                                                                    ? Icons
+                                                                          .keyboard_arrow_down_rounded
+                                                                    : Icons
+                                                                          .keyboard_arrow_right_rounded,
+                                                                size: 18,
+                                                                color: Colors
+                                                                    .green,
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        const Expanded(
+                                                          child: Divider(
+                                                            thickness: 1.5,
+                                                            color: Colors.green,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              if (_showFinishedItems)
+                                                ...List.generate(
+                                                  widget
+                                                      .subject
+                                                      .subMateri
+                                                      .length,
+                                                  (index) {
+                                                    final item = widget
+                                                        .subject
+                                                        .subMateri[index];
+                                                    if (item.progress !=
+                                                        'selesai') {
+                                                      return const SizedBox
+                                                          .shrink();
+                                                    }
+                                                    return ChecklistTreeView(
+                                                      item: item,
+                                                      depth: 0,
+                                                      isEditMode: isEditMode,
+                                                      selectedItems:
+                                                          selectedItems,
+                                                      highlightedItem:
+                                                          highlightedItem,
+                                                      isFirst: index == 0,
+                                                      isLast: index ==
+                                                          widget
+                                                                  .subject
+                                                                  .subMateri
+                                                                  .length -
+                                                              1,
+                                                      resolvePrerequisitePercentage:
+                                                          _resolvePrerequisitePercentage,
+                                                      onSelectItem:
+                                                          (target, add) =>
+                                                              setState(
+                                                        () => add
+                                                            ? selectedItems.add(
+                                                                target,
+                                                              )
+                                                            : selectedItems
+                                                                .remove(target),
+                                                      ),
+                                                      onMoveOrder:
+                                                          moveItemOrder,
+                                                      onEditName:
+                                                          (targetItem) =>
+                                                              showEditNameDialogView(
+                                                        targetItem,
+                                                      ),
+                                                      onLongPressToggle: () =>
+                                                          setState(() {
+                                                        isEditMode =
+                                                            !isEditMode;
+                                                        selectedItems.clear();
+                                                      }),
+                                                      onCheckStatusChanged:
+                                                          handleCheckStatusChanged,
+                                                      onTapToggleStatus:
+                                                          handleTapToggleStatusView,
+                                                      onAddChild:
+                                                          (targetItem) =>
+                                                              addChildSubMateriDialogView(
+                                                        targetItem,
+                                                      ),
+                                                      onDeleteItem:
+                                                          (targetItem) =>
+                                                              deleteSingleSubMateriView(
+                                                        targetItem,
+                                                      ),
+                                                      onToggleItemType:
+                                                          handleToggleItemTypeView,
+                                                      onUpdateProgressValue:
+                                                          showUpdateProgressValueDialogView,
+                                                      sessionFilledProgressValues:
+                                                          _sessionFilledProgressValues,
+                                                      onToggleDisable:
+                                                          handleToggleDisableItem,
+                                                      onToggleExpansion:
+                                                          toggleItemExpansion,
+                                                      resolveExternalAccumulationText:
+                                                          _resolveExternalAccumulationText,
+                                                    );
+                                                  },
+                                                ),
+                                            ],
+                                          )
+                                        : null,
                                     onReorder: (oldIndex, newIndex) =>
                                         _reorderSubMateriList(
                                       widget.subject.subMateri,
