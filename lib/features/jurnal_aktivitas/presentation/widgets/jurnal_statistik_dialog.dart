@@ -759,7 +759,7 @@ class _JurnalStatistikDialogState extends State<JurnalStatistikDialog> {
                               ),
                             const SizedBox(height: 10),
                             SizedBox(
-                              height: 190,
+                              height: 230,
                               child: Builder(
                                 builder: (context) {
                                   // Inisialisasi ScrollController baru setiap kali build dipanggil
