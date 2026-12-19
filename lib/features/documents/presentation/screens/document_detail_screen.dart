@@ -1245,21 +1245,162 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   }
 
   Future<void> _shareFolderAsZip(DocumentFolder folder) async {
+    final relPath = _documentsController.folderRelativePath(
+      _currentGroup,
+      folder.id,
+    );
+    final folderDir = Directory(
+      '${_fileService.groupDirectory(_currentGroup.id).path}/$relPath',
+    );
+    final List<String> fileNames = [];
+    int totalBytes = 0;
+
+    if (await folderDir.exists()) {
+      await for (final entity in folderDir.list(recursive: true)) {
+        if (entity is File) {
+          fileNames.add(entity.path.replaceFirst('${folderDir.path}/', ''));
+          totalBytes += await entity.length();
+        }
+      }
+    }
+
+    if (!mounted) return;
+    String statusText = 'Mengompresi ${fileNames.length} berkas ke ZIP...';
+    StateSetter? dialogSetState;
+    bool dialogOpen = true;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          dialogSetState = setDialogState;
+          return BasePopupDialog(
+            themeColor: Colors.indigo,
+            titleColor: Colors.white,
+            title: const Row(
+              children: [
+                Icon(Icons.folder_zip_rounded, color: Colors.white, size: 22),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Menyiapkan ZIP Folder',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 340),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Folder: ${folder.name}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${fileNames.length} berkas • ${_formatFileSize(totalBytes)}',
+                      style: TextStyle(fontSize: 12.5, color: Colors.grey[700]),
+                    ),
+                    const SizedBox(height: 12),
+                    const LinearProgressIndicator(color: Colors.indigo),
+                    const SizedBox(height: 8),
+                    Text(
+                      statusText,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.indigo,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (fileNames.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      const Divider(height: 1),
+                      const SizedBox(height: 6),
+                      Flexible(
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: fileNames.length,
+                          itemBuilder: (_, idx) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.insert_drive_file_outlined,
+                                  size: 14,
+                                  color: Colors.grey[600],
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    fileNames[idx],
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            footer: const SizedBox.shrink(),
+          );
+        },
+      ),
+    ).then((_) => dialogOpen = false);
+
     File? zipFile;
     try {
-      final relPath = _documentsController.folderRelativePath(
-        _currentGroup,
-        folder.id,
-      );
       zipFile = await _fileService.zipFolder(
         groupId: _currentGroup.id,
         relativePath: relPath,
         zipFileName: folder.name,
       );
+      statusText = 'Membuka menu bagikan...';
+      dialogSetState?.call(() {});
+      if (dialogOpen && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        dialogOpen = false;
+      }
       await Share.shareXFiles([XFile(zipFile.path)]);
     } catch (e) {
       debugPrint('Gagal membagikan folder ZIP: $e');
+      if (dialogOpen && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        dialogOpen = false;
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal membuat ZIP: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     } finally {
+      if (dialogOpen && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
       if (zipFile != null && await zipFile.exists()) {
         await zipFile.delete();
       }
