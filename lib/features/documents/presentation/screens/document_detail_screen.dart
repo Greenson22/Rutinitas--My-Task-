@@ -1244,6 +1244,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
   }
 
+  String _formatFileSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
   Future<void> _shareFolderAsZip(DocumentFolder folder) async {
     final relPath = _documentsController.folderRelativePath(
       _currentGroup,
