@@ -1386,7 +1386,10 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (subject.isMonitorMode || subject.isDailyTrackerEnabled) ...[
+            if (subject.isMonitorMode ||
+                subject.isDailyTrackerEnabled ||
+                (subject.reminderDateTime != null &&
+                    subject.reminderDateTime!.isNotEmpty)) ...[
               const SizedBox(height: 3),
               Wrap(
                 spacing: 6,
@@ -1403,6 +1406,13 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                       icon: Icons.repeat,
                       label: 'daily',
                       color: Colors.teal.shade700,
+                    ),
+                  if (subject.reminderDateTime != null &&
+                      subject.reminderDateTime!.isNotEmpty)
+                    _buildModeBadge(
+                      icon: Icons.notifications_active_rounded,
+                      label: 'pengingat',
+                      color: Colors.deepOrange.shade600,
                     ),
                 ],
               ),
