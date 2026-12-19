@@ -1024,9 +1024,11 @@ abstract class ChecklistDialogController extends State<DailyChecklistDialog> {
 
   void resetProgressData(bool totalReset) {
     saveToHistory();
+    final now = DateTime.now();
     void resetRecursive(List<SubSubjectItem> list) {
       for (var item in list) {
         if (totalReset) item.isDisabled = false;
+        item.applyResetSchedule(now);
 
         if (!item.isDisabled) {
           item.progress = 'belum';
