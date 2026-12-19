@@ -11,7 +11,9 @@ import 'package:rutinitasku/features/multimedia/services/multimedia_opener_servi
 import 'package:rutinitasku/features/my_quiz/presentation/screens/my_quiz_play_screen.dart';
 import 'package:rutinitasku/features/my_quiz/presentation/widgets/quiz_target_picker_dialog.dart';
 import '../../../data/models/daily_model.dart';
+import 'reminder_picker_dialog.dart';
 import 'reset_schedule_dialog.dart';
+import 'package:rutinitasku/core/services/notification_service.dart';
 
 class ChecklistTreeView extends StatelessWidget {
   final SubSubjectItem item;
@@ -658,6 +660,16 @@ class ChecklistTreeView extends StatelessWidget {
                       color: Colors.teal,
                     ),
                     AppPopupMenuItemData<String>(
+                      value: 'set_reminder',
+                      label: item.reminderDateTime != null
+                          ? 'Ubah Pengingat'
+                          : 'Atur Pengingat',
+                      icon: item.reminderDateTime != null
+                          ? Icons.notifications_active_rounded
+                          : Icons.notifications_none_rounded,
+                      color: Colors.indigo,
+                    ),
+                    AppPopupMenuItemData<String>(
                       value: 'delete',
                       label: monitorSourceLabel != null
                           ? 'Lepas Item'
@@ -768,6 +780,29 @@ class ChecklistTreeView extends StatelessWidget {
                       );
                       if (result != null) {
                         item.resetTypeByDay = result.isEmpty ? null : result;
+                        onResetScheduleChanged?.call(item);
+                      }
+                    } else if (value == 'set_reminder') {
+                      final result = await ReminderPickerDialog.show(
+                        context: context,
+                        title: item.subjectName,
+                        initialReminderIso: item.reminderDateTime,
+                      );
+                      if (result == null) return;
+                      if (result.removed) {
+                        item.reminderDateTime = null;
+                        await NotificationService.instance
+                            .cancelReminder('item_${item.id}');
+                        onResetScheduleChanged?.call(item);
+                      } else if (result.dateTime != null) {
+                        item.reminderDateTime =
+                            result.dateTime!.toIso8601String();
+                        await NotificationService.instance.scheduleReminder(
+                          key: 'item_${item.id}',
+                          title: 'Pengingat Checklist',
+                          body: item.subjectName,
+                          scheduledDateTime: result.dateTime!,
+                        );
                         onResetScheduleChanged?.call(item);
                       }
                     } else if (value == 'delete') {

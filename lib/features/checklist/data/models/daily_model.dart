@@ -31,6 +31,7 @@ class DailySubject {
   bool isDateActive;
   String dateType;
   String? endDate;
+  String? reminderDateTime;
   bool isMarkdownEnabled; // Menyimpan status aktif/nonaktif format MD Catatan
 
   // Menyimpan konfigurasi default apakah anak list langsung terbuka atau tertutup
@@ -113,6 +114,7 @@ class DailySubject {
     this.isDateActive = false,
     this.dateType = 'single',
     this.endDate,
+    this.reminderDateTime,
     this.isMarkdownEnabled = false,
     this.defaultExpanded = false,
     this.isDailyTrackerEnabled = false,
@@ -196,6 +198,7 @@ class DailySubject {
       isDateActive: json['isDateActive'] ?? false,
       dateType: json['dateType'] ?? 'single',
       endDate: json['endDate'],
+      reminderDateTime: json['reminderDateTime'],
       isMarkdownEnabled: json['isMarkdownEnabled'] ?? false,
       defaultExpanded: json['defaultExpanded'] ?? false,
       isDailyTrackerEnabled: json['isDailyTrackerEnabled'] ?? false,
@@ -250,6 +253,7 @@ class DailySubject {
       'isDateActive': isDateActive,
       'dateType': dateType,
       'endDate': endDate,
+      if (reminderDateTime != null) 'reminderDateTime': reminderDateTime,
       'isMarkdownEnabled': isMarkdownEnabled,
       'defaultExpanded': defaultExpanded,
       'isDailyTrackerEnabled': isDailyTrackerEnabled,
@@ -450,6 +454,7 @@ class SubSubjectItem {
   /// Jadwal perubahan tipe item saat reset berdasarkan hari (1=Senin .. 7=Minggu).
   /// Nilai: 'normal', 'progress', 'countdown', atau 'disabled'.
   Map<String, String>? resetTypeByDay;
+  String? reminderDateTime;
 
   bool get hasLinkedDocument =>
       linkedDocumentGroupId != null &&
@@ -499,6 +504,7 @@ class SubSubjectItem {
     this.textColor,
     this.description,
     this.resetTypeByDay,
+    this.reminderDateTime,
     this.isExpanded = false,
   })  : id = id ?? generateId(),
         subMateri = subMateri ?? [];
@@ -536,6 +542,7 @@ class SubSubjectItem {
       resetTypeByDay: resetTypeByDay != null
           ? Map<String, String>.from(resetTypeByDay!)
           : null,
+      reminderDateTime: reminderDateTime,
       isExpanded: isExpanded,
     );
   }
@@ -582,6 +589,7 @@ class SubSubjectItem {
               ),
             )
           : null,
+      reminderDateTime: json['reminderDateTime'],
       isExpanded: false,
     );
   }
@@ -618,6 +626,7 @@ class SubSubjectItem {
       'description': description,
       if (resetTypeByDay != null && resetTypeByDay!.isNotEmpty)
         'resetTypeByDay': resetTypeByDay,
+      if (reminderDateTime != null) 'reminderDateTime': reminderDateTime,
     };
   }
 

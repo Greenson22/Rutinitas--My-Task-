@@ -26,6 +26,8 @@ import '../../../../core/presentation/widgets/universal_empty_state.dart'; // Us
 import '../../../../core/presentation/widgets/adaptive_banner_ad.dart'; // <--- IMPORT WIDGET ADMOB BARU
 import 'widgets/checklist_dialog.dart'; // Import Dialog kustom[cite: 5]
 import 'widgets/checklist_teams_dialog.dart';
+import 'widgets/reminder_picker_dialog.dart';
+import '../../../../core/services/notification_service.dart';
 import '../daily_tracker_history_screen/daily_tracker_history_screen.dart';
 
 class ChecklistDetailScreen extends StatefulWidget {
@@ -1539,6 +1541,33 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
               if (mounted) setState(() {});
             } else if (val == 'move') {
               await _showMoveSubjectDialog(subject);
+            } else if (val == 'set_reminder') {
+              final result = await ReminderPickerDialog.show(
+                context: context,
+                title: subject.subjectName,
+                initialReminderIso: subject.reminderDateTime,
+              );
+              if (result == null) return;
+              if (result.removed) {
+                setState(() {
+                  subject.reminderDateTime = null;
+                });
+                await NotificationService.instance
+                    .cancelReminder('subject_${subject.id}');
+                await saveSingleSubject(subject);
+              } else if (result.dateTime != null) {
+                setState(() {
+                  subject.reminderDateTime =
+                      result.dateTime!.toIso8601String();
+                });
+                await NotificationService.instance.scheduleReminder(
+                  key: 'subject_${subject.id}',
+                  title: 'Pengingat Checklist',
+                  body: '${subject.icon} ${subject.subjectName}',
+                  scheduledDateTime: result.dateTime!,
+                );
+                await saveSingleSubject(subject);
+              }
             } else if (val == 'toggle_hide') {
               setState(() {
                 subject.isHidden = !subject.isHidden;
@@ -1583,6 +1612,16 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                   ? Icons.visibility
                   : Icons.visibility_off,
               label: subject.isHidden ? 'Tampilkan' : 'Sembunyikan',
+            ),
+            AppPopupMenuItemData<String>(
+              value: 'set_reminder',
+              icon: subject.reminderDateTime != null
+                  ? Icons.notifications_active_rounded
+                  : Icons.notifications_none_rounded,
+              label: subject.reminderDateTime != null
+                  ? 'Ubah Pengingat'
+                  : 'Atur Pengingat',
+              color: Colors.indigo,
             ),
             const AppPopupMenuItemData<String>(
               value: 'delete',
