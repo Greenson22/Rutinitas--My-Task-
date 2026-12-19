@@ -729,20 +729,12 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
     final int doneCount = subject.subMateri
         .where((item) => item.progress == 'selesai')
         .length;
-    double progressSum = 0.0;
-    for (final item in subject.subMateri) {
-      if (item.progress == 'selesai') {
-        progressSum += 1.0;
-      } else if (item.itemType == 'progress' && item.targetValue > 0) {
-        progressSum += (item.currentValue / item.targetValue).clamp(0.0, 1.0);
-      } else if (item.itemType == 'countdown' && item.targetValue > 0) {
-        progressSum +=
-            ((item.targetValue - item.currentValue) / item.targetValue)
-                .clamp(0.0, 1.0);
-      }
-    }
-    final double progressRatio = totalCount > 0
-        ? (progressSum / totalCount).clamp(0.0, 1.0)
+    final double calcTotal =
+        ChecklistCalculationHelper.countTotalItems(subject.subMateri);
+    final double calcFinished =
+        ChecklistCalculationHelper.countFinishedItems(subject.subMateri);
+    final double progressRatio = calcTotal > 0
+        ? (calcFinished / calcTotal).clamp(0.0, 1.0)
         : (subject.progress == 'selesai' ? 1.0 : 0.0);
     final int progressPercent = (progressRatio * 100).round();
     final String progressText = totalCount > 0
