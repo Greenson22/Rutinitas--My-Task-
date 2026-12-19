@@ -7,12 +7,14 @@ import '../../../../core/presentation/widgets/confirm_dialog.dart';
 class ZipPreviewDialog extends StatefulWidget {
   final File zipFile;
   final String? extractTargetDirPath;
+  final Future<void> Function(String folderName)? onEnsureFolder;
   final VoidCallback? onExtracted;
 
   const ZipPreviewDialog({
     super.key,
     required this.zipFile,
     this.extractTargetDirPath,
+    this.onEnsureFolder,
     this.onExtracted,
   });
 
@@ -20,6 +22,7 @@ class ZipPreviewDialog extends StatefulWidget {
     required BuildContext context,
     required File zipFile,
     String? extractTargetDirPath,
+    Future<void> Function(String folderName)? onEnsureFolder,
     VoidCallback? onExtracted,
   }) {
     return showDialog(
@@ -27,6 +30,7 @@ class ZipPreviewDialog extends StatefulWidget {
       builder: (_) => ZipPreviewDialog(
         zipFile: zipFile,
         extractTargetDirPath: extractTargetDirPath,
+        onEnsureFolder: onEnsureFolder,
         onExtracted: onExtracted,
       ),
     );
@@ -133,6 +137,9 @@ class _ZipPreviewDialogState extends State<ZipPreviewDialog> {
         } else {
           await Directory(outPath).create(recursive: true);
         }
+      }
+      if (widget.onEnsureFolder != null) {
+        await widget.onEnsureFolder!(zipName);
       }
       if (!mounted) return;
       widget.onExtracted?.call();

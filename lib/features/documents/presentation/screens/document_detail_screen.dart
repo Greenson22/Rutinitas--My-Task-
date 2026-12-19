@@ -1053,6 +1053,20 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             context: context,
             zipFile: file,
             extractTargetDirPath: file.parent.path,
+            onEnsureFolder: (folderName) async {
+              final exists = _currentGroup.folders.any(
+                (f) =>
+                    f.parentId == _currentFolderId &&
+                    f.name.toLowerCase() == folderName.toLowerCase(),
+              );
+              if (!exists) {
+                await _documentsController.createFolder(
+                  groupId: _currentGroup.id,
+                  name: folderName,
+                  parentId: _currentFolderId,
+                );
+              }
+            },
             onExtracted: _loadPhysicalFiles,
           );
         }
