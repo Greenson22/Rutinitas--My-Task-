@@ -54,6 +54,17 @@ class _NotesScreenState extends State<NotesScreen> {
   // State hidden per seksi
   final Set<String> _hiddenSections = {};
 
+  // State per-card loading & lazy loading (hanya untuk Note Groups)
+  static const String _metaIndexPrefsKey = 'note_group_meta_index_v1';
+  final Set<String> _loadingGroupIds = {};
+  final Set<String> _loadedGroupIds = {};
+  final Map<String, File> _groupFileMap = {};
+  final List<NoteGroup> _allGroupsRaw = [];
+  Map<String, dynamic> _metaIndex = {};
+  bool _cachedIsEncrypted = false;
+  String? _cachedPassword;
+  int _loadGeneration = 0;
+
   @override
   void initState() {
     super.initState();
@@ -72,106 +83,140 @@ class _NotesScreenState extends State<NotesScreen> {
     _loadNotesData();
   }
 
-  // PERUBAHAN UTAMA: Ditambahkan jeda Future mikro asinkron agar sistem operasi selesai mengamankan file sebelum dibaca
-  Future<void> _loadNotesData() async {
-    setState(() => _isLoading = true);
+  void _rebuildGroupedCategories() {
+    _allGroupsRaw.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+
+    _sectionKeys.clear();
+    _groupedCategories.clear();
+    _hiddenGroupedCategories.clear();
+
+    for (var group in _allGroupsRaw) {
+      if (group.parentId != null) continue;
+      String secName = group.sectionName;
+      if (group.isHidden) {
+        if (!_hiddenGroupedCategories.containsKey(secName)) {
+          _hiddenGroupedCategories[secName] = [];
+        }
+        _hiddenGroupedCategories[secName]!.add(group);
+      } else {
+        if (!_sectionKeys.contains(secName)) {
+          _sectionKeys.add(secName);
+          _groupedCategories[secName] = [];
+        }
+        _groupedCategories[secName]!.add(group);
+      }
+    }
+  }
+
+  Future<NoteGroup?> _loadSingleNoteGroupFromFile(
+    String fileName,
+    File file,
+  ) async {
+    if (!await file.exists()) return null;
+
+    String content = await file.readAsString();
+    final trimmedContent = content.trim();
+    bool isRawJson =
+        trimmedContent.startsWith('{') || trimmedContent.startsWith('[');
+
     try {
-      // BERIKAN JEDA MIKRO: Menjamin penulisan enkripsi massal dari modal dialog selesai sepenuhnya di disk storage
-      await Future.delayed(const Duration(milliseconds: 150));
-
-      final baseDir = await _storageService.getBaseDirSetting();
-      final files = await _storageService.getAllNoteGroups(baseDir);
-
-      // Ambil status konfigurasi enkripsi saat ini
-      bool isEncrypted = await _storageService.isEncryptionEnabled();
-      String? password = await _storageService.getEncryptionPassword();
-
-      // Sinkronisasikan status enkripsi sistem untuk kontrol UI ikon AppBar
-      setState(() {
-        _isGlobalEncryptionEnabled = isEncrypted;
-      });
-
-      List<NoteGroup> loadedGroups = [];
-
-      for (var file in files) {
-        if (!await file.exists()) continue;
-
-        String content = await file.readAsString();
-
-        // === LOGIKA DEKRIPSI OTOMATIS PERBAIKAN ===
-        final trimmedContent = content.trim();
-        bool isRawJson =
-            trimmedContent.startsWith('{') || trimmedContent.startsWith('[');
-
-        // Menyiapkan nama file fallback untuk groupName jika file corrupt/terenkripsi
-        String fileName = file.path.split('/').last.replaceAll('.json', '');
-
-        try {
-          if (isEncrypted && password != null) {
-            if (!isRawJson) {
-              // Kondisi Normal: File terenkripsi, lakukan dekripsi seperti biasa
-              content = CryptoHelper.decrypt(content, password);
-            } else {
-              // =========================================================================
-              // PERBAIKAN UTAMA: BLOK AUTO-ENCRYPT SEPIHAK TELAH DIHAPUS TOTAL
-              // Berkas polos/raw JSON dibiarkan apa adanya tanpa dipaksa enkripsi otomatis harian.
-              // =========================================================================
-              debugPrint(
-                "Berkas mentah JSON polos terdeteksi dan dibiarkan tanpa enkripsi paksa: ${file.path}",
-              );
-            }
-          }
-
-          loadedGroups.add(NoteGroup.fromJson(jsonDecode(content)));
-        } catch (error) {
-          debugPrint(
-            "Gagal memuat atau mendekripsi berkas ${file.path}: $error",
-          );
-
-          // TETAP TAMPILKAN SEBAGAI CARD: Tambahkan mock NoteGroup dengan penanda ID khusus
-          loadedGroups.add(
-            NoteGroup(
-              id: "CORRUPTED_${DateTime.now().millisecondsSinceEpoch}_$fileName",
-              groupName: fileName,
-              icon: '⚠️',
-              notes: [],
-              sectionName:
-                  'Berkas Rusak / Terenkripsi', // Seksi otomatis khusus berkas bermasalah
-              isHidden: false,
-            ),
-          );
-        }
+      if (_cachedIsEncrypted && _cachedPassword != null && !isRawJson) {
+        content = CryptoHelper.decrypt(content, _cachedPassword!);
       }
 
-      // PERBAIKAN: Mengurutkan list berdasarkan orderIndex secara persisten (bukan acak)
-      loadedGroups.sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+      final parsed = NoteGroup.fromJson(jsonDecode(content));
+      _metaIndex[fileName] = {
+        'isHidden': parsed.isHidden,
+        'sectionName': parsed.sectionName,
+        'groupName': parsed.groupName,
+        'icon': parsed.icon,
+        'orderIndex': parsed.orderIndex,
+        'parentId': parsed.parentId,
+      };
+      return parsed;
+    } catch (error) {
+      debugPrint(
+        "Gagal memuat atau mendekripsi berkas ${file.path}: $error",
+      );
+      return NoteGroup(
+        id: "CORRUPTED_${DateTime.now().millisecondsSinceEpoch}_$fileName",
+        groupName: fileName,
+        icon: '⚠️',
+        notes: [],
+        sectionName: 'Berkas Rusak / Terenkripsi',
+        isHidden: false,
+      );
+    }
+  }
 
-      // Bersihkan memory state lama sebelum memasukkan data hasil load
-      _sectionKeys.clear();
-      _groupedCategories.clear();
-      _hiddenGroupedCategories
-          .clear(); // Bersihkan data penampung tersembunyi lama
+  Future<void> _loadNoteGroupsIncrementally(
+    List<String> fileNamesToLoad,
+    int generation,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    bool metaChanged = false;
 
-      // Distribusikan note groups ke dalam seksinya masing-masing dengan filter isHidden
-      for (var group in loadedGroups) {
-        if (group.parentId != null) continue;
-        String secName =
-            group.sectionName; // Menggunakan properti baru dari model
-        if (group.isHidden) {
-          if (!_hiddenGroupedCategories.containsKey(secName)) {
-            _hiddenGroupedCategories[secName] = [];
-          }
-          _hiddenGroupedCategories[secName]!.add(group);
+    for (final fileName in fileNamesToLoad) {
+      if (generation != _loadGeneration || !mounted) return;
+      final file = _groupFileMap[fileName];
+      if (file == null) {
+        _loadingGroupIds.remove(fileName);
+        continue;
+      }
+
+      final loaded = await _loadSingleNoteGroupFromFile(fileName, file);
+      if (generation != _loadGeneration || !mounted) return;
+
+      _loadingGroupIds.remove(fileName);
+      _loadedGroupIds.add(fileName);
+
+      if (loaded != null) {
+        final idx = _allGroupsRaw.indexWhere((g) => g.id == fileName);
+        if (idx != -1) {
+          _allGroupsRaw[idx] = loaded;
         } else {
-          if (!_sectionKeys.contains(secName)) {
-            _sectionKeys.add(secName);
-            _groupedCategories[secName] = [];
-          }
-          _groupedCategories[secName]!.add(group);
+          _allGroupsRaw.add(loaded);
         }
+        metaChanged = true;
+      } else {
+        _allGroupsRaw.removeWhere((g) => g.id == fileName);
       }
-      // Inisialisasi state collapse seksi dari SharedPreferences
+
+      setState(() {
+        _rebuildGroupedCategories();
+      });
+    }
+
+    if (metaChanged) {
+      await prefs.setString(_metaIndexPrefsKey, jsonEncode(_metaIndex));
+    }
+  }
+
+  void _loadUnloadedNoteGroupsInSection(String sectionName) {
+    final toLoad = <String>[];
+    for (final group in _allGroupsRaw) {
+      if (group.parentId != null) continue;
+      if (group.sectionName == sectionName &&
+          !_loadedGroupIds.contains(group.id) &&
+          !_loadingGroupIds.contains(group.id) &&
+          _groupFileMap.containsKey(group.id)) {
+        _loadingGroupIds.add(group.id);
+        toLoad.add(group.id);
+      }
+    }
+    if (toLoad.isNotEmpty) {
+      setState(() {});
+      _loadNoteGroupsIncrementally(toLoad, _loadGeneration);
+    }
+  }
+
+  // Muat card secara instan dengan animasi loading per-card & lewati seksi tersembunyi/tertutup
+  Future<void> _loadNotesData() async {
+    final int generation = ++_loadGeneration;
+    try {
       final prefs = await SharedPreferences.getInstance();
+
+      // Inisialisasi state collapse & hidden seksi sebelum membaca file
       final defaultCollapsed =
           prefs.getBool('sections_default_collapsed') ?? false;
       final rememberCollapse =
@@ -182,14 +227,9 @@ class _NotesScreenState extends State<NotesScreen> {
         if (rawCollapsed != null) {
           final decoded = jsonDecode(rawCollapsed) as List<dynamic>;
           _collapsedSections.addAll(decoded.map((e) => e.toString()));
-        } else if (defaultCollapsed) {
-          _collapsedSections.addAll(_sectionKeys);
         }
-      } else if (defaultCollapsed) {
-        _collapsedSections.addAll(_sectionKeys);
       }
 
-      // Inisialisasi state hidden seksi dari SharedPreferences
       _hiddenSections.clear();
       final rawHidden = prefs.getString('notes_hidden_sections');
       if (rawHidden != null) {
@@ -197,10 +237,103 @@ class _NotesScreenState extends State<NotesScreen> {
         _hiddenSections.addAll(decodedHidden.map((e) => e.toString()));
       }
 
+      final baseDir = await _storageService.getBaseDirSetting();
+      final files = await _storageService.getAllNoteGroups(baseDir);
+
+      _cachedIsEncrypted = await _storageService.isEncryptionEnabled();
+      _cachedPassword = await _storageService.getEncryptionPassword();
+
+      _metaIndex = {};
+      final rawMetaIndex = prefs.getString(_metaIndexPrefsKey);
+      if (rawMetaIndex != null && rawMetaIndex.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawMetaIndex);
+          if (decoded is Map) {
+            _metaIndex.addAll(Map<String, dynamic>.from(decoded));
+          }
+        } catch (_) {}
+      }
+
+      _groupFileMap.clear();
+      _loadedGroupIds.clear();
+      _loadingGroupIds.clear();
+      _allGroupsRaw.clear();
+
+      final List<String> filesToLoad = [];
+      final Set<String> discoveredSections = {};
+
+      for (var file in files) {
+        final String fileName = file.path.split('/').last.replaceAll('.json', '');
+        _groupFileMap[fileName] = file;
+
+        final meta = _metaIndex[fileName];
+        final bool hasMeta = meta is Map;
+        if (hasMeta && meta['parentId'] != null) {
+          continue;
+        }
+
+        final bool isHiddenMeta = hasMeta && meta['isHidden'] == true;
+        final String secMeta = hasMeta
+            ? (meta['sectionName'] ?? 'Lainnya').toString()
+            : 'Lainnya';
+        final String nameMeta = hasMeta
+            ? (meta['groupName'] ?? fileName).toString()
+            : fileName;
+        final String iconMeta = hasMeta
+            ? (meta['icon'] ?? '📝').toString()
+            : '📝';
+        final int orderMeta = hasMeta && meta['orderIndex'] is int
+            ? meta['orderIndex'] as int
+            : _allGroupsRaw.length;
+
+        // Skip file JSON yang group atau seksinya sedang disembunyikan
+        if (!_showHiddenSection &&
+            hasMeta &&
+            (isHiddenMeta || _hiddenSections.contains(secMeta))) {
+          continue;
+        }
+
+        discoveredSections.add(secMeta);
+
+        _allGroupsRaw.add(
+          NoteGroup(
+            id: fileName,
+            groupName: nameMeta,
+            icon: iconMeta,
+            notes: [],
+            sectionName: secMeta,
+            isHidden: isHiddenMeta,
+            orderIndex: orderMeta,
+          ),
+        );
+
+        final bool isCollapsed =
+            _collapsedSections.contains(secMeta) ||
+            (!rememberCollapse && defaultCollapsed);
+        if (!isCollapsed) {
+          _loadingGroupIds.add(fileName);
+          filesToLoad.add(fileName);
+        }
+      }
+
+      if (defaultCollapsed &&
+          (!rememberCollapse ||
+              prefs.getString('notes_collapsed_sections') == null)) {
+        _collapsedSections.addAll(discoveredSections);
+        _loadingGroupIds.clear();
+        filesToLoad.clear();
+      }
+
       if (mounted) {
         setState(() {
+          _isGlobalEncryptionEnabled = _cachedIsEncrypted;
+          _rebuildGroupedCategories();
           _isLoading = false;
         });
+      }
+
+      if (filesToLoad.isNotEmpty && generation == _loadGeneration) {
+        await _loadNoteGroupsIncrementally(filesToLoad, generation);
       }
     } catch (e) {
       if (mounted) {
@@ -211,13 +344,17 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Future<void> _toggleSectionCollapse(String sectionName) async {
+    final bool wasCollapsed = _collapsedSections.contains(sectionName);
     setState(() {
-      if (_collapsedSections.contains(sectionName)) {
+      if (wasCollapsed) {
         _collapsedSections.remove(sectionName);
       } else {
         _collapsedSections.add(sectionName);
       }
     });
+    if (wasCollapsed) {
+      _loadUnloadedNoteGroupsInSection(sectionName);
+    }
     final prefs = await SharedPreferences.getInstance();
     final rememberCollapse =
         prefs.getBool('sections_remember_collapse_state') ?? true;
@@ -1210,6 +1347,50 @@ class _NotesScreenState extends State<NotesScreen> {
         },
         gridItemBuilder:
             (context, noteGroup, index, sectionItems, isLayoutEditMode) {
+              if (_loadingGroupIds.contains(noteGroup.id)) {
+                return InteractiveGridCard(
+                  themeColor: _themeColor,
+                  isEditMode: false,
+                  isHiddenStyle:
+                      noteGroup.isHidden ||
+                      _hiddenSections.contains(noteGroup.sectionName),
+                  isFirst: index == 0,
+                  isLast: index == sectionItems.length - 1,
+                  onTap: () {},
+                  onLongPress: () {},
+                  onMoveLeft: () {},
+                  onMoveRight: () {},
+                  popupMenuItems: const [],
+                  onPopupSelected: (_) {},
+                  content: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: _themeColor,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        noteGroup.groupName,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: Colors.grey[600],
+                        ),
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ],
+                  ),
+                );
+              }
+
               final bool isCorrupted = noteGroup.id.startsWith("CORRUPTED_");
 
               if (isCorrupted) {
