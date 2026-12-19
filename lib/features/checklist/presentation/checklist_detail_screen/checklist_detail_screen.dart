@@ -11,6 +11,7 @@ import 'package:rutinitasku/features/checklist/presentation/checklist_detail_scr
 import 'package:rutinitasku/features/checklist/presentation/daily_tracker_history_screen/daily_tracker_history_screen.dart';
 import '../../../../core/presentation/widgets/app_popup_menu.dart';
 import '../../../../core/services/assistive_ball_service.dart';
+import '../../../../core/presentation/widgets/base_popup_dialog.dart';
 import '../../../../core/presentation/widgets/raw_json_editor_dialog.dart';
 import 'package:flutter/services.dart'; // TAAMBAHAN: Diperlukan untuk interaksi Clipboard (Salin/Tempel JSON)[cite: 5]
 import 'package:rutinitasku/core/presentation/widgets/move_target_picker_dialog.dart';
@@ -713,6 +714,74 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
     );
   }
 
+  SubSubjectItem? _findSubItemById(List<SubSubjectItem> items, String id) {
+    for (final item in items) {
+      if (item.id == id) return item;
+      if (item.subMateri.isNotEmpty) {
+        final found = _findSubItemById(item.subMateri, id);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
+  String? _findFirstMonitorItemName(List<MonitorItemRef> refs) {
+    for (final ref in refs) {
+      if (ref.isGroupParent || ref.children.isNotEmpty) {
+        final childName = _findFirstMonitorItemName(ref.children);
+        if (childName != null && childName.isNotEmpty) return childName;
+        if (ref.parentTitle != null && ref.parentTitle!.trim().isNotEmpty) {
+          return ref.parentTitle!.trim();
+        }
+      } else if (ref.sourceItemId.isNotEmpty) {
+        for (final s in groupSubjects) {
+          if (ref.sourceSubjectName.isNotEmpty &&
+              s.subjectName != ref.sourceSubjectName) {
+            continue;
+          }
+          final item = _findSubItemById(s.subMateri, ref.sourceItemId);
+          if (item != null && item.subjectName.trim().isNotEmpty) {
+            return item.subjectName.trim();
+          }
+        }
+        if (ref.sourceSubjectName.trim().isNotEmpty) {
+          return ref.sourceSubjectName.trim();
+        }
+      }
+    }
+    return null;
+  }
+
+  Widget _buildModeBadge({
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.4), width: 0.8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSimpleSubjectTile(DailySubject subject) {
     final String? dateText =
         (subject.isDateActive && subject.date != null && subject.date!.isNotEmpty)
@@ -722,9 +791,11 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
                 ? '${subject.date} - ${subject.endDate}'
                 : subject.date)
             : null;
-    final String? firstItemText = subject.subMateri.isNotEmpty
-        ? subject.subMateri.first.subjectName
-        : null;
+    final String? firstItemText = subject.isMonitorMode
+        ? _findFirstMonitorItemName(subject.monitorItems)
+        : (subject.subMateri.isNotEmpty
+            ? subject.subMateri.first.subjectName
+            : null);
     final int totalCount = subject.subMateri.length;
     final int doneCount = subject.subMateri
         .where((item) => item.progress == 'selesai')
@@ -773,6 +844,28 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (subject.isMonitorMode || subject.isDailyTrackerEnabled) ...[
+              const SizedBox(height: 3),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  if (subject.isMonitorMode)
+                    _buildModeBadge(
+                      icon: Icons.monitor_outlined,
+                      label: 'monitor',
+                      color: Colors.indigo.shade600,
+                    ),
+                  if (subject.isDailyTrackerEnabled)
+                    _buildModeBadge(
+                      icon: Icons.repeat,
+                      label: 'daily',
+                      color: Colors.teal.shade700,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 3),
+            ],
             if (dateText != null)
               Text(
                 '📅 $dateText',
@@ -1059,30 +1152,89 @@ class _ChecklistDetailScreenState extends ChecklistDetailController {
   }
 
   Future<void> _showRenameFolderDialog(ChecklistSubFolder folder) async {
-    final controller = TextEditingController(text: folder.name);
-    final name = await showDialog<String>(
+    final nameController = TextEditingController(text: folder.name);
+    final iconController = TextEditingController(text: folder.icon);
+    final themeColor = Colors.teal.shade700;
+
+    final result = await showDialog<Map<String, String>>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Ubah Nama Folder'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'Nama folder'),
+      builder: (ctx) => BasePopupDialog(
+        themeColor: themeColor,
+        titleColor: Colors.white,
+        title: const Row(
+          children: [
+            Icon(Icons.edit, color: Colors.white, size: 20),
+            SizedBox(width: 8),
+            Text(
+              'Ubah Nama Folder',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
+        content: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Folder',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: iconController,
+                decoration: const InputDecoration(
+                  labelText: 'Ikon / Emoji',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Simpan'),
+        ),
+        footer: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('Batal', style: TextStyle(color: themeColor)),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: themeColor,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.pop(ctx, {
+                  'name': nameController.text.trim(),
+                  'icon': iconController.text.trim(),
+                }),
+                child: const Text('Simpan'),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
-    if (name != null && name.isNotEmpty) {
-      await renameFolder(folder, name);
+    if (result != null) {
+      final newName = result['name'] ?? '';
+      final newIcon = result['icon'] ?? '';
+      if (newName.isNotEmpty) {
+        await renameFolder(
+          folder,
+          newName,
+          newIcon: newIcon.isNotEmpty ? newIcon : folder.icon,
+        );
+      }
     }
   }
 
