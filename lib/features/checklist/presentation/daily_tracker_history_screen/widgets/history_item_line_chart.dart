@@ -26,14 +26,16 @@ class HistoryItemLineChart extends StatelessWidget {
       for (final e in list) {
         if (e.isDisabled) continue;
         if (e.itemName == targetName) {
-          if (e.progress == 'selesai') {
-            if (100.0 > maxVal) maxVal = 100.0;
-          } else if ((e.itemType == 'progress' || e.itemType == 'countdown') &&
-              e.targetValue > 0 &&
-              e.currentValue > 0) {
-            final double pct =
-                (e.currentValue / e.targetValue).clamp(0.0, 1.0) * 100.0;
+          if (e.itemType == 'progress' && e.targetValue > 0) {
+            final double pct = (e.currentValue / e.targetValue) * 100.0;
             if (pct > maxVal) maxVal = pct;
+          } else if (e.itemType == 'countdown' && e.targetValue > 0) {
+            final double pct =
+                ((e.targetValue - e.currentValue) / e.targetValue) * 100.0;
+            final double clampedLow = pct < 0 ? 0.0 : pct;
+            if (clampedLow > maxVal) maxVal = clampedLow;
+          } else if (e.progress == 'selesai') {
+            if (100.0 > maxVal) maxVal = 100.0;
           }
         }
         if (e.children.isNotEmpty) {
@@ -206,61 +208,78 @@ class HistoryItemLineChart extends StatelessWidget {
           const SizedBox(height: 8),
           SizedBox(
             height: 120,
-            child: LineChart(
-              LineChartData(
-                minY: 0,
-                maxY: 100,
-                minX: 0,
-                maxX: (dateKeys.length - 1).toDouble().clamp(0, double.infinity),
-                gridData: FlGridData(
-                  show: true,
-                  drawVerticalLine: false,
-                  horizontalInterval: 50,
-                  getDrawingHorizontalLine: (value) => FlLine(
-                    color: Colors.grey.shade200,
-                    strokeWidth: 1,
+            child: (() {
+              double peakY = 100.0;
+              if (!isAll && !isFullComplete) {
+                for (final bar in lineBarsData) {
+                  for (final spot in bar.spots) {
+                    if (spot.y > peakY) peakY = spot.y;
+                  }
+                }
+              }
+              final double chartMaxY = peakY > 100.0
+                  ? (peakY / 50.0).ceil() * 50.0
+                  : 100.0;
+              const double yInterval = 50.0;
+
+              return LineChart(
+                LineChartData(
+                  minY: 0,
+                  maxY: chartMaxY,
+                  minX: 0,
+                  maxX: (dateKeys.length - 1)
+                      .toDouble()
+                      .clamp(0, double.infinity),
+                  gridData: FlGridData(
+                    show: true,
+                    drawVerticalLine: false,
+                    horizontalInterval: yInterval,
+                    getDrawingHorizontalLine: (value) => FlLine(
+                      color: value == 100
+                          ? Colors.grey.shade400
+                          : Colors.grey.shade200,
+                      strokeWidth: 1,
+                    ),
                   ),
-                ),
-                borderData: FlBorderData(
-                  show: true,
-                  border: Border(
-                    bottom: BorderSide(color: Colors.grey.shade300, width: 1),
-                    left: BorderSide(color: Colors.grey.shade300, width: 1),
+                  borderData: FlBorderData(
+                    show: true,
+                    border: Border(
+                      bottom:
+                          BorderSide(color: Colors.grey.shade300, width: 1),
+                      left: BorderSide(color: Colors.grey.shade300, width: 1),
+                    ),
                   ),
-                ),
-                titlesData: FlTitlesData(
-                  topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  rightTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 36,
-                      interval: 50,
-                      getTitlesWidget: (value, meta) {
-                        if (value == 0) {
-                          return const Text(
-                            '0%',
-                            style: TextStyle(fontSize: 10, color: Colors.grey),
-                          );
-                        }
-                        if (value == 50) {
-                          return const Text(
-                            '50%',
-                            style: TextStyle(fontSize: 10, color: Colors.grey),
-                          );
-                        }
-                        if (value == 100) {
-                          return const Text(
-                            '100%',
-                            style: TextStyle(fontSize: 10, color: Colors.grey),
-                          );
-                        }
-                        return const SizedBox.shrink();
-                      },
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 40,
+                        interval: yInterval,
+                        getTitlesWidget: (value, meta) {
+                          if (value >= 0 &&
+                              value <= chartMaxY &&
+                              (value % 50).abs() < 0.01) {
+                            return Text(
+                              '${value.round()}%',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: value == 100
+                                    ? Colors.grey.shade700
+                                    : Colors.grey,
+                                fontWeight: value == 100
+                                    ? FontWeight.w600
+                                    : FontWeight.normal,
+                              ),
+                            );
+                          }
+                          return const SizedBox.shrink();
+                        },
                     ),
                   ),
                   bottomTitles: AxisTitles(
@@ -298,9 +317,10 @@ class HistoryItemLineChart extends StatelessWidget {
                     ),
                   ),
                 ),
-                lineBarsData: lineBarsData,
-              ),
-            ),
+                  lineBarsData: lineBarsData,
+                ),
+              );
+            })(),
           ),
         ],
       ),
