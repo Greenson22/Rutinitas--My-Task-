@@ -49,7 +49,6 @@ class _DrawerMenuState extends State<DrawerMenu> {
   String _selectedBaseDir = 'Documents';
   bool _showRandomGeneratorMenu = false; // State visibilitas Random Generator
   bool _showAdBannerShowcaseMenu = false; // State visibilitas Ad Banner Showcase
-  bool _showMyQuizMenu = false; // State visibilitas MyQuiz
 
   @override
   void initState() {
@@ -57,7 +56,6 @@ class _DrawerMenuState extends State<DrawerMenu> {
     _loadBaseDir();
     _checkRandomMenuVisibility(); // Jalankan pengecekan visibilitas menu
     _checkAdShowcaseMenuVisibility();
-    _checkMyQuizMenuVisibility();
   }
 
   Future<void> _loadBaseDir() async {
@@ -82,16 +80,6 @@ class _DrawerMenuState extends State<DrawerMenu> {
     if (mounted) {
       setState(() {
         _showAdBannerShowcaseMenu = isAllowed;
-      });
-    }
-  }
-
-  Future<void> _checkMyQuizMenuVisibility() async {
-    final prefs = await SharedPreferences.getInstance();
-    final isAllowed = prefs.getBool('enable_my_quiz') ?? false;
-    if (mounted) {
-      setState(() {
-        _showMyQuizMenu = isAllowed;
       });
     }
   }
@@ -241,6 +229,7 @@ class _DrawerMenuState extends State<DrawerMenu> {
                 !widget.isNotesActive &&
                 !widget.isRandomActive &&
                 !widget.isDocumentsActive &&
+                !widget.isMyQuizActive &&
                 !widget.isAdShowcaseActive,
             onTap: () {
               Navigator.pop(context);
@@ -319,24 +308,23 @@ class _DrawerMenuState extends State<DrawerMenu> {
             },
           ),
 
-          // Menu MyQuiz (Dikondisikan berdasarkan pengaturan Fitur Eksperimental)
-          if (_showMyQuizMenu)
-            _buildMenuTile(
-              icon: Icons.quiz_outlined,
-              title: 'MyQuiz',
-              isActive: widget.isMyQuizActive,
-              onTap: () {
-                Navigator.pop(context);
-                if (!widget.isMyQuizActive) {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const MyQuizScreen(),
-                    ),
-                  );
-                }
-              },
-            ),
+          // Menu MyQuiz (selalu tampil)
+          _buildMenuTile(
+            icon: Icons.quiz_outlined,
+            title: 'MyQuiz',
+            isActive: widget.isMyQuizActive,
+            onTap: () {
+              Navigator.pop(context);
+              if (!widget.isMyQuizActive) {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const MyQuizScreen(),
+                  ),
+                );
+              }
+            },
+          ),
 
           // 6. Menu Jurnal Aktivitas (Dipindahkan setelah My Documents)
           _buildMenuTile(
